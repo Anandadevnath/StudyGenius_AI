@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { ScrollView, StyleSheet, View, Pressable, TextInput, Alert, Platform } from 'react-native';
+import { ScrollView, StyleSheet, View, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -130,10 +130,12 @@ export default function LibraryScreen() {
 
   const renderActionSheet = () => {
     if (!actionSheetVisible) return null;
+    const sheetBg = theme.scheme === 'dark' ? theme.colors.surface : theme.colors.surfaceAlt;
+    const sheetText = theme.scheme === 'dark' ? theme.colors.textHeading : theme.colors.textHeading;
     return (
-      <View style={styles.actionSheetOverlay} onTouchStart={closeActionSheet}>
-        <View style={styles.actionSheet} onTouchStart={(e) => e.stopPropagation()}>
-          <Text variant="title" color={theme.colors.textHeading} style={styles.actionSheetTitle}>
+      <View style={[styles.actionSheetOverlay, { backgroundColor: theme.scheme === 'dark' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)' }]} onTouchStart={closeActionSheet}>
+        <View style={[styles.actionSheet, { backgroundColor: sheetBg }]} onTouchStart={(e) => e.stopPropagation()}>
+          <Text variant="title" color={sheetText} style={styles.actionSheetTitle}>
             Add Study Material
           </Text>
           <Pressable style={styles.actionItem} onPress={() => { closeActionSheet(); takePhoto(); }}>
@@ -302,11 +304,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.4)',
     justifyContent: 'flex-end',
+    zIndex: 100,
   },
   actionSheet: {
-    backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 20,
