@@ -54,8 +54,17 @@ function getRateLimitConfig() {
   };
 }
 
+/** AI rate-limit configuration (stricter than the general API surface). */
+function getAiRateLimitConfig() {
+  return {
+    windowMs: Number.parseInt(readEnv('AI_RATE_LIMIT_WINDOW_MS', { fallback: '600000' }), 10),
+    max: Number.parseInt(readEnv('AI_RATE_LIMIT_MAX', { fallback: '20' }), 10),
+  };
+}
+
 module.exports = {
   readEnv,
   getServerConfig,
   getRateLimitConfig,
+  getAiRateLimitConfig,
 };

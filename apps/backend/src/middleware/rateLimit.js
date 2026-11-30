@@ -8,7 +8,7 @@
 'use strict';
 
 const rateLimit = require('express-rate-limit');
-const { getRateLimitConfig } = require('../config/env');
+const { getRateLimitConfig, getAiRateLimitConfig } = require('../config/env');
 
 function createApiRateLimiter() {
   const { windowMs, max } = getRateLimitConfig();
@@ -21,4 +21,16 @@ function createApiRateLimiter() {
   });
 }
 
-module.exports = { createApiRateLimiter };
+/** Stricter limiter for AI endpoints (proposal §8, §14). */
+function createAiRateLimiter() {
+  const { windowMs, max } = getAiRateLimitConfig();
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: { status: 429, message: 'Too many AI requests. Please wait a moment and try again.' } },
+  });
+}
+
+module.exports = { createApiRateLimiter, createAiRateLimiter };
