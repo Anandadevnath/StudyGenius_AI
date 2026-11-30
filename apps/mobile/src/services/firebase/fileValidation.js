@@ -11,7 +11,9 @@ export const ALLOWED_MIME_TYPES = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'text/plain': 'txt',
   'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
   'image/png': 'png',
+  'image/webp': 'webp',
 };
 
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB

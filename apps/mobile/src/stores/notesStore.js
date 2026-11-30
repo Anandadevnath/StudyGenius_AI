@@ -91,14 +91,21 @@ export const useNotesStore = create((set, get) => ({
       set({ notes: updated, status: 'idle', uploadProgress: 100 });
       return note;
     } catch (error) {
-      await addPendingUpload({
-        noteId,
-        ownerUid,
-        title: title ?? file.name ?? 'Untitled',
-        localUri: file.uri,
-        mimeType: file.mimeType,
-        size: file.size,
-      });
+      // Save a pending draft (offline fallback). If the local cache write fails
+      // (e.g. SQLite unavailable on web), the status MUST still flip to 'error'
+      // so the UI never hangs on 'uploading'.
+      try {
+        await addPendingUpload({
+          noteId,
+          ownerUid,
+          title: title ?? file.name ?? 'Untitled',
+          localUri: file.uri,
+          mimeType: file.mimeType,
+          size: file.size,
+        });
+      } catch (_cacheError) {
+        // Non-fatal: draft persistence is best-effort.
+      }
       set({ error: error.message, status: 'error', uploadProgress: 0 });
       throw error;
     }

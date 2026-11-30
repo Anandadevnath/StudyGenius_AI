@@ -19,8 +19,16 @@ import { useToast } from '../../src/components/Toast';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useAuthStore } from '../../src/stores/authStore';
 
-const SUPPORTED_DOC_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
-const SUPPORTED_DOC_EXTS = ['pdf', 'docx', 'txt'];
+const SUPPORTED_DOC_TYPES = [
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+];
+const SUPPORTED_DOC_EXTS = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp'];
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
 export default function LibraryScreen() {
@@ -223,6 +231,9 @@ export default function LibraryScreen() {
           </Text>
           <Text variant="labelSm" color={colors.textMuted}>
             Supports PDF, DOCX, TXT up to 50MB
+          </Text>
+          <Text variant="labelSm" color={colors.textMuted}>
+            Images (JPG, PNG, WEBP) via camera/gallery also supported
           </Text>
           <Text variant="labelSm" color={colors.textMuted}>
             End-to-end encrypted • AI indexing happens securely
