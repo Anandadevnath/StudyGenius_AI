@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import * as summaryApi from '../services/api/summary';
-import { createSummary } from '../services/firebase/summaries';
+import { createSummary, listSummaries, deleteSummary } from '../services/firebase/summaries';
 import { useAuthStore } from './authStore';
 
 function makeSummaryId() {
@@ -10,15 +10,27 @@ function makeSummaryId() {
 
 export const useAiStore = create((set, get) => ({
   summary: null,
+  style: 'concise',
+  lastInput: null,
   status: 'idle', // idle | loading | success | error
   error: null,
+  saving: false,
+  savedSummaryId: null,
+  savedSummaries: [],
+  savedStatus: 'idle', // idle | loading | error
 
   /**
    * Generates a summary for the given study content.
    * @param {{content: string, title?: string, style?: 'concise'|'comprehensive'}} input
    */
-  generateSummary: async ({ content, title, style }) => {
-    set({ status: 'loading', error: null });
+  generateSummary: async ({ content, title, style = 'concise' }) => {
+    set({
+      status: 'loading',
+      error: null,
+      style,
+      lastInput: { content, title, style },
+      savedSummaryId: null,
+    });
     try {
       const summary = await summaryApi.generateSummary({ content, title, style });
       set({ summary, status: 'success', error: null });
@@ -32,9 +44,12 @@ export const useAiStore = create((set, get) => ({
 
   /** Saves the current summary to Firestore. */
   saveSummary: async (customTitle) => {
-    const { summary } = get();
+    const { summary, saving } = get();
     if (!summary) {
       throw new Error('No summary to save.');
+    }
+    if (saving) {
+      return null;
     }
     const { user } = useAuthStore.getState();
     const ownerUid = user?.uid;
@@ -43,23 +58,76 @@ export const useAiStore = create((set, get) => ({
     }
 
     const summaryId = makeSummaryId();
-    const title = customTitle ?? summary.title ?? summary.synth?.title ?? 'AI Summary';
+    const title = customTitle ?? summary.title ?? 'AI Summary';
+    set({ saving: true });
 
     try {
-      await createSummary({ summaryId, ownerUid, title, summary });
+      const created = await createSummary({ summaryId, ownerUid, title, summary });
+      set((state) => ({
+        saving: false,
+        savedSummaryId: summaryId,
+        savedSummaries: [{ id: summaryId, ...created }, ...state.savedSummaries],
+      }));
       return { summaryId, title };
     } catch (error) {
+      set({ saving: false });
       throw new Error(error?.message || 'Failed to save summary.');
     }
   },
 
+  /** Loads the signed-in user's saved summaries from Firestore. */
+  loadSummaries: async (ownerUid) => {
+    if (!ownerUid) {
+      set({ savedSummaries: [], savedStatus: 'idle' });
+      return [];
+    }
+    set({ savedStatus: 'loading' });
+    try {
+      const { summaries } = await listSummaries(ownerUid);
+      set({ savedSummaries: summaries, savedStatus: 'idle' });
+      return summaries;
+    } catch (_error) {
+      set({ savedStatus: 'error' });
+      return [];
+    }
+  },
+
+  /** Opens a previously saved summary in the viewer. */
+  selectSavedSummary: (item) => {
+    if (!item?.summaryData) {
+      return;
+    }
+    set({
+      summary: item.summaryData,
+      status: 'success',
+      error: null,
+      savedSummaryId: item.id ?? item.summaryId ?? null,
+    });
+  },
+
+  /** Deletes a saved summary from Firestore and updates local state. */
+  deleteSavedSummary: async (summaryId) => {
+    const previous = get().savedSummaries;
+    set({ savedSummaries: previous.filter((s) => (s.id ?? s.summaryId) !== summaryId) });
+    try {
+      await deleteSummary(summaryId);
+    } catch (error) {
+      set({ savedSummaries: previous });
+      throw new Error(error?.message || 'Failed to delete summary.');
+    }
+  },
+
   /** Clears the current summary and error state. */
-  clear: () => set({ summary: null, status: 'idle', error: null }),
+  clear: () => set({ summary: null, status: 'idle', error: null, savedSummaryId: null }),
 
   /** Retries the last generation if there was an error. */
   retry: async () => {
-    // This would need the last input params stored; for now just clear error
-    set({ error: null });
+    const { lastInput, generateSummary } = get();
+    if (!lastInput) {
+      set({ error: null, status: 'idle' });
+      return null;
+    }
+    return generateSummary(lastInput);
   },
 }));
 

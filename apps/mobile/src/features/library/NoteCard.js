@@ -10,7 +10,7 @@ import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-export function NoteCard({ note, onDelete }) {
+export function NoteCard({ note, onDelete, onAction }) {
   const theme = useTheme();
   const { colors } = theme;
 
@@ -38,6 +38,9 @@ export function NoteCard({ note, onDelete }) {
           {note.actions.map((a) => (
             <Pressable
               key={a.label}
+              onPress={onAction ? () => onAction(note, a) : undefined}
+              accessibilityRole="button"
+              accessibilityLabel={`${a.label} ${note.title}`}
               style={[
                 styles.actionPill,
                 { backgroundColor: colors.primarySoft, borderRadius: theme.radii.pill },

@@ -1,7 +1,13 @@
 'use strict';
 
 const fs = require('fs');
-const admin = require('firebase-admin');
+const {
+  initializeApp,
+  getApp,
+  getApps,
+  cert,
+  applicationDefault,
+} = require('firebase-admin/app');
 
 const { readEnv } = require('./env');
 
@@ -31,35 +37,48 @@ function getFirebaseAdminPlan() {
 }
 
 function buildCredentialOptions() {
-  const plan = getFirebaseAdminPlan();
+  const projectId = readEnv('FIREBASE_PROJECT_ID', { required: true });
+  const serviceAccountPath = readEnv('FIREBASE_SERVICE_ACCOUNT_PATH', { fallback: '' });
+  const adcPath = readEnv('GOOGLE_APPLICATION_CREDENTIALS', { fallback: '' });
 
-  if (plan.strategy === 'service-account-path') {
-    const serviceAccountPath = readEnv('FIREBASE_SERVICE_ACCOUNT_PATH', { required: true });
+  if (serviceAccountPath && fs.existsSync(serviceAccountPath)) {
     const raw = fs.readFileSync(serviceAccountPath, 'utf8');
     const serviceAccount = JSON.parse(raw);
     return {
-      projectId: plan.projectId,
-      credential: admin.credential.cert(serviceAccount),
+      projectId,
+      credential: cert(serviceAccount),
     };
   }
 
-  return {
-    projectId: plan.projectId,
-    credential: admin.credential.applicationDefault(),
-  };
+  if (adcPath) {
+    return {
+      projectId,
+      credential: applicationDefault(),
+    };
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    // Verifying Firebase ID tokens only needs Google's public certs + projectId.
+    return { projectId };
+  }
+
+  // In production, require explicit credentials.
+  getFirebaseAdminPlan();
+  return { projectId };
 }
 
 /** Initializes the Admin app lazily and exactly once. */
 function getFirebaseAdmin() {
-  if (admin.apps.length > 0) {
-    return admin.app();
+  if (getApps().length > 0) {
+    return getApp();
   }
-  return admin.initializeApp(buildCredentialOptions());
+  return initializeApp(buildCredentialOptions());
 }
 
 function getAdminAuth() {
-  getFirebaseAdmin();
-  return admin.auth();
+  const { getAuth } = require('firebase-admin/auth');
+  const app = getFirebaseAdmin();
+  return getAuth(app);
 }
 
 module.exports = {
