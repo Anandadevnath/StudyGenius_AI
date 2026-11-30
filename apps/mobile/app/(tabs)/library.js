@@ -97,6 +97,15 @@ export default function LibraryScreen() {
     }
   }, [ownerUid, showToast, addNote]);
 
+  const handleDelete = useCallback(async (noteId) => {
+    try {
+      await removeNote(noteId, ownerUid);
+      showToast({ tone: 'success', title: 'Deleted', message: 'Note removed from your library.' });
+    } catch (err) {
+      showToast({ tone: 'error', title: 'Delete failed', message: err?.message || 'Could not delete note.' });
+    }
+  }, [removeNote, ownerUid, showToast]);
+
   const pickDocument = useCallback(async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -245,11 +254,11 @@ export default function LibraryScreen() {
         {notes.length > 0 ? (
           <>
             {notes.slice(0, 2).map((n) => (
-              <NoteCard key={n.id} note={n} onDelete={() => removeNote(n.id, ownerUid)} />
+              <NoteCard key={n.id} note={n} onDelete={() => handleDelete(n.id)} />
             ))}
             <WeeklyRecap />
             {notes.slice(2).map((n) => (
-              <NoteCard key={n.id} note={n} onDelete={() => removeNote(n.id, ownerUid)} />
+              <NoteCard key={n.id} note={n} onDelete={() => handleDelete(n.id)} />
             ))}
           </>
         ) : (
