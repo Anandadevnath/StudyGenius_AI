@@ -10,7 +10,7 @@ import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-export function NoteCard({ note }) {
+export function NoteCard({ note, onDelete }) {
   const theme = useTheme();
   const { colors } = theme;
 
@@ -28,7 +28,9 @@ export function NoteCard({ note }) {
             {note.course} • {note.meta}
           </Text>
         </View>
-        <Ionicons name="ellipsis-vertical" size={18} color={colors.textMuted} />
+        <Pressable onPress={onDelete ? () => onDelete(note) : undefined} hitSlop={10}>
+          <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+        </Pressable>
       </View>
       <View style={styles.actions}>
         <Badge label={note.badge.label} tone={note.badge.tone} />

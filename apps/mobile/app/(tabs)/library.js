@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { ScrollView, StyleSheet, View, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,27 +13,67 @@ import { Badge } from '../../src/components/Badge';
 import { IngestionBanner } from '../../src/features/library/IngestionBanner';
 import { NoteCard } from '../../src/features/library/NoteCard';
 import { WeeklyRecap } from '../../src/features/library/WeeklyRecap';
-import { notes, subjects } from '../../src/data/mockData';
+import { subjects } from '../../src/data/mockData';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useAuthStore } from '../../src/stores/authStore';
 
-const SUPPORTED_DOC_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
-const SUPPORTED_DOC_EXTS = ['pdf', 'docx', 'txt'];
+const SUPPORTED_DOC_TYPES = [
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+];
+const SUPPORTED_DOC_EXTS = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp'];
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+
+function formatBytes(bytes) {
+  if (!bytes || bytes < 1024) return `${bytes ?? 0} B`;
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+}
+
+/**
+ * Maps a stored note (from notesStore/Firestore) into the shape NoteCard expects
+ * (title / course / meta / badge / actions).
+ */
+function toNoteCardShape(note) {
+  return {
+    id: note.id,
+    title: note.title || 'Untitled',
+    course: 'Uploaded',
+    meta: `${note.fileType ? note.fileType.split('/')[1].toUpperCase() : 'File'} • ${formatBytes(note.size)}`,
+    fileType: note.fileType,
+    badge: { label: 'AI Summary Ready', tone: 'highlight' },
+    actions: [{ label: 'Study', icon: 'book' }],
+  };
+}
 
 export default function LibraryScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { colors } = theme;
   const { showToast } = useToast();
-  const { addNote, status: uploadStatus, uploadProgress, error: uploadError } = useNotesStore();
+  const { addNote, removeNote, status: uploadStatus, uploadProgress, error: uploadError, notes: storeNotes, load } = useNotesStore();
   const { user } = useAuthStore();
   const [activeSubject, setActiveSubject] = useState('all');
   const [actionSheetVisible, setActionSheetVisible] = useState(false);
 
   const ownerUid = user?.uid ?? 'demo-user';
+
+  // Load notes from cache + Firestore on mount.
+  useEffect(() => {
+    load(ownerUid);
+  }, [load, ownerUid]);
+
+  // Render real stored notes, falling back to a welcome empty state.
+  const notes = storeNotes.map(toNoteCardShape);
 
   const handleUpload = useCallback(async (file) => {
     if (file.size > MAX_FILE_SIZE) {
@@ -55,7 +95,7 @@ export default function LibraryScreen() {
     } catch (err) {
       showToast({ tone: 'error', title: 'Upload failed', message: err?.message || 'Could not upload file.' });
     }
-  }, [ownerUid, showToast]);
+  }, [ownerUid, showToast, addNote]);
 
   const pickDocument = useCallback(async () => {
     try {
@@ -158,9 +198,6 @@ export default function LibraryScreen() {
     );
   };
 
-  // Show upload progress toast
-  // Note: uploadProgress from store is 0-100; we could show a banner if desired
-
   return (
     <Screen edges={['top']}>
       <View style={styles.headerWrap}>
@@ -170,7 +207,7 @@ export default function LibraryScreen() {
         >
           <Ionicons name="search" size={18} color={colors.iconMuted} />
           <TextInput
-            placeholder="Search 24 lectures, notes, and summaries"
+            placeholder="Search your notes and uploaded files"
             placeholderTextColor={colors.textMuted}
             style={[
               styles.searchInput,
@@ -205,13 +242,29 @@ export default function LibraryScreen() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <IngestionBanner />
-        {notes.slice(0, 2).map((n) => (
-          <NoteCard key={n.id} note={n} />
-        ))}
-        <WeeklyRecap />
-        {notes.slice(2).map((n) => (
-          <NoteCard key={n.id} note={n} />
-        ))}
+        {notes.length > 0 ? (
+          <>
+            {notes.slice(0, 2).map((n) => (
+              <NoteCard key={n.id} note={n} onDelete={() => removeNote(n.id, ownerUid)} />
+            ))}
+            <WeeklyRecap />
+            {notes.slice(2).map((n) => (
+              <NoteCard key={n.id} note={n} onDelete={() => removeNote(n.id, ownerUid)} />
+            ))}
+          </>
+        ) : (
+          <View style={styles.emptyWrap}>
+            <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
+              <Ionicons name="document-text-outline" size={40} color={colors.textMuted} />
+            </View>
+            <Text variant="title" color={colors.textHeading} style={styles.emptyTitle}>
+              No notes yet
+            </Text>
+            <Text variant="body" color={colors.textMuted} style={styles.emptySub}>
+              Upload a PDF, DOCX, TXT, or image to get started. AI indexing happens automatically.
+            </Text>
+          </View>
+        )}
         <View
           style={[
             styles.supported,
@@ -223,6 +276,9 @@ export default function LibraryScreen() {
           </Text>
           <Text variant="labelSm" color={colors.textMuted}>
             Supports PDF, DOCX, TXT up to 50MB
+          </Text>
+          <Text variant="labelSm" color={colors.textMuted}>
+            Images (JPG, PNG, WEBP) via camera/gallery also supported
           </Text>
           <Text variant="labelSm" color={colors.textMuted}>
             End-to-end encrypted • AI indexing happens securely
@@ -288,6 +344,10 @@ const styles = StyleSheet.create({
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   viewToggle: { flexDirection: 'row', gap: 12 },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 140, gap: 12 },
+  emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 60 },
+  emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { marginTop: 8 },
+  emptySub: { textAlign: 'center', paddingHorizontal: 40 },
   supported: { alignItems: 'center', gap: 4, padding: 16 },
   fabWrap: { position: 'absolute', bottom: 120, left: 0, right: 0, alignItems: 'center' },
   fab: {
