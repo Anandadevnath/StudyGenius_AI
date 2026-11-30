@@ -1,29 +1,10 @@
-/**
- * prompts/summary.js — prompt builders for summary generation.
- *
- * Proposal ref: §5.4 (AI summaries), §5.1/§12.4 (AI output is a study aid and
- * is labeled as AI-generated, not verified).
- *
- * Prompts live here, not inline in route handlers (INSTRUCTIONS §5). They
- * instruct the model to return strict JSON and never invent facts outside the
- * provided study content. Private study content must not be logged (proposal
- * §14).
- */
-
 'use strict';
 
 const STYLE_GUIDANCE = {
-  concise:
-    'Keep it tight: a short executive summary of 3-6 sentences and 3-5 key points.',
-  comprehensive:
-    'Be thorough: a fuller executive summary and 5-8 key points with more detail.',
+  concise: 'Keep it tight: a short executive summary of 3-6 sentences and 3-5 key points.',
+  comprehensive: 'Be thorough: a fuller executive summary and 5-8 key points with more detail.',
 };
 
-/**
- * Builds the system/user prompt for a summary request.
- * @param {{content: string, title?: string, style?: 'concise'|'comprehensive'}} input
- * @returns {string}
- */
 function buildSummaryPrompt({ content, title, style = 'concise' }) {
   const guidance = STYLE_GUIDANCE[style] ?? STYLE_GUIDANCE.concise;
   const heading = title ? `Study material: "${title.trim()}"` : 'Study material';

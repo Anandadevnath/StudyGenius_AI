@@ -158,6 +158,12 @@ export const useNotesStore = create((set, get) => ({
     set({ notes: [], cursor: null, hasMore: false, error: null, status: 'idle' });
   },
 
+  /** Clears all notes from local state + SQLite cache (for manual reset). */
+  clearAllNotes: async (ownerUid) => {
+    await clearUserCache(ownerUid).catch(() => {});
+    set({ notes: [], cursor: null, hasMore: false, error: null, status: 'idle' });
+  },
+
   clearError: () => set({ error: null }),
 }));
 
