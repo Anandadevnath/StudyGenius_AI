@@ -24,7 +24,7 @@ const GEMINI_TIMEOUT_MS = 60000;
  */
 function getGeminiConfig() {
   const apiKey = readEnv('GEMINI_API_KEY', { required: true });
-  const model = readEnv('GEMINI_MODEL', { fallback: 'gemini-2.5-flash' });
+  const model = readEnv('GEMINI_MODEL', { fallback: 'gemini-3.1-flash-lite' });
   return { apiKey, model };
 }
 

@@ -97,6 +97,27 @@ export default function LibraryScreen() {
     }
   }, [ownerUid, showToast, addNote]);
 
+  const handleStudyNote = useCallback(
+    async (cardNote) => {
+      const raw = storeNotes.find((n) => (n.id ?? n.noteId) === cardNote.id);
+      const title = raw?.title || cardNote.title || '';
+      const isText = raw?.fileType === 'text/plain' || title.toLowerCase().endsWith('.txt');
+      let content = '';
+      if (isText && raw?.downloadUrl) {
+        try {
+          const res = await fetch(raw.downloadUrl);
+          if (res.ok) {
+            content = await res.text();
+          }
+        } catch (_err) {
+          // Fall back to opening summary screen with title pre-filled
+        }
+      }
+      router.push({ pathname: '/summary', params: { title, content } });
+    },
+    [storeNotes, router],
+  );
+
   const handleDelete = useCallback(async (noteId) => {
     try {
       await removeNote(noteId, ownerUid);
@@ -254,11 +275,21 @@ export default function LibraryScreen() {
         {notes.length > 0 ? (
           <>
             {notes.slice(0, 2).map((n) => (
-              <NoteCard key={n.id} note={n} onDelete={() => handleDelete(n.id)} />
+              <NoteCard
+                key={n.id}
+                note={n}
+                onDelete={() => handleDelete(n.id)}
+                onAction={handleStudyNote}
+              />
             ))}
             <WeeklyRecap />
             {notes.slice(2).map((n) => (
-              <NoteCard key={n.id} note={n} onDelete={() => handleDelete(n.id)} />
+              <NoteCard
+                key={n.id}
+                note={n}
+                onDelete={() => handleDelete(n.id)}
+                onAction={handleStudyNote}
+              />
             ))}
           </>
         ) : (
