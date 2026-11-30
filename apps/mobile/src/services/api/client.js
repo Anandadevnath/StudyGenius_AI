@@ -6,10 +6,39 @@
  * 4xx/5xx responses, and network errors with user-friendly messages.
  */
 
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+
 import { getIdToken } from '../firebase/auth';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 const DEFAULT_TIMEOUT_MS = 30000;
+
+/**
+ * Resolves the backend base URL. In Expo Go on a physical device, `localhost`
+ * refers to the phone itself, so we swap `localhost`/`127.0.0.1` for the
+ * Metro bundler's LAN host from `expo-constants`.
+ */
+export function resolveApiBaseUrl() {
+  const configured = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
+  if (!configured || Platform.OS === 'web') {
+    return configured;
+  }
+
+  const rawHost =
+    Constants.expoConfig?.hostUri ??
+    Constants.expoGoConfig?.debuggerHost ??
+    Constants.manifest2?.extra?.expoGo?.debuggerHost ??
+    Constants.manifest?.debuggerHost ??
+    null;
+
+  const cleaned = rawHost ? String(rawHost).replace(/^[a-z]+:\/\//i, '') : '';
+  const lanHost = cleaned ? cleaned.split(':')[0] : null;
+  if (!lanHost || lanHost === 'localhost' || lanHost === '127.0.0.1') {
+    return configured;
+  }
+
+  return configured.replace(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, `http://${lanHost}$2`);
+}
 
 export class ApiError extends Error {
   constructor(message, status, code) {
@@ -26,8 +55,13 @@ export class ApiError extends Error {
  * @returns {Promise<any>} parsed JSON response
  */
 export async function apiRequest({ path, method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT_MS }) {
-  if (!BASE_URL) {
-    throw new ApiError('API base URL is not configured (EXPO_PUBLIC_API_BASE_URL).', 0, 'CONFIG_MISSING');
+  const baseUrl = resolveApiBaseUrl();
+  if (!baseUrl) {
+    throw new ApiError(
+      'API base URL is not configured (EXPO_PUBLIC_API_BASE_URL).',
+      0,
+      'CONFIG_MISSING',
+    );
   }
 
   const token = await getIdToken();
@@ -39,7 +73,7 @@ export async function apiRequest({ path, method = 'GET', body, timeoutMs = DEFAU
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(`${BASE_URL}${path}`, {
+    const res = await fetch(`${baseUrl}${path}`, {
       method,
       headers: {
         'Content-Type': 'application/json',
@@ -64,10 +98,14 @@ export async function apiRequest({ path, method = 'GET', body, timeoutMs = DEFAU
     if (error instanceof ApiError) {
       throw error;
     }
-    throw new ApiError('Network error. Check your connection and try again.', 0, 'NETWORK_ERROR');
+    throw new ApiError(
+      `Network error reaching ${baseUrl}. Check your connection and try again.`,
+      0,
+      'NETWORK_ERROR',
+    );
   } finally {
     clearTimeout(timer);
   }
 }
 
-export default { apiRequest, ApiError };
+export default { apiRequest, ApiError, resolveApiBaseUrl };
