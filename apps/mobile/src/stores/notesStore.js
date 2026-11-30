@@ -132,6 +132,13 @@ export const useNotesStore = create((set, get) => ({
 
   /** Deletes a note's file and metadata, then updates local state. */
   removeNote: async (noteId, ownerUid) => {
+    // Optimistic: remove from local state FIRST so the UI updates instantly,
+    // even if the backend (Firestore/Cloudinary) is slow or unreachable.
+    const remaining = get().notes.filter((n) => (n.noteId ?? n.id) !== noteId);
+    set({ notes: remaining });
+    Promise.resolve(cacheNotes(ownerUid, remaining)).catch(() => {});
+
+    // Backend cleanup (best effort; errors never re-surface to the UI).
     try {
       const note = await getNote(noteId, ownerUid);
       if (note && note.filePath) {
@@ -139,12 +146,8 @@ export const useNotesStore = create((set, get) => ({
       }
       await deleteNote(noteId);
     } catch (_err) {
-      // Backend (Firestore/Cloudinary) may be unreachable — still remove from
-      // local state so the user can always delete a note they see.
+      // Backend may be unreachable — local state is already updated.
     }
-    const remaining = get().notes.filter((n) => (n.noteId ?? n.id) !== noteId);
-    Promise.resolve(cacheNotes(ownerUid, remaining)).catch(() => {});
-    set({ notes: remaining });
   },
 
   /** Clears cached notes for a user on sign-out. */
