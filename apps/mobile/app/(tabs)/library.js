@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { ScrollView, StyleSheet, View, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 
 import { Text } from '../../src/components/Text';
 import { Screen } from '../../src/components/Screen';
@@ -13,12 +15,151 @@ import { NoteCard } from '../../src/features/library/NoteCard';
 import { WeeklyRecap } from '../../src/features/library/WeeklyRecap';
 import { notes, subjects } from '../../src/data/mockData';
 import { useTheme } from '../../src/theme/ThemeProvider';
+import { useToast } from '../../src/components/Toast';
+import { useNotesStore } from '../../src/stores/notesStore';
+import { useAuthStore } from '../../src/stores/authStore';
+
+const SUPPORTED_DOC_TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
+const SUPPORTED_DOC_EXTS = ['pdf', 'docx', 'txt'];
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
 export default function LibraryScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { colors } = theme;
+  const { showToast } = useToast();
+  const { addNote, status: uploadStatus, uploadProgress, error: uploadError } = useNotesStore();
+  const { user } = useAuthStore();
   const [activeSubject, setActiveSubject] = useState('all');
+  const [actionSheetVisible, setActionSheetVisible] = useState(false);
+
+  const ownerUid = user?.uid ?? 'demo-user';
+
+  const handleUpload = useCallback(async (file) => {
+    if (file.size > MAX_FILE_SIZE) {
+      showToast({ tone: 'error', title: 'File too large', message: 'Maximum file size is 50 MB.' });
+      return;
+    }
+    const mime = file.mimeType || file.type || '';
+    if (!SUPPORTED_DOC_TYPES.includes(mime) && !SUPPORTED_DOC_EXTS.some((ext) => file.name?.toLowerCase().endsWith(ext))) {
+      showToast({ tone: 'error', title: 'Unsupported format', message: 'Supported: PDF, DOCX, TXT.' });
+      return;
+    }
+
+    // Generate a simple title from filename
+    const title = file.name?.replace(/\.[^/.]+$/, '') || 'Untitled';
+
+    try {
+      await addNote({ ownerUid, file: { uri: file.uri, name: file.name, mimeType: mime, size: file.size }, title });
+      showToast({ tone: 'success', title: 'Upload complete', message: `${title} added to your library.` });
+    } catch (err) {
+      showToast({ tone: 'error', title: 'Upload failed', message: err?.message || 'Could not upload file.' });
+    }
+  }, [ownerUid, showToast]);
+
+  const pickDocument = useCallback(async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: SUPPORTED_DOC_TYPES,
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        const asset = result.assets[0];
+        await handleUpload({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType, size: asset.size });
+      }
+    } catch (err) {
+      if (err?.code !== 'E_DOCUMENT_PICKER_CANCELLED') {
+        showToast({ tone: 'error', title: 'Picker error', message: err?.message || 'Could not pick document.' });
+      }
+    }
+  }, [handleUpload, showToast]);
+
+  const pickImage = useCallback(async (sourceType) => {
+    const { status: permStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (permStatus !== 'granted') {
+      showToast({ tone: 'error', title: 'Permission required', message: 'Allow access to photos to upload images.' });
+      return;
+    }
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+        base64: false,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        const asset = result.assets[0];
+        await handleUpload({ uri: asset.uri, name: asset.fileName || `photo-${Date.now()}.jpg`, mimeType: asset.mimeType || 'image/jpeg', size: asset.fileSize });
+      }
+    } catch (err) {
+      showToast({ tone: 'error', title: 'Picker error', message: err?.message || 'Could not pick image.' });
+    }
+  }, [handleUpload, showToast]);
+
+  const takePhoto = useCallback(async () => {
+    const { status: camStatus } = await ImagePicker.requestCameraPermissionsAsync();
+    if (camStatus !== 'granted') {
+      showToast({ tone: 'error', title: 'Permission required', message: 'Allow camera access to take photos.' });
+      return;
+    }
+    try {
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+        base64: false,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        const asset = result.assets[0];
+        await handleUpload({ uri: asset.uri, name: asset.fileName || `photo-${Date.now()}.jpg`, mimeType: asset.mimeType || 'image/jpeg', size: asset.fileSize });
+      }
+    } catch (err) {
+      showToast({ tone: 'error', title: 'Camera error', message: err?.message || 'Could not take photo.' });
+    }
+  }, [handleUpload, showToast]);
+
+  const openActionSheet = useCallback(() => {
+    setActionSheetVisible(true);
+  }, []);
+
+  const closeActionSheet = useCallback(() => {
+    setActionSheetVisible(false);
+  }, []);
+
+  const renderActionSheet = () => {
+    if (!actionSheetVisible) return null;
+    const sheetBg = theme.scheme === 'dark' ? theme.colors.surface : theme.colors.surfaceAlt;
+    const sheetText = theme.scheme === 'dark' ? theme.colors.textHeading : theme.colors.textHeading;
+    return (
+      <View style={[styles.actionSheetOverlay, { backgroundColor: theme.scheme === 'dark' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)' }]} onTouchStart={closeActionSheet}>
+        <View style={[styles.actionSheet, { backgroundColor: sheetBg }]} onTouchStart={(e) => e.stopPropagation()}>
+          <Text variant="title" color={sheetText} style={styles.actionSheetTitle}>
+            Add Study Material
+          </Text>
+          <Pressable style={styles.actionItem} onPress={() => { closeActionSheet(); takePhoto(); }}>
+            <Ionicons name="camera-outline" size={22} color={theme.colors.primary} style={styles.actionIcon} />
+            <Text variant="body" color={theme.colors.textHeading}>Take a Photo</Text>
+          </Pressable>
+          <Pressable style={styles.actionItem} onPress={() => { closeActionSheet(); pickImage('library'); }}>
+            <Ionicons name="image-outline" size={22} color={theme.colors.primary} style={styles.actionIcon} />
+            <Text variant="body" color={theme.colors.textHeading}>Choose from Gallery</Text>
+          </Pressable>
+          <Pressable style={styles.actionItem} onPress={() => { closeActionSheet(); pickDocument(); }}>
+            <Ionicons name="document-outline" size={22} color={theme.colors.primary} style={styles.actionIcon} />
+            <Text variant="body" color={theme.colors.textHeading}>Choose Document (PDF, DOCX, TXT)</Text>
+          </Pressable>
+          <Pressable style={[styles.actionItem, styles.actionCancel]} onPress={closeActionSheet}>
+            <Text variant="body" color={theme.colors.danger}>Cancel</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  };
+
+  // Show upload progress toast
+  // Note: uploadProgress from store is 0-100; we could show a banner if desired
 
   return (
     <Screen edges={['top']}>
@@ -92,7 +233,7 @@ export default function LibraryScreen() {
       <View style={styles.fabWrap} pointerEvents="box-none">
         <Pressable
           style={[styles.fab, { backgroundColor: colors.primary }]}
-          onPress={() => router.push('/(tabs)/library')}
+          onPress={openActionSheet}
         >
           <Ionicons name="add-circle" size={22} color="#fff" />
           <Text variant="title" color="#fff">
@@ -100,6 +241,33 @@ export default function LibraryScreen() {
           </Text>
         </Pressable>
       </View>
+
+      {renderActionSheet()}
+
+      {/* Upload progress banner */}
+      {uploadStatus === 'uploading' && (
+        <View style={[styles.progressBanner, { backgroundColor: colors.primarySoft }]} pointerEvents="none">
+          <View style={styles.progressBar}>
+            <View
+              style={[
+                styles.progressFill,
+                { backgroundColor: colors.primary, width: `${uploadProgress}%` },
+              ]}
+            />
+          </View>
+          <Text variant="labelSm" color={colors.primary}>
+            Uploading... {uploadProgress}%
+          </Text>
+        </View>
+      )}
+
+      {uploadError && (
+        <View style={[styles.errorBanner, { backgroundColor: colors.dangerSoft }]} pointerEvents="none">
+          <Text variant="labelSm" color={colors.danger}>
+            Upload failed: {uploadError}
+          </Text>
+        </View>
+      )}
     </Screen>
   );
 }
@@ -119,9 +287,9 @@ const styles = StyleSheet.create({
   filters: { gap: 8, paddingRight: 8 },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   viewToggle: { flexDirection: 'row', gap: 12 },
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 120, gap: 12 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 140, gap: 12 },
   supported: { alignItems: 'center', gap: 4, padding: 16 },
-  fabWrap: { position: 'absolute', bottom: 20, left: 0, right: 0, alignItems: 'center' },
+  fabWrap: { position: 'absolute', bottom: 120, left: 0, right: 0, alignItems: 'center' },
   fab: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -129,5 +297,55 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     height: 54,
     borderRadius: 27,
+  },
+  actionSheetOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'flex-end',
+    zIndex: 100,
+  },
+  actionSheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+    paddingBottom: 30,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  actionSheetTitle: { textAlign: 'center', marginBottom: 8 },
+  actionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  actionIcon: { width: 28 },
+  actionCancel: { borderTopWidth: 1, borderTopColor: '#E5E9F2', marginTop: 4, justifyContent: 'center' },
+  progressBanner: {
+    position: 'absolute',
+    bottom: 80,
+    left: 16,
+    right: 16,
+    padding: 12,
+    borderRadius: 12,
+    gap: 6,
+  },
+  progressBar: { height: 4, borderRadius: 2, backgroundColor: '#E5E9F2', overflow: 'hidden' },
+  progressFill: { height: '100%' },
+  errorBanner: {
+    position: 'absolute',
+    bottom: 80,
+    left: 16,
+    right: 16,
+    padding: 12,
+    borderRadius: 12,
   },
 });

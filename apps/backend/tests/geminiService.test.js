@@ -1,0 +1,121 @@
+/**
+ * tests/geminiService.test.js — unit tests for Gemini service.
+ *
+ * Proposal ref: §5.4, §14.
+ */
+
+'use strict';
+
+// Mock @google/genai
+const mockGenerateContent = jest.fn();
+jest.mock('@google/genai', () => ({
+  GoogleGenAI: jest.fn().mockImplementation(() => ({
+    models: { generateContent: mockGenerateContent },
+  })),
+}));
+
+// Mock config/gemini
+jest.mock('../src/config/gemini', () => ({
+  getGeminiConfig: jest.fn().mockReturnValue({ apiKey: 'test-key', model: 'gemini-2.5-flash' }),
+  getGeminiClient: jest.fn().mockReturnValue({ models: { generateContent: mockGenerateContent } }),
+}));
+
+const { generateSummary, AiServiceError } = require('../src/services/geminiService');
+
+describe('geminiService.generateSummary', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  const validResponse = {
+    title: 'Test Summary',
+    executiveSummary: 'This is a test executive summary.',
+    keyPoints: [
+      { n: 1, title: 'Point 1', body: 'First point body.' },
+      { n: 2, title: 'Point 2', body: 'Second point body.' },
+    ],
+    definition: { term: 'Test Term', body: 'Definition of test term.' },
+  };
+
+  it('calls generateContent with correct prompt and returns validated summary', async () => {
+    mockGenerateContent.mockResolvedValue({ text: JSON.stringify(validResponse) });
+
+    const result = await generateSummary({
+      content: 'Test study content about distributed systems.',
+      title: 'Distributed Systems Notes',
+      style: 'concise',
+    });
+
+    expect(mockGenerateContent).toHaveBeenCalled();
+    const callArgs = mockGenerateContent.mock.calls[0][0];
+    expect(callArgs.model).toBe('gemini-2.5-flash');
+    expect(callArgs.contents[0].parts[0].text).toContain('Study material: "Distributed Systems Notes"');
+    expect(callArgs.config.responseMimeType).toBe('application/json');
+
+    expect(result).toEqual(validResponse);
+  });
+
+  it('throws AiServiceError on empty response', async () => {
+    mockGenerateContent.mockResolvedValue({ text: '' });
+
+    await expect(generateSummary({ content: 'test' })).rejects.toThrow(AiServiceError);
+    await expect(generateSummary({ content: 'test' })).rejects.toMatchObject({
+      status: 502,
+      code: 'AI_EMPTY_RESPONSE',
+    });
+  });
+
+  it('throws AiServiceError on non-JSON response', async () => {
+    mockGenerateContent.mockResolvedValue({ text: 'not valid json' });
+
+    await expect(generateSummary({ content: 'test' })).rejects.toThrow(AiServiceError);
+    await expect(generateSummary({ content: 'test' })).rejects.toMatchObject({
+      status: 502,
+      code: 'AI_INVALID_RESPONSE',
+    });
+  });
+
+  it('throws AiServiceError on schema-invalid response', async () => {
+    const invalidResponse = { title: 'Test', executiveSummary: 'summary', keyPoints: [] }; // empty keyPoints fails min(1)
+    mockGenerateContent.mockResolvedValue({ text: JSON.stringify(invalidResponse) });
+
+    await expect(generateSummary({ content: 'test' })).rejects.toThrow(AiServiceError);
+    await expect(generateSummary({ content: 'test' })).rejects.toMatchObject({
+      status: 502,
+      code: 'AI_SCHEMA_MISMATCH',
+    });
+  });
+
+  it('maps 429 error to AI_RATE_LIMITED', async () => {
+    const error = Object.assign(new Error('rate limited'), { status: 429 });
+    mockGenerateContent.mockRejectedValue(error);
+
+    await expect(generateSummary({ content: 'test' })).rejects.toThrow(AiServiceError);
+    await expect(generateSummary({ content: 'test' })).rejects.toMatchObject({
+      status: 429,
+      code: 'AI_RATE_LIMITED',
+    });
+  });
+
+  it('maps 400 error to AI_REQUEST_REJECTED', async () => {
+    const error = Object.assign(new Error('bad request'), { status: 400 });
+    mockGenerateContent.mockRejectedValue(error);
+
+    await expect(generateSummary({ content: 'test' })).rejects.toThrow(AiServiceError);
+    await expect(generateSummary({ content: 'test' })).rejects.toMatchObject({
+      status: 400,
+      code: 'AI_REQUEST_REJECTED',
+    });
+  });
+
+  it('maps other errors to AI_UNAVAILABLE', async () => {
+    const error = new Error('network failure');
+    mockGenerateContent.mockRejectedValue(error);
+
+    await expect(generateSummary({ content: 'test' })).rejects.toThrow(AiServiceError);
+    await expect(generateSummary({ content: 'test' })).rejects.toMatchObject({
+      status: 502,
+      code: 'AI_UNAVAILABLE',
+    });
+  });
+});
