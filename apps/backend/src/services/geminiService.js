@@ -1,17 +1,3 @@
-/**
- * services/geminiService.js — Gemini AI integration.
- *
- * Proposal ref: §5.4 (summaries), §5.5 (quizzes), §5.6 (planner), §7, §8, §14.
- *
- * Single integration point where the AI provider is called. It reads the
- * server-side key/model via config/gemini.js, builds the prompt, requests JSON
- * output, and validates the model response against a Zod schema before it can
- * reach a client. Errors are mapped to client-safe statuses.
- *
- * SECURITY: The Gemini API key lives ONLY in backend/.env. Never log prompts
- * or responses containing private study content (proposal §14).
- */
-
 'use strict';
 
 const { getGeminiConfig, getGeminiClient } = require('../config/gemini');
@@ -19,13 +5,7 @@ const { buildSummaryPrompt } = require('../prompts/summary');
 const { summaryResponseSchema } = require('../validators/summary');
 const logger = require('../utils/logger');
 
-/** Client-safe AI error carrying an HTTP status. */
 class AiServiceError extends Error {
-  /**
-   * @param {string} message
-   * @param {number} status
-   * @param {string} [code]
-   */
   constructor(message, status, code) {
     super(message);
     this.name = 'AiServiceError';
@@ -34,12 +14,6 @@ class AiServiceError extends Error {
   }
 }
 
-/**
- * Maps a Gemini SDK error to a client-safe AiServiceError without leaking
- * secrets or provider internals.
- * @param {unknown} error
- * @returns {AiServiceError}
- */
 function mapGeminiError(error) {
   const status = Number(error && error.status) || Number(error && error.code) || 0;
 
@@ -66,12 +40,6 @@ function mapGeminiError(error) {
   );
 }
 
-/**
- * Parses and validates the raw Gemini text as a structured summary.
- * @param {string} text
- * @returns {object}
- * @throws {AiServiceError} on empty, non-JSON, or schema-invalid output
- */
 function parseSummaryResponse(text) {
   if (!text || text.trim() === '') {
     throw new AiServiceError('The AI service returned an empty response.', 502, 'AI_EMPTY_RESPONSE');
@@ -95,12 +63,6 @@ function parseSummaryResponse(text) {
   return validated.data;
 }
 
-/**
- * Generates a structured summary for the given study content.
- * @param {{content: string, title?: string, style?: 'concise'|'comprehensive'}} input
- * @returns {Promise<object>} validated summary object
- * @throws {AiServiceError} on provider, parse, or schema failures
- */
 async function generateSummary({ content, title, style }) {
   const { model } = getGeminiConfig();
   const client = getGeminiClient();
@@ -125,21 +87,11 @@ async function generateSummary({ content, title, style }) {
   return parseSummaryResponse(text);
 }
 
-/**
- * Generates a multiple-choice quiz — NOT IMPLEMENTED YET.
- * @param {{topic: string, difficulty: string}} _input
- * @throws {Error} always, until feature development implements it
- */
 async function generateQuiz(_input) {
   getGeminiConfig();
   throw new Error('Gemini quiz generation is not implemented yet.');
 }
 
-/**
- * Suggests a study plan — NOT IMPLEMENTED YET.
- * @param {{topics: string[], examDate: string}} _input
- * @throws {Error} always, until feature development implements it
- */
 async function generateStudyPlan(_input) {
   getGeminiConfig();
   throw new Error('Gemini study-plan generation is not implemented yet.');

@@ -24,7 +24,7 @@ export default function SummaryScreen() {
   const router = useRouter();
   const { colors } = theme;
   const { showToast } = useToast();
-  const { summary, status, error, generateSummary, clear } = useAiStore();
+  const { summary, status, error, generateSummary, saveSummary, clear } = useAiStore();
   const { title: noteTitle, content: noteContent } = useLocalSearchParams();
 
   const [inputContent, setInputContent] = useState(noteContent ?? '');
@@ -279,7 +279,14 @@ export default function SummaryScreen() {
             variant="secondary"
             icon="bookmark-outline"
             style={styles.flex}
-            onPress={() => showToast({ tone: 'info', title: 'Coming soon', message: 'Saving summaries will be available in a future update.' })}
+            onPress={async () => {
+              try {
+                const { title } = await saveSummary();
+                showToast({ tone: 'success', title: 'Saved', message: `Summary "${title}" saved to your library.` });
+              } catch (e) {
+                showToast({ tone: 'error', title: 'Save failed', message: e?.message || 'Could not save summary.' });
+              }
+            }}
           />
           <Button
             label="New Summary"

@@ -1,9 +1,3 @@
-/**
- * src/server.js — Backend entry point.
- *
- * Loads environment variables, builds the app, and starts listening.
- * Environment scaffolding only — no StudyGenius AI feature logic.
- */
 'use strict';
 
 require('dotenv').config();
@@ -16,13 +10,9 @@ const { port, nodeEnv } = getServerConfig();
 const app = createApp();
 
 const server = app.listen(port, () => {
-  logger.info(
-    { port, nodeEnv },
-    'StudyGenius AI backend listening (foundation only — no features implemented)',
-  );
+  logger.info({ port, nodeEnv }, 'StudyGenius AI backend listening');
 });
 
-// Graceful shutdown.
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     logger.info({ signal }, 'Shutting down backend');

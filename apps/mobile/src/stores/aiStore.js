@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 
 import * as summaryApi from '../services/api/summary';
+import { createSummary } from '../services/firebase/summaries';
+import { useAuthStore } from './authStore';
+
+function makeSummaryId() {
+  return `sum_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
 
 export const useAiStore = create((set, get) => ({
   summary: null,
@@ -21,6 +27,29 @@ export const useAiStore = create((set, get) => ({
       const message = error?.message || 'Failed to generate summary. Please try again.';
       set({ error: message, status: 'error' });
       throw error;
+    }
+  },
+
+  /** Saves the current summary to Firestore. */
+  saveSummary: async (customTitle) => {
+    const { summary } = get();
+    if (!summary) {
+      throw new Error('No summary to save.');
+    }
+    const { user } = useAuthStore.getState();
+    const ownerUid = user?.uid;
+    if (!ownerUid) {
+      throw new Error('You must be signed in to save summaries.');
+    }
+
+    const summaryId = makeSummaryId();
+    const title = customTitle ?? summary.title ?? summary.synth?.title ?? 'AI Summary';
+
+    try {
+      await createSummary({ summaryId, ownerUid, title, summary });
+      return { summaryId, title };
+    } catch (error) {
+      throw new Error(error?.message || 'Failed to save summary.');
     }
   },
 
