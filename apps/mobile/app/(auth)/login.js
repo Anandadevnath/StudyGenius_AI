@@ -70,6 +70,14 @@ export default function LoginScreen() {
     setSubmitError(null);
     markAllTouched();
     if (!canSubmit) {
+      const firstError = ['name', 'email', 'password', 'confirm', 'terms']
+        .map((field) => errors[field])
+        .find((e) => e);
+      showToast({
+        tone: 'error',
+        title: 'Fix the form',
+        message: firstError ?? 'Please complete all required fields.',
+      });
       return;
     }
     try {
@@ -276,7 +284,6 @@ export default function LoginScreen() {
           label={isRegister ? 'Create Account' : 'Sign In to StudyGenius'}
           icon="flash"
           loading={pending}
-          disabled={!canSubmit}
           onPress={handleSubmit}
         />
 
