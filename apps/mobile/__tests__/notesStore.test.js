@@ -63,8 +63,9 @@ describe('notesStore', () => {
 
     expect(uploadNoteFile).toHaveBeenCalled();
     expect(createNote).toHaveBeenCalled();
-    expect(useNotesStore.getState().notes[0].noteId).toBe('x');
+    expect(useNotesStore.getState().notes[0].title).toBe('a.pdf');
     expect(useNotesStore.getState().uploadProgress).toBe(100);
+    expect(useNotesStore.getState().notes[0].noteId).toMatch(/^note_/);
   });
 
   it('addNote saves a pending draft when upload fails', async () => {

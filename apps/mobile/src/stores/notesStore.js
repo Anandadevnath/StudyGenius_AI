@@ -68,28 +68,47 @@ export const useNotesStore = create((set, get) => ({
    */
   addNote: async ({ ownerUid, file, title }) => {
     const noteId = makeNoteId();
+    const noteTitle = title ?? file.name ?? 'Untitled';
     set({ status: 'uploading', error: null, uploadProgress: 0 });
     try {
-      const { storagePath } = await uploadNoteFile({
+      const { storagePath, downloadUrl } = await uploadNoteFile({
         file,
         ownerUid,
         noteId,
         onProgress: (percent) => set({ uploadProgress: percent }),
       });
 
-      const note = await createNote({
+      const localNote = {
         noteId,
         ownerUid,
-        title: title ?? file.name ?? 'Untitled',
-        storagePath,
+        title: noteTitle,
+        filePath: storagePath,
+        downloadUrl,
         fileType: file.mimeType,
         size: file.size,
-      });
+        status: 'ready',
+      };
 
-      const updated = [{ id: noteId, ...note }, ...get().notes];
-      await cacheNotes(ownerUid, updated);
+      // Show the note and clear the progress banner as soon as the file uploads.
+      // Persistence (Firestore + SQLite cache) runs in the background so a slow
+      // or unreachable backend can never leave the UI stuck at "Uploading... 100%".
+      const updated = [{ id: noteId, ...localNote }, ...get().notes];
       set({ notes: updated, status: 'idle', uploadProgress: 100 });
-      return note;
+
+      Promise.resolve(
+        createNote({
+          noteId,
+          ownerUid,
+          title: noteTitle,
+          storagePath,
+          fileType: file.mimeType,
+          size: file.size,
+        }),
+      ).catch(() => {});
+
+      Promise.resolve(cacheNotes(ownerUid, updated)).catch(() => {});
+
+      return localNote;
     } catch (error) {
       // Save a pending draft (offline fallback). If the local cache write fails
       // (e.g. SQLite unavailable on web), the status MUST still flip to 'error'
@@ -98,7 +117,7 @@ export const useNotesStore = create((set, get) => ({
         await addPendingUpload({
           noteId,
           ownerUid,
-          title: title ?? file.name ?? 'Untitled',
+          title: noteTitle,
           localUri: file.uri,
           mimeType: file.mimeType,
           size: file.size,
@@ -113,13 +132,18 @@ export const useNotesStore = create((set, get) => ({
 
   /** Deletes a note's file and metadata, then updates local state. */
   removeNote: async (noteId, ownerUid) => {
-    const note = await getNote(noteId, ownerUid);
-    if (note && note.filePath) {
-      await deleteNoteFile(note.filePath);
+    try {
+      const note = await getNote(noteId, ownerUid);
+      if (note && note.filePath) {
+        await deleteNoteFile(note.filePath);
+      }
+      await deleteNote(noteId);
+    } catch (_err) {
+      // Backend (Firestore/Cloudinary) may be unreachable — still remove from
+      // local state so the user can always delete a note they see.
     }
-    await deleteNote(noteId);
     const remaining = get().notes.filter((n) => (n.noteId ?? n.id) !== noteId);
-    await cacheNotes(ownerUid, remaining);
+    Promise.resolve(cacheNotes(ownerUid, remaining)).catch(() => {});
     set({ notes: remaining });
   },
 
