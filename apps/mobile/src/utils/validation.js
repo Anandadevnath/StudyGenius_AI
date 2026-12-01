@@ -1,14 +1,5 @@
-/**
- * Validation helpers for the auth forms (proposal §5.1, §6).
- *
- * Pure functions so they can be unit-tested and reused by both the login and
- * register flows. These are UX-level checks; Firebase and Firestore rules are
- * the real enforcement.
- */
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** @returns {string|null} an error message, or null when valid. */
 export function validateEmail(email) {
   const value = (email ?? '').trim();
   if (!value) {
@@ -20,7 +11,6 @@ export function validateEmail(email) {
   return null;
 }
 
-/** @returns {string|null} an error message, or null when valid. */
 export function validatePassword(password, { requireStrong = false } = {}) {
   const value = password ?? '';
   if (!value) {
@@ -38,7 +28,6 @@ export function validatePassword(password, { requireStrong = false } = {}) {
   return null;
 }
 
-/** @returns {string|null} an error message, or null when valid. */
 export function validateName(name) {
   const value = (name ?? '').trim();
   if (!value) {
@@ -50,7 +39,6 @@ export function validateName(name) {
   return null;
 }
 
-/** @returns {string|null} an error message, or null when they match. */
 export function validateConfirmPassword(password, confirm) {
   if (!confirm) {
     return 'Confirm your password.';
@@ -61,11 +49,6 @@ export function validateConfirmPassword(password, confirm) {
   return null;
 }
 
-/**
- * Scores password strength 0–4 for the strength meter.
- * @param {string} password
- * @returns {{score: number, label: string, tone: string}}
- */
 export function passwordStrength(password) {
   const value = password ?? '';
   if (!value) {

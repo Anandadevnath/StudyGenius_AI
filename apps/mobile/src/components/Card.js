@@ -1,7 +1,3 @@
-/**
- * components/Card.js — rounded surface card (16–24 dp radius, proposal §12.6).
- */
-
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';

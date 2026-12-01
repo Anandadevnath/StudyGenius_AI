@@ -1,20 +1,8 @@
-/**
- * services/api/summary.js — AI summary endpoint client.
- *
- * Proposal ref: §5.4, §7, §8, §14 (validate inputs and AI response schemas on
- * both client and server).
- */
-
 import { apiRequest } from './client';
 
 export const SUMMARY_CONTENT_MAX = 50000;
 export const SUMMARY_TITLE_MAX = 200;
 
-/**
- * Validates summary input before sending to the backend.
- * @param {{content: string, title?: string, style?: string}} input
- * @returns {{valid: boolean, error?: string}}
- */
 export function validateSummaryInput({ content, title, style }) {
   const trimmed = typeof content === 'string' ? content.trim() : '';
   if (!trimmed) {
@@ -35,11 +23,6 @@ export function validateSummaryInput({ content, title, style }) {
   return { valid: true };
 }
 
-/**
- * Validates the AI summary object returned by the backend before rendering.
- * @param {unknown} summary
- * @returns {object}
- */
 export function validateSummaryResponse(summary) {
   if (!summary || typeof summary !== 'object') {
     throw new Error('The AI service returned an empty summary.');
@@ -61,11 +44,6 @@ export function validateSummaryResponse(summary) {
   return summary;
 }
 
-/**
- * Generates a summary via the backend.
- * @param {{content: string, title?: string, style?: 'concise'|'comprehensive'}} input
- * @returns {Promise<object>} validated summary object
- */
 export async function generateSummary({ content, title, style }) {
   const check = validateSummaryInput({ content, title, style });
   if (!check.valid) {

@@ -1,7 +1,3 @@
-/**
- * components/Badge.js — small status pill (labels/badges, proposal §12.6).
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from './Text';

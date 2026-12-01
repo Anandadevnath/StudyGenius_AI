@@ -1,7 +1,3 @@
-/**
- * features/planner/WeekStrip.js — horizontal week date strip with active day.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '../../components/Text';

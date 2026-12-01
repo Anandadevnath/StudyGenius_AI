@@ -1,7 +1,3 @@
-/**
- * features/dashboard/RecentMaterials.js — horizontal recent-materials cards.
- */
-
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text } from '../../components/Text';

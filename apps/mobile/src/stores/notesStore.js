@@ -1,11 +1,3 @@
-/**
- * stores/notesStore.js — Notes list + upload state (Zustand).
- *
- * Proposal ref: §5.3 (notes), §11.1 (offline). Orchestrates the storage,
- * notes-metadata, and cache services. On a failed upload it saves a pending
- * draft locally so nothing is lost silently.
- */
-
 import { create } from 'zustand';
 
 import { uploadNoteFile, deleteNoteFile } from '../services/firebase/storage';
@@ -62,10 +54,7 @@ export const useNotesStore = create((set, get) => ({
     }
   },
 
-  /**
-   * Uploads a file and creates its note metadata. On failure, saves a pending
-   * draft so the user can retry.
-   */
+  /** Uploads a file and creates its note metadata. On failure, saves a pending draft. */
   addNote: async ({ ownerUid, file, title }) => {
     const noteId = makeNoteId();
     const noteTitle = title ?? file.name ?? 'Untitled';
@@ -89,9 +78,8 @@ export const useNotesStore = create((set, get) => ({
         status: 'ready',
       };
 
-      // Show the note and clear the progress banner as soon as the file uploads.
-      // Persistence (Firestore + SQLite cache) runs in the background so a slow
-      // or unreachable backend can never leave the UI stuck at "Uploading... 100%".
+      // Show the note immediately; persistence runs in the background so a slow
+      // backend never leaves the UI stuck at "Uploading... 100%".
       const updated = [{ id: noteId, ...localNote }, ...get().notes];
       set({ notes: updated, status: 'idle', uploadProgress: 100 });
 
@@ -111,9 +99,8 @@ export const useNotesStore = create((set, get) => ({
 
       return localNote;
     } catch (error) {
-      // Save a pending draft (offline fallback). If the local cache write fails
-      // (e.g. SQLite unavailable on web), the status MUST still flip to 'error'
-      // so the UI never hangs on 'uploading'.
+      // Save a pending draft (offline fallback). The status MUST still flip to
+      // 'error' so the UI never hangs on 'uploading'.
       try {
         await addPendingUpload({
           noteId,
@@ -134,7 +121,7 @@ export const useNotesStore = create((set, get) => ({
   /** Deletes a note's file and metadata, then updates local state. */
   removeNote: async (noteId, ownerUid) => {
     // Optimistic: remove from local state FIRST so the UI updates instantly,
-    // even if the backend (Firestore/Cloudinary) is slow or unreachable.
+    // even if the backend is slow or unreachable.
     const remaining = get().notes.filter((n) => (n.noteId ?? n.id) !== noteId);
     set({ notes: remaining });
     Promise.resolve(cacheNotes(ownerUid, remaining)).catch(() => {});

@@ -1,7 +1,3 @@
-/**
- * features/dashboard/DailyTargetCard.js — daily study target with progress ring.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '../../components/Text';

@@ -1,7 +1,3 @@
-/**
- * components/Screen.js — safe-area screen container with themed background.
- */
-
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 

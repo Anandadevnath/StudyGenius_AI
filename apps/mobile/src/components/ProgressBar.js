@@ -1,7 +1,3 @@
-/**
- * components/ProgressBar.js — horizontal progress bar (mastery, study load).
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';

@@ -1,10 +1,3 @@
-/**
- * middleware/errorHandler.js — Central error handler.
- *
- * Returns clear JSON errors. In production, internal error details are not
- * leaked to clients (proposal §14: clear errors without exposing secrets or
- * stack traces).
- */
 'use strict';
 
 // eslint-disable-next-line no-unused-vars -- Express requires the 4-arg signature

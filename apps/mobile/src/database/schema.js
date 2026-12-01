@@ -1,11 +1,3 @@
-/**
- * database/schema.js — SQLite schema for the offline cache.
- *
- * Proposal ref: §11.1 (offline), §11 (selected cache/drafts). Only selected
- * data is cached — note metadata and pending (draft) uploads — not the whole
- * dataset. This is a cache, not the source of truth; Firestore is.
- */
-
 export const SCHEMA_VERSION = 1;
 
 /**

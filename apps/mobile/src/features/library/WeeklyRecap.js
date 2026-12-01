@@ -1,7 +1,3 @@
-/**
- * features/library/WeeklyRecap.js — small illustrated weekly recap banner.
- */
-
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

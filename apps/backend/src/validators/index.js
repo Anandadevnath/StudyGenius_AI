@@ -1,7 +1,3 @@
-/**
- * validators/index.js — Express middleware helpers for Zod schemas.
- */
-
 'use strict';
 
 /**

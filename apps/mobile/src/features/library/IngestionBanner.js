@@ -1,7 +1,3 @@
-/**
- * features/library/IngestionBanner.js — "Upload & Auto-Summarize" gradient card.
- */
-
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

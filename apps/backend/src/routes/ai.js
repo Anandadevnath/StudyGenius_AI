@@ -1,12 +1,3 @@
-/**
- * routes/ai.js — authenticated AI endpoint surface.
- *
- * Mounted behind `requireAuth` (see routes/index.js). Applies the stricter AI
- * rate limiter and request-body validation before delegating to controllers.
- *
- * Proposal ref: §8 (secure AI backend), §14 (rate limits, validation).
- */
-
 'use strict';
 
 const express = require('express');

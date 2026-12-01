@@ -1,11 +1,3 @@
-/**
- * services/api/client.js — HTTP client for the secure AI backend.
- *
- * Proposal ref: §7, §8, §14. Reads base URL from EXPO_PUBLIC_API_BASE_URL,
- * attaches a fresh Firebase ID token to each request. Handles timeouts,
- * 4xx/5xx responses, and network errors with user-friendly messages.
- */
-
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 

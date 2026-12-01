@@ -1,7 +1,3 @@
-/**
- * features/summary/KeyPointCard.js — numbered key concept with body and chips.
- */
-
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

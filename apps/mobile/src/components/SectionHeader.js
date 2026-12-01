@@ -1,7 +1,3 @@
-/**
- * components/SectionHeader.js — section title with optional right action.
- */
-
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from './Text';

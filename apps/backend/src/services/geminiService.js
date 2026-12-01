@@ -48,7 +48,7 @@ function parseSummaryResponse(text) {
   let parsed;
   try {
     parsed = JSON.parse(text);
-  } catch (_parseError) {
+  } catch {
     logger.warn('Gemini summary output was not valid JSON');
     throw new AiServiceError('The AI service returned an unreadable response.', 502, 'AI_INVALID_RESPONSE');
   }

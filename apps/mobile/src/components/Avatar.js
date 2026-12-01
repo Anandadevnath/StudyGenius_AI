@@ -1,7 +1,3 @@
-/**
- * components/Avatar.js — circular user avatar (initials or icon).
- */
-
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

@@ -1,7 +1,3 @@
-/**
- * features/library/NoteCard.js — a study-material card for the library list.
- */
-
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

@@ -1,7 +1,3 @@
-/**
- * components/Chip.js — selectable filter chip (subject filters, proposal §6).
- */
-
 import { Pressable, StyleSheet } from 'react-native';
 
 import { Text } from './Text';

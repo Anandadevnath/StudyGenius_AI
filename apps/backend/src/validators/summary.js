@@ -1,10 +1,3 @@
-/**
- * validators/summary.js — request and AI-response schemas (zod).
- *
- * Proposal ref: §14 (validate inputs and AI response schemas on both client
- * and server), §5.5 (schema validation before displaying results).
- */
-
 'use strict';
 
 const z = require('zod');

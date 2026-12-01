@@ -1,7 +1,3 @@
-/**
- * features/progress/StatTile.js — statistic tile (study time, docs, quizzes).
- */
-
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

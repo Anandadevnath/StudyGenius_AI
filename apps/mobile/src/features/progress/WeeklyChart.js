@@ -1,7 +1,3 @@
-/**
- * features/progress/WeeklyChart.js — bar chart of weekly study rhythm.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '../../components/Text';

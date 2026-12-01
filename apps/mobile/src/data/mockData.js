@@ -1,12 +1,3 @@
-/**
- * data/mockData.js — placeholder content for UI-first screens.
- *
- * PROPOSAL NOTICE: These are mock values used to render the UI before the
- * Firestore/AI backend is wired. They are clearly isolated here so screens can
- * later read from notesStore / aiStore / planStore instead. No screen claims
- * this data is real.
- */
-
 export const dashboard = {
   user: { name: 'Ananda', initials: 'AN' },
   copilotPrompt: 'Explain Byzantine Fault Tolerance',

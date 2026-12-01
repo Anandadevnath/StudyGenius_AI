@@ -1,8 +1,3 @@
-/**
- * components/ConfirmDialog.js — modal confirmation with themed actions.
- * Used before destructive actions such as signing out.
- */
-
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

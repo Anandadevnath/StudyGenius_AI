@@ -1,9 +1,3 @@
-/**
- * utils/logger.js — Structured logging (proposal §14).
- *
- * Uses pino. In development it pretty-prints is not required; JSON logs are
- * fine and dependency-light. NEVER log secrets or private study content.
- */
 'use strict';
 
 const pino = require('pino');

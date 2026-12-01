@@ -1,7 +1,3 @@
-/**
- * components/Text.js — themed text with "Cognitive Luminary" variants.
- */
-
 import { Text as RNText } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';

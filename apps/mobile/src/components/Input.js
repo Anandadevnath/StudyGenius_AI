@@ -1,8 +1,3 @@
-/**
- * components/Input.js — labelled text input with validation states.
- * 52–56 dp high, ≥48 dp targets (proposal §12.6, §12.1).
- */
-
 import { StyleSheet, TextInput, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';

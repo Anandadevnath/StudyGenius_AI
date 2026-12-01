@@ -1,11 +1,3 @@
-/**
- * components/Toast.js — animated, app-wide toast notifications.
- *
- * A single provider owns the visible toast; any screen calls `useToast()` to
- * show a success/error/info message. Modeled on the professional feedback used
- * across the app (register, login, logout, and error states).
- */
-
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

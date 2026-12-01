@@ -1,41 +1,9 @@
-/**
- * services/firebase/storage.js — Cloudinary-powered file upload service.
- *
- * Uses Cloudinary's unsigned upload API (free tier: 25GB storage + 25GB bandwidth/mo,
- * no credit card required). Uploads go directly from the mobile app to Cloudinary CDN,
- * bypassing the need for a backend — ideal for hobby projects.
- *
- * Proposal ref: §5.3 (notes & file management), §14 (security).
- *
- * Setup:
- * 1. Sign up at cloudinary.com (free, no credit card required).
- * 2. Create an unsigned upload preset:
- *    - Dashboard → Settings → Upload → Upload Presets → Add Upload Preset
- *    - Signing mode: Unsigned
- *    - Resource type: allow raw/all types (supports PDF, DOCX, TXT, JPG, PNG, WebP)
- *    - Save, note the Preset name.
- * 3. Add EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME and EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET
- *    to apps/mobile/.env (copy from .env.example).
- *
- * The client-side fileValidation (fileValidation.js) still runs first to restrict
- * types/sizes before upload.
- */
-
 import { Platform } from 'react-native';
 
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { validateNoteFile, extensionForMimeType } from './fileValidation';
 
-/**
- * Uploads a note file to Cloudinary.
- * @param {object} params
- * @param {{uri: string, name?: string, mimeType?: string, size?: number}} params.file
- * @param {string} params.ownerUid
- * @param {string} params.noteId
- * @param {(percent: number) => void} [params.onProgress]
- * @returns {Promise<{storagePath: string, downloadUrl: string}>}
- */
 export async function uploadNoteFile({ file, ownerUid, noteId, onProgress }) {
   // Lazy env validation — only throw when upload is actually attempted.
   const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;

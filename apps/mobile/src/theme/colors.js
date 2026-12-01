@@ -1,10 +1,3 @@
-/**
- * theme/colors.js — "Cognitive Luminary" design system palette.
- *
- * Source: proposal §12.6 (Tables 7 and 8). Expanded with the soft tints,
- * gradients, and semantic tones visible in the design mockups.
- */
-
 export const palettes = {
   light: {
     primary: '#4F46E5',
