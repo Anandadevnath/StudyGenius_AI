@@ -27,7 +27,7 @@ export default function TabsLayout() {
           paddingTop: 6,
           paddingBottom: 8,
         },
-        tabBarLabelStyle: { fontFamily: theme.fontFamilies.labelMedium, fontSize: 11 },
+        tabBarLabelStyle: { fontFamily: theme.fontFamilies.labelMedium, fontSize: 12 },
       }}
     >
       <Tabs.Screen

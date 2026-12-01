@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
   emptyTitle: { marginTop: 8 },
   emptySub: { textAlign: 'center', paddingHorizontal: 40 },
   supported: { alignItems: 'center', gap: 4, padding: 16 },
-  fabWrap: { position: 'absolute', bottom: 120, left: 0, right: 0, alignItems: 'center' },
+  fabWrap: { position: 'absolute', bottom: 76, left: 0, right: 0, alignItems: 'center' },
   fab: {
     flexDirection: 'row',
     alignItems: 'center',
