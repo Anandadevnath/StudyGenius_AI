@@ -5,7 +5,7 @@ import { Text } from '../../components/Text';
 import { Badge } from '../../components/Badge';
 import { useTheme } from '../../theme/ThemeProvider';
 
-export function CopilotCard({ prompt }) {
+export function CopilotCard({ prompt, onTryPress, onAskPress }) {
   const theme = useTheme();
 
   return (
@@ -24,14 +24,14 @@ export function CopilotCard({ prompt }) {
         <Text variant="labelSm" color="rgba(255,255,255,0.75)">
           Try:
         </Text>
-        <Pressable style={styles.tryPill}>
+        <Pressable style={styles.tryPill} onPress={onTryPress} accessibilityLabel="Try suggested prompt">
           <Text variant="labelSm" color="#FFFFFF">
             {prompt}
           </Text>
           <Ionicons name="arrow-forward" size={12} color="#FFFFFF" />
         </Pressable>
       </View>
-      <View style={styles.askBar}>
+      <View style={styles.askBar} onPress={onAskPress} accessibilityRole="button" accessibilityLabel="Ask AI from uploaded materials">
         <Ionicons name="sparkles" size={16} color={theme.colors.textMuted} />
         <Text variant="bodySm" color={theme.colors.textMuted} style={styles.askPlaceholder}>
           Ask AI from uploaded materials...

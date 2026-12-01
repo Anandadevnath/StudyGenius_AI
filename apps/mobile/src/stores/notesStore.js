@@ -1,13 +1,27 @@
 import { create } from 'zustand';
 
 import { uploadNoteFile, deleteNoteFile } from '../services/firebase/storage';
-import { createNote, listNotes, getNote, deleteNote } from '../services/firebase/notes';
+import { createNote, listNotes, getNote, deleteNote, updateNote } from '../services/firebase/notes';
 import {
   cacheNotes,
   getCachedNotes,
   addPendingUpload,
   clearUserCache,
 } from '../services/database/cache';
+
+const RENAME_TIMEOUT_MS = 15_000;
+
+function withTimeout(promise, timeoutMs) {
+  let timeoutId;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(
+      () => reject(new Error('Rename timed out. Check your connection and try again.')),
+      timeoutMs,
+    );
+  });
+
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timeoutId));
+}
 
 function makeNoteId() {
   return `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -136,6 +150,34 @@ export const useNotesStore = create((set, get) => ({
     } catch (_err) {
       // Backend may be unreachable — local state is already updated.
     }
+  },
+
+  /** Renames locally immediately, then syncs the change with Firestore. */
+  renameNote: ({ noteId, ownerUid, title }) => {
+    const trimmed = (title ?? '').trim();
+    if (!trimmed) {
+      throw new Error('Note name cannot be empty.');
+    }
+
+    const previous = get().notes;
+    const original = previous.find((n) => (n.noteId ?? n.id) === noteId);
+    const updated = previous.map((n) =>
+      (n.noteId ?? n.id) === noteId ? { ...n, title: trimmed } : n,
+    );
+    set({ notes: updated });
+    Promise.resolve(cacheNotes(ownerUid, updated)).catch(() => {});
+
+    return withTimeout(updateNote({ noteId, ownerUid, title: trimmed }), RENAME_TIMEOUT_MS).catch((error) => {
+      const current = get().notes;
+      const rolledBack = current.map((note) =>
+        (note.noteId ?? note.id) === noteId && note.title === trimmed && original
+          ? { ...note, title: original.title }
+          : note,
+      );
+      set({ notes: rolledBack });
+      Promise.resolve(cacheNotes(ownerUid, rolledBack)).catch(() => {});
+      throw error;
+    });
   },
 
   /** Clears cached notes for a user on sign-out. */

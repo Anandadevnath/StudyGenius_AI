@@ -3,7 +3,7 @@
  * fallback. Storage, notes metadata, and cache services are mocked.
  */
 import { uploadNoteFile, deleteNoteFile } from '../src/services/firebase/storage';
-import { createNote, listNotes, getNote, deleteNote } from '../src/services/firebase/notes';
+import { createNote, listNotes, getNote, deleteNote, updateNote } from '../src/services/firebase/notes';
 import { cacheNotes, getCachedNotes, addPendingUpload } from '../src/services/database/cache';
 import { useNotesStore } from '../src/stores/notesStore';
 
@@ -17,6 +17,7 @@ jest.mock('../src/services/firebase/notes', () => ({
   listNotes: jest.fn(),
   getNote: jest.fn(),
   deleteNote: jest.fn(),
+  updateNote: jest.fn(),
 }));
 
 jest.mock('../src/services/database/cache', () => ({
@@ -92,5 +93,73 @@ describe('notesStore', () => {
     expect(deleteNoteFile).toHaveBeenCalledWith('notes/uid-1/x.pdf');
     expect(deleteNote).toHaveBeenCalledWith('x');
     expect(useNotesStore.getState().notes).toEqual([]);
+  });
+
+  it('renameNote updates the title locally and in Firestore', async () => {
+    useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
+    updateNote.mockResolvedValue({ title: 'Renamed', updatedAt: 'now' });
+
+    await useNotesStore.getState().renameNote({ noteId: 'x', ownerUid: 'uid-1', title: 'Renamed' });
+
+    expect(updateNote).toHaveBeenCalledWith({ noteId: 'x', ownerUid: 'uid-1', title: 'Renamed' });
+    expect(useNotesStore.getState().notes[0].title).toBe('Renamed');
+    expect(cacheNotes).toHaveBeenCalledWith('uid-1', [{ noteId: 'x', title: 'Renamed', ownerUid: 'uid-1' }]);
+  });
+
+  it('updates the title immediately while the rename is saving', async () => {
+    useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
+    let finishUpdate;
+    updateNote.mockImplementation(() => new Promise((resolve) => {
+      finishUpdate = resolve;
+    }));
+
+    const savePromise = useNotesStore.getState().renameNote({
+      noteId: 'x',
+      ownerUid: 'uid-1',
+      title: 'Renamed',
+    });
+
+    expect(useNotesStore.getState().notes[0].title).toBe('Renamed');
+
+    finishUpdate();
+    await savePromise;
+
+    expect(useNotesStore.getState().notes[0].title).toBe('Renamed');
+  });
+
+  it('rolls back a stalled rename after the timeout', async () => {
+    jest.useFakeTimers();
+    try {
+      useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
+      updateNote.mockReturnValue(new Promise(() => {}));
+
+      const savePromise = useNotesStore.getState().renameNote({
+        noteId: 'x',
+        ownerUid: 'uid-1',
+        title: 'Renamed',
+      });
+      const rejection = expect(savePromise).rejects.toThrow('Rename timed out.');
+
+      await jest.advanceTimersByTimeAsync(15_000);
+      await rejection;
+
+      expect(useNotesStore.getState().notes[0].title).toBe('Old');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the existing title on failure and rejects empty titles', async () => {
+    useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
+    updateNote.mockRejectedValue(new Error('Update failed.'));
+
+    await expect(
+      useNotesStore.getState().renameNote({ noteId: 'x', ownerUid: 'uid-1', title: 'Renamed' }),
+    ).rejects.toThrow('Update failed.');
+    expect(useNotesStore.getState().notes[0].title).toBe('Old');
+
+    expect(() =>
+      useNotesStore.getState().renameNote({ noteId: 'x', ownerUid: 'uid-1', title: '   ' }),
+    ).toThrow('Note name cannot be empty.');
   });
 });

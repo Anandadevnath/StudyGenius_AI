@@ -1,11 +1,13 @@
 import { useState, useCallback, useEffect } from 'react';
-import { ScrollView, StyleSheet, View, Pressable, TextInput } from 'react-native';
+import { ScrollView, StyleSheet, View, Pressable, TextInput, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 
 import { Text } from '../../src/components/Text';
+import { Input } from '../../src/components/Input';
+import { Button } from '../../src/components/Button';
 import { Screen } from '../../src/components/Screen';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { Chip } from '../../src/components/Chip';
@@ -60,10 +62,13 @@ export default function LibraryScreen() {
   const router = useRouter();
   const { colors } = theme;
   const { showToast } = useToast();
-  const { addNote, removeNote, status: uploadStatus, uploadProgress, error: uploadError, notes: storeNotes, load } = useNotesStore();
+  const { addNote, removeNote, renameNote, status: uploadStatus, uploadProgress, error: uploadError, notes: storeNotes, load } = useNotesStore();
   const { user } = useAuthStore();
   const [activeSubject, setActiveSubject] = useState('all');
   const [actionSheetVisible, setActionSheetVisible] = useState(false);
+  const [renameModalVisible, setRenameModalVisible] = useState(false);
+  const [renameNoteId, setRenameNoteId] = useState(null);
+  const [renameTitle, setRenameTitle] = useState('');
 
   const ownerUid = user?.uid ?? 'demo-user';
 
@@ -139,6 +144,33 @@ export default function LibraryScreen() {
       showToast({ tone: 'error', title: 'Delete failed', message: err?.message || 'Could not delete note.' });
     }
   }, [removeNote, ownerUid, showToast]);
+
+  const handleOpenRename = useCallback((note) => {
+    setRenameNoteId((note.noteId ?? note.id) ?? null);
+    setRenameTitle(note.title || '');
+    setRenameModalVisible(true);
+  }, []);
+
+  const handleSaveRename = useCallback(() => {
+    if (!renameNoteId) return;
+    const title = renameTitle.trim();
+    if (!title) {
+      showToast({ tone: 'error', title: 'Invalid name', message: 'Note name cannot be empty.' });
+      return;
+    }
+    try {
+      const saveRequest = renameNote({ noteId: renameNoteId, ownerUid, title });
+      setRenameModalVisible(false);
+      setRenameNoteId(null);
+      setRenameTitle('');
+      showToast({ tone: 'success', title: 'Renamed', message: `Renamed to "${title}".` });
+      saveRequest.catch((err) => {
+        showToast({ tone: 'error', title: 'Rename failed', message: err?.message || 'Could not save the new name.' });
+      });
+    } catch (err) {
+      showToast({ tone: 'error', title: 'Rename failed', message: err?.message || 'Could not rename note.' });
+    }
+  }, [renameNoteId, renameTitle, ownerUid, renameNote, showToast]);
 
   const pickDocument = useCallback(async () => {
     try {
@@ -292,6 +324,7 @@ export default function LibraryScreen() {
                 key={n.id}
                 note={n}
                 onDelete={() => handleDelete(n.id)}
+                onRename={handleOpenRename}
                 onAction={handleStudyNote}
               />
             ))}
@@ -301,6 +334,7 @@ export default function LibraryScreen() {
                 key={n.id}
                 note={n}
                 onDelete={() => handleDelete(n.id)}
+                onRename={handleOpenRename}
                 onAction={handleStudyNote}
               />
             ))}
@@ -352,6 +386,49 @@ export default function LibraryScreen() {
       </View>
 
       {renderActionSheet()}
+
+      <Modal
+        visible={renameModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRenameModalVisible(false)}
+      >
+        <Pressable
+          style={styles.renameBackdrop}
+          onPress={() => setRenameModalVisible(false)}
+        >
+          <Pressable
+            style={[styles.renameCard, { backgroundColor: colors.surface }]}
+            onPress={() => {}}
+          >
+            <Text variant="title" color={colors.textHeading} style={styles.renameTitle}>
+              Rename note
+            </Text>
+            <Input
+              style={styles.renameInput}
+              value={renameTitle}
+              onChangeText={setRenameTitle}
+              placeholder="Enter a new name"
+              autoCapitalize="sentences"
+            />
+            <View style={styles.renameActions}>
+              <Button
+                label="Cancel"
+                variant="outline"
+                fullWidth={false}
+                style={styles.renameAction}
+                onPress={() => setRenameModalVisible(false)}
+              />
+              <Button
+                label="Save"
+                fullWidth={false}
+                style={styles.renameAction}
+                onPress={handleSaveRename}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Upload progress banner */}
       {uploadStatus === 'uploading' && (
@@ -442,6 +519,25 @@ const styles = StyleSheet.create({
   },
   actionIcon: { width: 28 },
   actionCancel: { borderTopWidth: 1, borderTopColor: '#E5E9F2', marginTop: 4, justifyContent: 'center' },
+  renameBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  renameCard: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 22,
+    padding: 22,
+    alignItems: 'center',
+    gap: 14,
+  },
+  renameInput: { width: '100%' },
+  renameTitle: { textAlign: 'center', marginBottom: 4 },
+  renameActions: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 4 },
+  renameAction: { flex: 1 },
   progressBanner: {
     position: 'absolute',
     bottom: 80,
