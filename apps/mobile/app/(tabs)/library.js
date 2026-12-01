@@ -45,7 +45,7 @@ function formatBytes(bytes) {
  */
 function toNoteCardShape(note) {
   return {
-    id: note.id,
+    id: note.noteId ?? note.id,
     title: note.title || 'Untitled',
     course: 'Uploaded',
     meta: `${note.fileType ? note.fileType.split('/')[1].toUpperCase() : 'File'} • ${formatBytes(note.size)}`,
