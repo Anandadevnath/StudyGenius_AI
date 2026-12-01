@@ -39,7 +39,7 @@ export const NOTES_PAGE_SIZE = 20;
  * @param {number} [params.size]
  * @returns {Promise<object>} the created note
  */
-export async function createNote({ noteId, ownerUid, title, storagePath, fileType, size }) {
+export async function createNote({ noteId, ownerUid, title, storagePath, fileType, size, downloadUrl }) {
   const db = getFirebaseFirestore();
   const payload = {
     noteId,
@@ -48,6 +48,7 @@ export async function createNote({ noteId, ownerUid, title, storagePath, fileTyp
     filePath: storagePath,
     fileType,
     size: size ?? null,
+    downloadUrl: downloadUrl ?? null,
     status: 'ready',
     createdAt: serverTimestamp(),
   };

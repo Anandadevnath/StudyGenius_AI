@@ -103,6 +103,7 @@ export const useNotesStore = create((set, get) => ({
           storagePath,
           fileType: file.mimeType,
           size: file.size,
+          downloadUrl,
         }),
       ).catch(() => {});
 

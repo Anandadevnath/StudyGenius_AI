@@ -24,6 +24,7 @@ export const SCHEMA_STATEMENTS = [
      title TEXT,
      filePath TEXT,
      fileType TEXT,
+     downloadUrl TEXT,
      status TEXT,
      createdAt TEXT,
      cachedAt TEXT NOT NULL

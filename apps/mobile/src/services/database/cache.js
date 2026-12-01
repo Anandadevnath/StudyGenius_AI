@@ -25,6 +25,7 @@ export function getCacheDb() {
       for (const statement of SCHEMA_STATEMENTS) {
         await db.execAsync(statement);
       }
+      await migrateSchema(db);
       return db;
     })();
   }
@@ -34,6 +35,20 @@ export function getCacheDb() {
 /** Test-only: overrides the database handle to inject a fake. */
 export function _setCacheDb(handle) {
   dbPromise = Promise.resolve(handle);
+}
+
+/**
+ * Idempotent schema migrations for databases created before a column existed.
+ * @param {object} db
+ */
+async function migrateSchema(db) {
+  const hasDownloadUrl = await db
+    .getAllAsync(`PRAGMA table_info(cached_notes)`)
+    .then((rows) => Array.isArray(rows) && rows.some((c) => c.name === 'downloadUrl'))
+    .catch(() => false);
+  if (!hasDownloadUrl) {
+    await db.execAsync('ALTER TABLE cached_notes ADD COLUMN downloadUrl TEXT');
+  }
 }
 
 /** Test-only: clears the cached handle. */
@@ -55,14 +70,15 @@ export async function cacheNotes(ownerUid, notes) {
     for (const note of notes) {
       await db.runAsync(
         `INSERT OR REPLACE INTO cached_notes
-           (noteId, ownerUid, title, filePath, fileType, status, createdAt, cachedAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (noteId, ownerUid, title, filePath, fileType, downloadUrl, status, createdAt, cachedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           note.noteId ?? note.id,
           ownerUid,
           note.title ?? '',
           note.filePath ?? '',
           note.fileType ?? '',
+          note.downloadUrl ?? '',
           note.status ?? 'ready',
           note.createdAt ?? now,
           now,
