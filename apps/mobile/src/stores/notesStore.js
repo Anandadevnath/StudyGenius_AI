@@ -9,20 +9,6 @@ import {
   clearUserCache,
 } from '../services/database/cache';
 
-const RENAME_TIMEOUT_MS = 15_000;
-
-function withTimeout(promise, timeoutMs) {
-  let timeoutId;
-  const timeout = new Promise((_, reject) => {
-    timeoutId = setTimeout(
-      () => reject(new Error('Rename timed out. Check your connection and try again.')),
-      timeoutMs,
-    );
-  });
-
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timeoutId));
-}
-
 function makeNoteId() {
   return `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -167,7 +153,7 @@ export const useNotesStore = create((set, get) => ({
     set({ notes: updated });
     Promise.resolve(cacheNotes(ownerUid, updated)).catch(() => {});
 
-    return withTimeout(updateNote({ noteId, ownerUid, title: trimmed }), RENAME_TIMEOUT_MS).catch((error) => {
+    return updateNote({ noteId, ownerUid, title: trimmed }).catch((error) => {
       const current = get().notes;
       const rolledBack = current.map((note) =>
         (note.noteId ?? note.id) === noteId && note.title === trimmed && original

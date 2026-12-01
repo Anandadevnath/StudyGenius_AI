@@ -127,23 +127,27 @@ describe('notesStore', () => {
     expect(useNotesStore.getState().notes[0].title).toBe('Renamed');
   });
 
-  it('rolls back a stalled rename after the timeout', async () => {
+  it('keeps a slow rename pending until Firestore saves it', async () => {
     jest.useFakeTimers();
     try {
       useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
-      updateNote.mockReturnValue(new Promise(() => {}));
+      let finishUpdate;
+      updateNote.mockImplementation(() => new Promise((resolve) => {
+        finishUpdate = resolve;
+      }));
 
       const savePromise = useNotesStore.getState().renameNote({
         noteId: 'x',
         ownerUid: 'uid-1',
         title: 'Renamed',
       });
-      const rejection = expect(savePromise).rejects.toThrow('Rename timed out.');
 
       await jest.advanceTimersByTimeAsync(15_000);
-      await rejection;
+      expect(useNotesStore.getState().notes[0].title).toBe('Renamed');
 
-      expect(useNotesStore.getState().notes[0].title).toBe('Old');
+      finishUpdate();
+      await expect(savePromise).resolves.toBeUndefined();
+      expect(useNotesStore.getState().notes[0].title).toBe('Renamed');
     } finally {
       jest.useRealTimers();
     }
