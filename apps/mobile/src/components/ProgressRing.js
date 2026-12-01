@@ -1,7 +1,3 @@
-/**
- * components/ProgressRing.js — circular progress indicator (daily target).
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from './Text';

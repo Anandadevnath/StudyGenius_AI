@@ -1,14 +1,3 @@
-/**
- * config/gemini.js — Google Gemini configuration.
- *
- * Proposal ref: §7 (Gemini via Node/Express backend), §12.4 (model chosen at
- * backend build time), §14 (keys server-side only).
- *
- * SECURITY: GEMINI_API_KEY is a PRIVATE credential. It belongs ONLY in
- * backend/.env (git-ignored). It must NEVER appear in the mobile app or in
- * any EXPO_PUBLIC_* variable.
- */
-
 'use strict';
 
 const { GoogleGenAI } = require('@google/genai');

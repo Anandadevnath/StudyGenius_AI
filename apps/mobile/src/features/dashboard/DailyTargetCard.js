@@ -1,7 +1,3 @@
-/**
- * features/dashboard/DailyTargetCard.js — daily study target with progress ring.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '../../components/Text';
@@ -45,7 +41,7 @@ const styles = StyleSheet.create({
   base: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   middle: { flex: 1, gap: 2 },
   right: { alignItems: 'center', gap: 6 },
-  keep: { fontSize: 10 },
+  keep: { fontSize: 12 },
 });
 
 export default DailyTargetCard;

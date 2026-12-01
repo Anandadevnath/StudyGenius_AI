@@ -1,10 +1,3 @@
-/**
- * theme/typography.js — "Cognitive Luminary" typography and layout tokens.
- *
- * Source: proposal §12.6, Table 8.
- * Fonts: Plus Jakarta Sans (headings/body) and Inter (labels/badges).
- */
-
 export const fontFamilies = {
   heading: 'PlusJakartaSans',
   headingSemi: 'PlusJakartaSans',

@@ -1,7 +1,3 @@
-/**
- * components/Text.js — themed text with "Cognitive Luminary" variants.
- */
-
 import { Text as RNText } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
@@ -15,8 +11,8 @@ const VARIANTS = {
   body: { family: 'body', fontSize: 15, lineHeight: 22 },
   bodySm: { family: 'body', fontSize: 13, lineHeight: 19 },
   label: { family: 'label', fontSize: 13, lineHeight: 18 },
-  labelSm: { family: 'label', fontSize: 11, lineHeight: 15 },
-  labelXs: { family: 'label', fontSize: 10, lineHeight: 14 },
+  labelSm: { family: 'label', fontSize: 12, lineHeight: 16 },
+  labelXs: { family: 'label', fontSize: 12, lineHeight: 16 },
 };
 
 export function Text({ variant = 'body', color, weight, style, children, ...rest }) {

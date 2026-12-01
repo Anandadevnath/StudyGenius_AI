@@ -1,9 +1,3 @@
-/**
- * routes/health.js — Health-check endpoint.
- *
- * Environment scaffolding: proves the Express app starts and responds. This
- * is NOT a StudyGenius AI feature.
- */
 'use strict';
 
 const express = require('express');

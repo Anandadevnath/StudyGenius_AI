@@ -45,7 +45,7 @@ function formatBytes(bytes) {
  */
 function toNoteCardShape(note) {
   return {
-    id: note.id,
+    id: note.noteId ?? note.id,
     title: note.title || 'Untitled',
     course: 'Uploaded',
     meta: `${note.fileType ? note.fileType.split('/')[1].toUpperCase() : 'File'} • ${formatBytes(note.size)}`,
@@ -113,9 +113,22 @@ export default function LibraryScreen() {
           // Fall back to opening summary screen with title pre-filled
         }
       }
+      if (isText && !content) {
+        showToast({
+          tone: 'info',
+          title: 'Note opened',
+          message: 'Could not load note text. Paste the content below to summarize.',
+        });
+      } else if (!isText) {
+        showToast({
+          tone: 'info',
+          title: 'Note opened',
+          message: `${title} added to the summary screen. Paste relevant text below to summarize.`,
+        });
+      }
       router.push({ pathname: '/summary', params: { title, content } });
     },
-    [storeNotes, router],
+    [storeNotes, router, showToast],
   );
 
   const handleDelete = useCallback(async (noteId) => {
@@ -389,7 +402,7 @@ const styles = StyleSheet.create({
   emptyTitle: { marginTop: 8 },
   emptySub: { textAlign: 'center', paddingHorizontal: 40 },
   supported: { alignItems: 'center', gap: 4, padding: 16 },
-  fabWrap: { position: 'absolute', bottom: 120, left: 0, right: 0, alignItems: 'center' },
+  fabWrap: { position: 'absolute', bottom: 76, left: 0, right: 0, alignItems: 'center' },
   fab: {
     flexDirection: 'row',
     alignItems: 'center',

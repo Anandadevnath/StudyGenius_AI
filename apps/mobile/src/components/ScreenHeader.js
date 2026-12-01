@@ -1,8 +1,3 @@
-/**
- * components/ScreenHeader.js — app header with title, notification bell, avatar.
- * Mirrors the "STUDYGENIUS AI / <Title>" header in the mockups.
- */
-
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

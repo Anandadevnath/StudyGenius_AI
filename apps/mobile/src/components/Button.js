@@ -1,8 +1,3 @@
-/**
- * components/Button.js — primary/secondary/ghost button with icon support.
- * Minimum 48 dp touch target (proposal §12.1).
- */
-
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

@@ -1,8 +1,3 @@
-/**
- * components/SegmentedControl.js — pill segmented switch (Sign In/Register,
- * Concise/Comprehensive).
- */
-
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from './Text';

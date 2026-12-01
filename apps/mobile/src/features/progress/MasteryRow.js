@@ -1,7 +1,3 @@
-/**
- * features/progress/MasteryRow.js — subject mastery bar with level badge.
- */
-
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

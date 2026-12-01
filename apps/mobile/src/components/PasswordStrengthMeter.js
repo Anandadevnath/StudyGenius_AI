@@ -1,7 +1,3 @@
-/**
- * components/PasswordStrengthMeter.js — four-segment password strength bar.
- */
-
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from './Text';

@@ -1,10 +1,3 @@
-/**
- * theme/ThemeProvider.js — light/dark theme context + useTheme hook.
- *
- * Source: proposal §12.6/§12.7. Consumes the token modules and exposes the
- * active palette plus typography/layout tokens to all components.
- */
-
 import { createContext, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 

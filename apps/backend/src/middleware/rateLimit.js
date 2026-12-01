@@ -1,10 +1,3 @@
-/**
- * middleware/rateLimit.js — Rate limiting (proposal §8, §14).
- *
- * Functional configuration (not a feature stub): protects the API surface.
- * Applied to the whole /api surface and, more strictly, to AI endpoints
- * later.
- */
 'use strict';
 
 const rateLimit = require('express-rate-limit');
@@ -21,7 +14,7 @@ function createApiRateLimiter() {
   });
 }
 
-/** Stricter limiter for AI endpoints (proposal §8, §14). */
+/** Stricter limiter for AI endpoints. */
 function createAiRateLimiter() {
   const { windowMs, max } = getAiRateLimitConfig();
   return rateLimit({

@@ -20,7 +20,7 @@ jest.mock('../src/config/gemini', () => ({
   getGeminiClient: jest.fn().mockReturnValue({ models: { generateContent: mockGenerateContent } }),
 }));
 
-const { generateSummary, AiServiceError } = require('../src/services/geminiService');
+const { generateSummary, generateQuiz, AiServiceError } = require('../src/services/geminiService');
 
 describe('geminiService.generateSummary', () => {
   beforeEach(() => {
@@ -116,6 +116,62 @@ describe('geminiService.generateSummary', () => {
     await expect(generateSummary({ content: 'test' })).rejects.toMatchObject({
       status: 502,
       code: 'AI_UNAVAILABLE',
+    });
+  });
+});
+
+describe('geminiService.generateQuiz', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  const validQuiz = {
+    title: 'Raft Fundamentals',
+    questions: [
+      {
+        question: 'Why are election timeouts randomized?',
+        options: ['To reduce bandwidth', 'To prevent split votes', 'To exclude Byzantine nodes', 'To slow replication'],
+        correctIndex: 1,
+        explanation: 'Randomized timeouts prevent simultaneous candidacy.',
+      },
+    ],
+  };
+
+  it('calls generateContent and returns a validated quiz', async () => {
+    mockGenerateContent.mockResolvedValue({ text: JSON.stringify(validQuiz) });
+
+    const result = await generateQuiz({
+      content: 'Raft uses leader election and majority quorum.',
+      topic: 'Raft Consensus',
+      difficulty: 'medium',
+      count: 3,
+    });
+
+    expect(mockGenerateContent).toHaveBeenCalled();
+    const callArgs = mockGenerateContent.mock.calls[0][0];
+    expect(callArgs.contents[0].parts[0].text).toContain('Topic: "Raft Consensus"');
+    expect(callArgs.config.responseMimeType).toBe('application/json');
+
+    expect(result).toEqual(validQuiz);
+  });
+
+  it('throws AiServiceError on schema-invalid quiz (missing explanation)', async () => {
+    const invalid = {
+      title: 'T',
+      questions: [
+        {
+          question: 'Q?',
+          options: ['a', 'b', 'c'],
+          correctIndex: 0,
+        },
+      ],
+    };
+    mockGenerateContent.mockResolvedValue({ text: JSON.stringify(invalid) });
+
+    await expect(generateQuiz({ content: 'test' })).rejects.toThrow(AiServiceError);
+    await expect(generateQuiz({ content: 'test' })).rejects.toMatchObject({
+      status: 502,
+      code: 'AI_SCHEMA_MISMATCH',
     });
   });
 });

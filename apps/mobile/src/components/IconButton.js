@@ -1,8 +1,3 @@
-/**
- * components/IconButton.js — circular icon action (header actions, back, etc.).
- * Minimum 48 dp touch target (proposal §12.1).
- */
-
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 

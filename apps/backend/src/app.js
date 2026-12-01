@@ -1,6 +1,3 @@
-/**
- * src/app.js — Express application factory.
- */
 'use strict';
 
 const express = require('express');
