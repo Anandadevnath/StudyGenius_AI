@@ -151,26 +151,6 @@ export const summary = {
   },
 };
 
-export const quiz = {
-  topic: 'Raft Protocol Fundamentals',
-  question:
-    'In the Raft consensus protocol, why are election timeouts randomized between 150ms and 300ms?',
-  hint: 'Select the single best answer to lock in term state',
-  options: [
-    { letter: 'A', text: 'To reduce network bandwidth consumption during idle states.' },
-    {
-      letter: 'B',
-      text: 'To prevent split-vote scenarios where multiple followers become candidates simultaneously.',
-      correct: true,
-    },
-    { letter: 'C', text: 'To ensure Byzantine nodes are automatically excluded from the cluster.' },
-    { letter: 'D', text: 'To allow followers enough time to replicate uncommitted log entries.' },
-  ],
-  proTip:
-    'Split votes trigger repeated election rounds without a decisive leader, delaying consensus and stalling client write availability. Randomization breaks election ties immediately.',
-  successRate: '84% answered correctly',
-};
-
 export const planner = {
   week: [
     { day: 'Mon', date: 14 },
@@ -294,7 +274,6 @@ export default {
   recentMaterials,
   notes,
   summary,
-  quiz,
   planner,
   progress,
 };
