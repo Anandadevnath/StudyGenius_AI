@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { ScrollView, StyleSheet, View, Pressable, TextInput, Modal } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View, Pressable, TextInput, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,11 +11,8 @@ import { Button } from '../../src/components/Button';
 import { Screen } from '../../src/components/Screen';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { Chip } from '../../src/components/Chip';
-import { Badge } from '../../src/components/Badge';
-import { IngestionBanner } from '../../src/features/library/IngestionBanner';
 import { NoteCard } from '../../src/features/library/NoteCard';
-import { WeeklyRecap } from '../../src/features/library/WeeklyRecap';
-import { subjects } from '../../src/data/mockData';
+import { filterAndSortNotes, getLibraryFilters, getNoteFileType } from '../../src/features/library/libraryUtils';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
 import { useNotesStore } from '../../src/stores/notesStore';
@@ -32,6 +29,11 @@ const SUPPORTED_DOC_TYPES = [
 ];
 const SUPPORTED_DOC_EXTS = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp'];
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const SORT_OPTIONS = [
+  { key: 'recent', label: 'Recently added' },
+  { key: 'title', label: 'Name' },
+  { key: 'size', label: 'File size' },
+];
 
 function formatBytes(bytes) {
   if (!bytes || bytes < 1024) return `${bytes ?? 0} B`;
@@ -46,13 +48,22 @@ function formatBytes(bytes) {
  * (title / course / meta / badge / actions).
  */
 function toNoteCardShape(note) {
+  const fileType = getNoteFileType(note);
+  const statusLabel = note.status === 'processing'
+    ? 'Processing'
+    : note.status === 'error'
+      ? 'Needs attention'
+      : 'Uploaded';
   return {
     id: note.noteId ?? note.id,
     title: note.title || 'Untitled',
-    course: 'Uploaded',
-    meta: `${note.fileType ? note.fileType.split('/')[1].toUpperCase() : 'File'} • ${formatBytes(note.size)}`,
+    course: note.subject || note.course || 'Study material',
+    meta: `${fileType}${note.size ? ` • ${formatBytes(note.size)}` : ''}`,
     fileType: note.fileType,
-    badge: { label: 'AI Summary Ready', tone: 'highlight' },
+    badge: {
+      label: statusLabel,
+      tone: note.status === 'error' ? 'danger' : note.status === 'processing' ? 'ai' : 'success',
+    },
     actions: [{ label: 'Study', icon: 'book' }],
   };
 }
@@ -62,23 +73,31 @@ export default function LibraryScreen() {
   const router = useRouter();
   const { colors } = theme;
   const { showToast } = useToast();
-  const { addNote, removeNote, renameNote, status: uploadStatus, uploadProgress, error: uploadError, notes: storeNotes, load } = useNotesStore();
+  const { addNote, removeNote, renameNote, loadMore, status: uploadStatus, loadStatus, loadError, uploadProgress, error: uploadError, notes: storeNotes, load, hasMore } = useNotesStore();
   const { user } = useAuthStore();
-  const [activeSubject, setActiveSubject] = useState('all');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('recent');
+  const [viewMode, setViewMode] = useState('list');
+  const [sortMenuVisible, setSortMenuVisible] = useState(false);
   const [actionSheetVisible, setActionSheetVisible] = useState(false);
   const [renameModalVisible, setRenameModalVisible] = useState(false);
   const [renameNoteId, setRenameNoteId] = useState(null);
   const [renameTitle, setRenameTitle] = useState('');
 
-  const ownerUid = user?.uid ?? 'demo-user';
+  const ownerUid = user?.uid;
 
   // Load notes from cache + Firestore on mount.
   useEffect(() => {
-    load(ownerUid);
+    if (ownerUid) load(ownerUid);
   }, [load, ownerUid]);
 
   // Render real stored notes, falling back to a welcome empty state.
-  const notes = storeNotes.map(toNoteCardShape);
+  const filters = getLibraryFilters(storeNotes);
+  const visibleNotes = filterAndSortNotes(storeNotes, searchQuery, activeCategory, sortBy)
+    .map(toNoteCardShape);
+  const isInitialLoading = loadStatus === 'loading' && storeNotes.length === 0;
+  const selectedSort = SORT_OPTIONS.find((option) => option.key === sortBy) || SORT_OPTIONS[0];
 
   const handleUpload = useCallback(async (file) => {
     if (file.size > MAX_FILE_SIZE) {
@@ -284,62 +303,126 @@ export default function LibraryScreen() {
           <TextInput
             placeholder="Search your notes and uploaded files"
             placeholderTextColor={colors.textMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
             style={[
               styles.searchInput,
               { color: colors.textHeading, fontFamily: theme.fontFamilies.body },
             ]}
           />
-          <Ionicons name="mic-outline" size={18} color={colors.primary} />
+          {searchQuery ? (
+            <Pressable onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Clear search">
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
         </View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filters}
         >
-          {subjects.map((s) => (
+          {filters.map((s) => (
             <Chip
               key={s.key}
               label={s.label}
               count={s.count}
-              active={activeSubject === s.key}
-              onPress={() => setActiveSubject(s.key)}
+              active={activeCategory === s.key}
+              onPress={() => setActiveCategory(s.key)}
             />
           ))}
         </ScrollView>
         <View style={styles.sortRow}>
-          <Badge label="↕  Sort: Recently opened  ⌄" tone="neutral" />
+          <Pressable
+            style={[styles.sortButton, { borderColor: colors.border, backgroundColor: colors.surface }]}
+            onPress={() => setSortMenuVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Sort notes, currently ${selectedSort.label}`}
+          >
+            <Ionicons name="swap-vertical-outline" size={16} color={colors.textBody} />
+            <Text variant="labelSm" color={colors.textBody}>{selectedSort.label}</Text>
+            <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
+          </Pressable>
           <View style={styles.viewToggle}>
-            <Ionicons name="list" size={18} color={colors.textHeading} />
-            <Ionicons name="grid-outline" size={18} color={colors.textMuted} />
+            {['list', 'grid'].map((mode) => (
+              <Pressable
+                key={mode}
+                onPress={() => setViewMode(mode)}
+                accessibilityRole="button"
+                accessibilityLabel={`${mode} view`}
+                accessibilityState={{ selected: viewMode === mode }}
+                style={styles.viewButton}
+              >
+                <Ionicons
+                  name={mode === 'list' ? 'list' : 'grid-outline'}
+                  size={18}
+                  color={viewMode === mode ? colors.primary : colors.textMuted}
+                />
+              </Pressable>
+            ))}
           </View>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <IngestionBanner />
-        {notes.length > 0 ? (
+        {loadError && storeNotes.length > 0 ? (
+          <View style={[styles.errorMessage, { backgroundColor: colors.dangerSoft }]}>
+            <Text variant="labelSm" color={colors.danger}>{loadError}</Text>
+            <Pressable onPress={() => load(ownerUid)} accessibilityRole="button">
+              <Text variant="labelSm" color={colors.primary}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {isInitialLoading ? (
+          <View style={styles.emptyWrap}>
+            <ActivityIndicator color={colors.primary} />
+            <Text variant="body" color={colors.textMuted}>Loading your library...</Text>
+          </View>
+        ) : loadError ? (
+          <View style={styles.emptyWrap}>
+            <Ionicons name="cloud-offline-outline" size={36} color={colors.danger} />
+            <Text variant="title" color={colors.textHeading} style={styles.emptyTitle}>
+              Could not load your library
+            </Text>
+            <Text variant="body" color={colors.textMuted} style={styles.emptySub}>
+              {loadError}
+            </Text>
+            <Pressable onPress={() => load(ownerUid)} accessibilityRole="button">
+              <Text variant="labelSm" color={colors.primary}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : visibleNotes.length > 0 ? (
           <>
-            {notes.slice(0, 2).map((n) => (
-              <NoteCard
-                key={n.id}
-                note={n}
-                onDelete={() => handleDelete(n.id)}
-                onRename={handleOpenRename}
-                onAction={handleStudyNote}
-              />
-            ))}
-            <WeeklyRecap />
-            {notes.slice(2).map((n) => (
-              <NoteCard
-                key={n.id}
-                note={n}
-                onDelete={() => handleDelete(n.id)}
-                onRename={handleOpenRename}
-                onAction={handleStudyNote}
-              />
-            ))}
+            <Text variant="labelSm" color={colors.textMuted}>
+              {visibleNotes.length} {visibleNotes.length === 1 ? 'material' : 'materials'}
+            </Text>
+            <View style={viewMode === 'grid' ? styles.grid : styles.list}>
+              {visibleNotes.map((note) => (
+                <NoteCard
+                  key={note.id}
+                  note={note}
+                  compact={viewMode === 'grid'}
+                  onDelete={() => handleDelete(note.id)}
+                  onRename={handleOpenRename}
+                  onAction={handleStudyNote}
+                />
+              ))}
+            </View>
+            {hasMore ? (
+              <Pressable
+                style={[styles.loadMore, { borderColor: colors.border }]}
+                onPress={() => loadMore(ownerUid)}
+                disabled={loadStatus === 'loading'}
+                accessibilityRole="button"
+              >
+                {loadStatus === 'loading' ? <ActivityIndicator color={colors.primary} /> : null}
+                <Text variant="labelSm" color={colors.primary}>
+                  {loadStatus === 'loading' ? 'Loading...' : 'Load more'}
+                </Text>
+              </Pressable>
+            ) : null}
           </>
-        ) : (
+        ) : storeNotes.length === 0 ? (
           <View style={styles.emptyWrap}>
             <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
               <Ionicons name="document-text-outline" size={40} color={colors.textMuted} />
@@ -348,8 +431,20 @@ export default function LibraryScreen() {
               No notes yet
             </Text>
             <Text variant="body" color={colors.textMuted} style={styles.emptySub}>
-              Upload a PDF, DOCX, TXT, or image to get started. AI indexing happens automatically.
+              Add your first study material to start building your library.
             </Text>
+          </View>
+        ) : (
+          <View style={styles.emptyWrap}>
+            <Text variant="title" color={colors.textHeading} style={styles.emptyTitle}>
+              No matching materials
+            </Text>
+            <Text variant="body" color={colors.textMuted} style={styles.emptySub}>
+              Try another search or category.
+            </Text>
+            <Pressable onPress={() => { setSearchQuery(''); setActiveCategory('all'); }} accessibilityRole="button">
+              <Text variant="labelSm" color={colors.primary}>Clear filters</Text>
+            </Pressable>
           </View>
         )}
         <View
@@ -359,16 +454,10 @@ export default function LibraryScreen() {
           ]}
         >
           <Text variant="labelSm" color={colors.textBody}>
-            📄 PDF • 📄 DOCX • 📄 TXT
+            Supported formats
           </Text>
           <Text variant="labelSm" color={colors.textMuted}>
-            Supports PDF, DOCX, TXT up to 50MB
-          </Text>
-          <Text variant="labelSm" color={colors.textMuted}>
-            Images (JPG, PNG, WEBP) via camera/gallery also supported
-          </Text>
-          <Text variant="labelSm" color={colors.textMuted}>
-            End-to-end encrypted • AI indexing happens securely
+            {SUPPORTED_DOC_EXTS.map((extension) => extension.toUpperCase()).join(' • ')} · Up to {formatBytes(MAX_FILE_SIZE)}
           </Text>
         </View>
       </ScrollView>
@@ -386,6 +475,33 @@ export default function LibraryScreen() {
       </View>
 
       {renderActionSheet()}
+
+      <Modal
+        visible={sortMenuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSortMenuVisible(false)}
+      >
+        <Pressable style={styles.renameBackdrop} onPress={() => setSortMenuVisible(false)}>
+          <View style={[styles.sortMenu, { backgroundColor: colors.surface }]}>
+            <Text variant="title" color={colors.textHeading} style={styles.renameTitle}>Sort materials</Text>
+            {SORT_OPTIONS.map((option) => (
+              <Pressable
+                key={option.key}
+                style={styles.sortOption}
+                onPress={() => { setSortBy(option.key); setSortMenuVisible(false); }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: sortBy === option.key }}
+              >
+                <Text variant="body" color={sortBy === option.key ? colors.primary : colors.textBody}>
+                  {option.label}
+                </Text>
+                {sortBy === option.key ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={renameModalVisible}
@@ -472,13 +588,21 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14 },
   filters: { gap: 8, paddingRight: 8 },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  viewToggle: { flexDirection: 'row', gap: 12 },
+  sortButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10 },
+  viewToggle: { flexDirection: 'row', gap: 4 },
+  viewButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 140, gap: 12 },
+  list: { gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  errorMessage: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 12, borderRadius: 10 },
   emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 60 },
   emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { marginTop: 8 },
   emptySub: { textAlign: 'center', paddingHorizontal: 40 },
   supported: { alignItems: 'center', gap: 4, padding: 16 },
+  loadMore: { minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  sortMenu: { width: '100%', maxWidth: 360, alignSelf: 'center', borderRadius: 14, padding: 16 },
+  sortOption: { minHeight: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   fabWrap: { position: 'absolute', bottom: 76, left: 0, right: 0, alignItems: 'center' },
   fab: {
     flexDirection: 'row',
