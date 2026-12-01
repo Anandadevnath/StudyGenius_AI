@@ -6,25 +6,25 @@ import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-export function NoteCard({ note, onDelete, onAction, onRename }) {
+export function NoteCard({ note, onDelete, onAction, onRename, compact = false }) {
   const theme = useTheme();
   const { colors } = theme;
 
   return (
-    <Card style={styles.base}>
-      <View style={styles.head}>
+    <Card style={[styles.base, compact && styles.compactBase]}>
+      <View style={[styles.head, compact && styles.compactHead]}>
         <View style={[styles.fileIcon, { backgroundColor: colors.surfaceAlt }]}>
           <Ionicons name="document-text" size={20} color={colors.primary} />
         </View>
         <View style={styles.flex}>
-          <Text variant="title" color={colors.textHeading} numberOfLines={1}>
+          <Text variant="title" color={colors.textHeading} numberOfLines={compact ? 2 : 1}>
             {note.title}
           </Text>
-          <Text variant="labelSm" color={colors.textMuted}>
+          <Text variant="labelSm" color={colors.textMuted} numberOfLines={2}>
             {note.course} • {note.meta}
           </Text>
         </View>
-        <View style={styles.headerActions}>
+        <View style={[styles.headerActions, compact && styles.compactActions]}>
           <Pressable
             onPress={onRename ? () => onRename(note) : undefined}
             hitSlop={10}
@@ -69,9 +69,12 @@ export function NoteCard({ note, onDelete, onAction, onRename }) {
 
 const styles = StyleSheet.create({
   base: { gap: 12 },
+  compactBase: { width: '48%', minHeight: 190 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  compactHead: { alignItems: 'flex-start', flexWrap: 'wrap' },
   flex: { flex: 1, gap: 2 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  compactActions: { marginLeft: 'auto', paddingTop: 4 },
   fileIcon: {
     width: 44,
     height: 44,
