@@ -6,7 +6,7 @@ import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-export function NoteCard({ note, onDelete, onAction }) {
+export function NoteCard({ note, onDelete, onAction, onRename }) {
   const theme = useTheme();
   const { colors } = theme;
 
@@ -24,9 +24,19 @@ export function NoteCard({ note, onDelete, onAction }) {
             {note.course} • {note.meta}
           </Text>
         </View>
-        <Pressable onPress={onDelete ? () => onDelete(note) : undefined} hitSlop={10}>
-          <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={onRename ? () => onRename(note) : undefined}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`Rename ${note.title}`}
+          >
+            <Ionicons name="pencil-outline" size={18} color={colors.textBody} />
+          </Pressable>
+          <Pressable onPress={onDelete ? () => onDelete(note) : undefined} hitSlop={10}>
+            <Ionicons name="trash-outline" size={18} color={colors.textMuted} />
+          </Pressable>
+        </View>
       </View>
       <View style={styles.actions}>
         <Badge label={note.badge.label} tone={note.badge.tone} />
@@ -61,6 +71,7 @@ const styles = StyleSheet.create({
   base: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1, gap: 2 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   fileIcon: {
     width: 44,
     height: 44,

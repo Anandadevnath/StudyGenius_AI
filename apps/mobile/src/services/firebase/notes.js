@@ -11,6 +11,7 @@ import {
   limit,
   startAfter,
   serverTimestamp,
+  updateDoc,
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
@@ -74,4 +75,15 @@ export async function deleteNote(noteId) {
   await deleteDoc(doc(db, NOTES, noteId));
 }
 
-export default { createNote, listNotes, getNote, deleteNote, NOTES_PAGE_SIZE };
+export async function updateNote({ noteId, ownerUid, title }) {
+  const db = getFirebaseFirestore();
+  const snapshot = await getDoc(doc(db, NOTES, noteId));
+  if (!snapshot.exists() || snapshot.data().ownerUid !== ownerUid) {
+    throw new Error('Note not found or access denied.');
+  }
+  const payload = { title, updatedAt: serverTimestamp() };
+  await updateDoc(doc(db, NOTES, noteId), payload);
+  return payload;
+}
+
+export default { createNote, listNotes, getNote, deleteNote, updateNote, NOTES_PAGE_SIZE };
