@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -7,9 +7,16 @@ import {
   Keyboard,
   ActivityIndicator,
   Pressable,
+  Platform,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
 
 import { Text } from '../../src/components/Text';
 import { Button } from '../../src/components/Button';
@@ -24,6 +31,7 @@ import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useProfileSettingsStore } from '../../src/stores/profileSettingsStore';
 import { useToast } from '../../src/components/Toast';
+import { transcribeRecording } from '../../src/services/api/transcription';
 import {
   SUMMARY_CONTENT_MAX,
   SUMMARY_TITLE_MAX,
@@ -36,11 +44,24 @@ const PLACEHOLDER_CONTENT =
   'It uses leader election with randomized timeouts (150-300ms) to prevent split votes. ' +
   'Log replication uses majority quorum (N/2+1) to commit entries before applying to the state machine."';
 
+const MAX_RECORDING_SECONDS = 90;
+const VOICE_RECORDING_OPTIONS = {
+  extension: '.m4a',
+  sampleRate: 16000,
+  numberOfChannels: 1,
+  bitRate: 32000,
+  android: { extension: '.m4a', outputFormat: 'mpeg4', audioEncoder: 'aac' },
+  ios: { extension: '.m4a', outputFormat: 'aac ', audioQuality: 32 },
+  web: { mimeType: 'audio/webm', bitsPerSecond: 32000 },
+};
+
 export default function SummaryScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { colors } = theme;
   const { showToast } = useToast();
+  const recorder = useAudioRecorder(VOICE_RECORDING_OPTIONS);
+  const recorderState = useAudioRecorderState(recorder, 300);
   const { user } = useAuthStore();
   const { notes, load: loadNotes } = useNotesStore();
   const preferredStyle = useProfileSettingsStore((state) => state.summaryStyle);
@@ -69,6 +90,11 @@ export default function SummaryScreen() {
   );
   const [inputTitle, setInputTitle] = useState(typeof noteTitle === 'string' ? noteTitle : '');
   const [styleOverride, setStyleOverride] = useState(null);
+  const [voiceState, setVoiceState] = useState('idle');
+  const recordingObservedRef = useRef(false);
+  const transcriptionActiveRef = useRef(false);
+  const voiceSeconds = Math.floor((recorderState.durationMillis || 0) / 1000);
+  const voiceTimer = `${Math.floor(voiceSeconds / 60)}:${String(voiceSeconds % 60).padStart(2, '0')}`;
   const style =
     styleOverride ??
     (preferencesLoaded && preferencesOwnerUid === user?.uid ? preferredStyle : 'concise');
@@ -94,6 +120,85 @@ export default function SummaryScreen() {
       }
     }
   }, [user?.uid, loadPreferences, loadSummaries, loadNotes, notes.length]);
+
+  const finishVoiceRecording = useCallback(async () => {
+    if (transcriptionActiveRef.current) return;
+    transcriptionActiveRef.current = true;
+    setVoiceState('transcribing');
+    try {
+      if (recorder.isRecording) await recorder.stop();
+      const transcript = await transcribeRecording({
+        uri: recorder.uri,
+        mimeType: Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4',
+        language: Intl.DateTimeFormat().resolvedOptions().locale,
+      });
+      setInputContent((current) => {
+        const existing = current.trimEnd();
+        const addition = `${existing ? '\n\n' : ''}${transcript}`;
+        return `${existing}${addition}`.slice(0, SUMMARY_CONTENT_MAX);
+      });
+      showToast({ tone: 'success', title: 'Speech transcribed', message: 'The transcript was added to Study Material.' });
+    } catch (error) {
+      showToast({
+        tone: 'error',
+        title: 'Could not transcribe speech',
+        message: error?.message || 'Try recording again.',
+        duration: 6000,
+      });
+    } finally {
+      transcriptionActiveRef.current = false;
+      recordingObservedRef.current = false;
+      setVoiceState('idle');
+    }
+  }, [recorder, showToast]);
+
+  const handleVoiceInput = useCallback(async () => {
+    if (voiceState === 'recording') {
+      await finishVoiceRecording();
+      return;
+    }
+    if (voiceState !== 'idle') return;
+    if (inputContent.length >= SUMMARY_CONTENT_MAX) {
+      showToast({ tone: 'error', title: 'Study material is full', message: 'Remove some text before dictating more.' });
+      return;
+    }
+
+    setVoiceState('starting');
+    Keyboard.dismiss();
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        throw new Error('Allow microphone access to record study material.');
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recordingObservedRef.current = false;
+      recorder.record({ forDuration: MAX_RECORDING_SECONDS });
+      setVoiceState('recording');
+    } catch (error) {
+      setVoiceState('idle');
+      showToast({
+        tone: 'error',
+        title: 'Microphone unavailable',
+        message: error?.message || 'Could not start recording.',
+        duration: 6000,
+      });
+    }
+  }, [voiceState, inputContent, recorder, showToast, finishVoiceRecording]);
+
+  useEffect(() => {
+    if (recorderState.isRecording) {
+      recordingObservedRef.current = true;
+      return;
+    }
+    if (voiceState === 'recording' && recordingObservedRef.current) {
+      finishVoiceRecording();
+    }
+  }, [recorderState.isRecording, voiceState, finishVoiceRecording]);
+
+  useEffect(() => () => {
+    if (recorder.isRecording) recorder.stop().catch(() => {});
+  }, [recorder]);
 
   const handleSelectNote = useCallback(
     async (note) => {
@@ -246,6 +351,52 @@ export default function SummaryScreen() {
               Paste notes, lecture text, or any content you want summarized.
             </Text>
 
+            <View style={styles.voiceRow}>
+              <View style={styles.voiceHintWrap}>
+                <Text variant="labelSm" color={colors.textMuted}>
+                  {voiceState === 'recording'
+                    ? `Recording ${voiceTimer} / 1:30. Tap stop when you finish.`
+                    : voiceState === 'transcribing'
+                      ? 'AI is turning your recording into text…'
+                      : 'Speak a note, then stop to add it here.'}
+                </Text>
+                <Text variant="labelXs" color={colors.textMuted}>
+                  Audio is sent to our AI service for transcription.
+                </Text>
+              </View>
+              <Pressable
+                onPress={handleVoiceInput}
+                disabled={voiceState === 'starting' || voiceState === 'transcribing'}
+                accessibilityRole="button"
+                accessibilityLabel={voiceState === 'recording' ? 'Stop and transcribe' : 'Record study material'}
+                accessibilityState={{ disabled: voiceState === 'starting' || voiceState === 'transcribing' }}
+                style={({ pressed }) => [
+                  styles.voiceButton,
+                  {
+                    backgroundColor: voiceState === 'recording' ? colors.dangerSoft : colors.primarySoft,
+                    opacity: voiceState === 'starting' || voiceState === 'transcribing' ? 0.62 : pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                {voiceState === 'transcribing' ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <Ionicons
+                    name={voiceState === 'recording' ? 'stop-circle-outline' : 'mic-outline'}
+                    size={18}
+                    color={voiceState === 'recording' ? colors.danger : colors.primary}
+                  />
+                )}
+                <Text variant="labelSm" color={voiceState === 'recording' ? colors.danger : colors.primary}>
+                  {voiceState === 'starting'
+                    ? 'Starting…'
+                    : voiceState === 'transcribing'
+                      ? 'Transcribing…'
+                      : voiceState === 'recording' ? 'Stop & write' : 'Speak'}
+                </Text>
+              </Pressable>
+            </View>
+
             <TextInput
               style={[
                 styles.textArea,
@@ -262,6 +413,7 @@ export default function SummaryScreen() {
               multiline
               autoCapitalize="sentences"
               accessibilityLabel="Study material text"
+              maxLength={SUMMARY_CONTENT_MAX}
             />
             <Text variant="labelSm" color={colors.textMuted} style={styles.charCount}>
               {inputContent.trim().length.toLocaleString()} / {SUMMARY_CONTENT_MAX.toLocaleString()}{' '}
@@ -581,6 +733,9 @@ const styles = StyleSheet.create({
   inputCard: { gap: 12 },
   inputTitle: { marginBottom: 2 },
   inputHint: { marginBottom: 4 },
+  voiceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 2 },
+  voiceHintWrap: { flex: 1, gap: 2 },
+  voiceButton: { minHeight: 42, borderRadius: 21, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   textArea: {
     minHeight: 180,
     maxHeight: 360,

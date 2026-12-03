@@ -20,7 +20,7 @@ jest.mock('../src/config/gemini', () => ({
   getGeminiClient: jest.fn().mockReturnValue({ models: { generateContent: mockGenerateContent } }),
 }));
 
-const { generateSummary, generateQuiz, AiServiceError } = require('../src/services/geminiService');
+const { generateSummary, generateQuiz, generateTranscription, AiServiceError } = require('../src/services/geminiService');
 
 describe('geminiService.generateSummary', () => {
   beforeEach(() => {
@@ -185,5 +185,38 @@ describe('geminiService.generateQuiz', () => {
       status: 502,
       code: 'AI_SCHEMA_MISMATCH',
     });
+  });
+});
+
+describe('geminiService.generateTranscription', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('sends the recording to Gemini and returns the spoken text', async () => {
+    mockGenerateContent.mockResolvedValue({ text: 'A plant cell contains chloroplasts.' });
+
+    const transcript = await generateTranscription({
+      audioBase64: 'YXVkaW8=',
+      mimeType: 'audio/mp4',
+      language: 'en-US',
+    });
+
+    const args = mockGenerateContent.mock.calls[0][0];
+    expect(args.config.responseMimeType).toBe('text/plain');
+    expect(args.contents[0].parts[1].inlineData).toEqual({
+      mimeType: 'audio/mp4',
+      data: 'YXVkaW8=',
+    });
+    expect(transcript).toBe('A plant cell contains chloroplasts.');
+  });
+
+  it('returns a helpful error when the audio has no speech', async () => {
+    mockGenerateContent.mockResolvedValue({ text: '' });
+
+    await expect(generateTranscription({
+      audioBase64: 'YXVkaW8=',
+      mimeType: 'audio/mp4',
+    })).rejects.toMatchObject({ status: 422, code: 'NO_SPEECH' });
   });
 });

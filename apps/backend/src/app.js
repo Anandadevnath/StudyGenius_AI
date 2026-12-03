@@ -24,7 +24,7 @@ function createApp() {
       credentials: false,
     }),
   );
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
   app.use(pinoHttp({ logger }));
   app.use(createApiRateLimiter());
 

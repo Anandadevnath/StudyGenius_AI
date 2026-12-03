@@ -1,6 +1,6 @@
 'use strict';
 
-const { generateSummary, generateQuiz } = require('../services/geminiService');
+const { generateSummary, generateQuiz, generateTranscription } = require('../services/geminiService');
 
 async function generateSummaryHandler(req, res, next) {
   try {
@@ -20,4 +20,13 @@ async function generateQuizHandler(req, res, next) {
   }
 }
 
-module.exports = { generateSummaryHandler, generateQuizHandler };
+async function generateTranscriptionHandler(req, res, next) {
+  try {
+    const transcript = await generateTranscription(req.body);
+    return res.status(200).json({ transcript });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+module.exports = { generateSummaryHandler, generateQuizHandler, generateTranscriptionHandler };

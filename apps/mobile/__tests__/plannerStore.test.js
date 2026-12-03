@@ -38,6 +38,12 @@ jest.mock('../src/services/database/cache', () => ({
   removePlannerDeletion: jest.fn().mockResolvedValue(),
 }));
 
+jest.mock('../src/services/notifications/studyReminder', () => ({
+  cancelPlannerReminder: jest.fn().mockResolvedValue(),
+  reconcilePlannerReminders: jest.fn().mockResolvedValue(),
+  schedulePlannerReminder: jest.fn().mockResolvedValue('reminder-1'),
+}));
+
 const baseSession = {
   id: 's1',
   sessionId: 's1',

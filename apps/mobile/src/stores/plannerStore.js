@@ -488,7 +488,7 @@ export const usePlannerStore = create((set, get) => ({
 
     const done = !session.done;
     if (done) {
-      await cancelPlannerReminder({ ownerUid, sessionId });
+      cancelPlannerReminder({ ownerUid, sessionId }).catch(() => {});
     } else if (session.remind) {
       await schedulePlannerReminder({ ...session, done: false }, { requestPermission: true });
     }

@@ -108,7 +108,7 @@ function parseQuizResponse(text) {
   return parseJsonResponse(text, quizResponseSchema, 'quiz');
 }
 
-async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048) {
+async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048, responseMimeType = 'application/json') {
   const { model } = getGeminiConfig();
   const client = getGeminiClient();
   const models = model === FALLBACK_MODEL ? [model] : [model, FALLBACK_MODEL];
@@ -120,7 +120,7 @@ async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048) {
           model: candidateModel,
           contents: [{ role: 'user', parts }],
           config: {
-            responseMimeType: 'application/json',
+            ...(responseMimeType ? { responseMimeType } : {}),
             temperature,
             maxOutputTokens,
           },
@@ -179,9 +179,32 @@ async function generateQuiz({ content, files, topic, difficulty = 'medium', coun
   return parseQuizResponse(await callGemini(promptParts, 0.7, 4096));
 }
 
+async function generateTranscription({ audioBase64, mimeType, language }) {
+  const languageHint = language ? `The speaker may be using ${language}.` : '';
+  const prompt = [
+    'Transcribe the attached audio accurately.',
+    'Keep the language that was spoken. Add normal punctuation and paragraph breaks.',
+    'Do not summarize, answer questions, or add commentary. Return only the transcript.',
+    languageHint,
+  ].filter(Boolean).join(' ');
+  const transcript = await callGemini(
+    [
+      { text: prompt },
+      { inlineData: { mimeType, data: audioBase64 } },
+    ],
+    0.1,
+    4096,
+    'text/plain',
+  );
+  if (!transcript || !transcript.trim()) {
+    throw new AiServiceError('No speech was detected. Try speaking closer to the microphone.', 422, 'NO_SPEECH');
+  }
+  return transcript.trim();
+}
+
 async function generateStudyPlan(_input) {
   getGeminiConfig();
   throw new Error('Gemini study-plan generation is not implemented yet.');
 }
 
-module.exports = { generateSummary, generateQuiz, generateStudyPlan, AiServiceError };
+module.exports = { generateSummary, generateQuiz, generateTranscription, generateStudyPlan, AiServiceError };

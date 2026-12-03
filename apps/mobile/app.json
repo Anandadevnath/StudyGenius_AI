@@ -12,7 +12,9 @@
       "resizeMode": "contain",
       "backgroundColor": "#4F46E5"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.studygenius.ai"
@@ -29,7 +31,20 @@
       "output": "single",
       "favicon": "./assets/icons/favicon.png"
     },
-    "plugins": ["expo-router", "expo-status-bar", "expo-sqlite", "expo-notifications"],
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-sqlite",
+      "expo-notifications",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow StudyGenius AI to record your speech for transcription.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     }
