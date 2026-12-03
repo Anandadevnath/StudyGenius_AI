@@ -10,7 +10,14 @@ import {
   deleteNote,
   updateNote,
 } from '../src/services/firebase/notes';
-import { cacheNotes, getCachedNotes, addPendingUpload } from '../src/services/database/cache';
+import {
+  cacheNotes,
+  getCachedNotes,
+  addPendingUpload,
+  addNoteDeletion,
+  getNoteDeletions,
+  removeNoteDeletion,
+} from '../src/services/database/cache';
 import { useNotesStore } from '../src/stores/notesStore';
 
 jest.mock('../src/services/firebase/storage', () => ({
@@ -30,6 +37,9 @@ jest.mock('../src/services/database/cache', () => ({
   cacheNotes: jest.fn(),
   getCachedNotes: jest.fn(),
   addPendingUpload: jest.fn(),
+  addNoteDeletion: jest.fn().mockResolvedValue(),
+  getNoteDeletions: jest.fn().mockResolvedValue([]),
+  removeNoteDeletion: jest.fn().mockResolvedValue(),
   clearUserCache: jest.fn(),
 }));
 
@@ -38,6 +48,7 @@ const file = { uri: 'file://a.pdf', name: 'a.pdf', mimeType: 'application/pdf', 
 describe('notesStore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    getNoteDeletions.mockResolvedValue([]);
     useNotesStore.setState({
       notes: [],
       status: 'idle',
@@ -176,21 +187,35 @@ describe('notesStore', () => {
 
     expect(deleteNoteFile).toHaveBeenCalledWith('notes/uid-1/x.pdf');
     expect(deleteNote).toHaveBeenCalledWith('x');
+    expect(addNoteDeletion).toHaveBeenCalledWith('uid-1', 'x');
     expect(useNotesStore.getState().notes).toEqual([]);
   });
 
-  it('removeNote restores the note when the server delete fails', async () => {
+  it('removeNote keeps the note hidden when the server delete fails', async () => {
     const note = { noteId: 'x', ownerUid: 'uid-1', title: 'Keep me' };
     useNotesStore.setState({ notes: [note] });
     getNote.mockResolvedValue({ noteId: 'x', filePath: 'notes/uid-1/x.pdf', ownerUid: 'uid-1' });
     deleteNoteFile.mockResolvedValue();
     deleteNote.mockRejectedValue(new Error('Delete failed.'));
 
-    await expect(useNotesStore.getState().removeNote('x', 'uid-1')).rejects.toThrow(
-      'Delete failed.',
-    );
+    await useNotesStore.getState().removeNote('x', 'uid-1');
 
-    expect(useNotesStore.getState().notes).toEqual([note]);
+    expect(useNotesStore.getState().notes).toEqual([]);
+    expect(addNoteDeletion).toHaveBeenCalledWith('uid-1', 'x');
+  });
+
+  it('load hides and retries a note with a persisted deletion intent', async () => {
+    getNoteDeletions.mockResolvedValue(['x']);
+    getCachedNotes.mockResolvedValue([{ noteId: 'x', title: 'Deleted' }]);
+    listNotes.mockResolvedValue({ notes: [{ id: 'x', title: 'Deleted' }], cursor: null });
+    deleteNote.mockResolvedValue();
+
+    await useNotesStore.getState().load('uid-1');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(useNotesStore.getState().notes).toEqual([]);
+    expect(deleteNote).toHaveBeenCalledWith('x');
+    expect(removeNoteDeletion).toHaveBeenCalledWith('uid-1', 'x');
   });
 
   it('renameNote updates the title locally and in Firestore', async () => {
