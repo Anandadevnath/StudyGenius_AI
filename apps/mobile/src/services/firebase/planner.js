@@ -13,8 +13,11 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
+import { isMissingIndexError, listAllOwned, mapDocs } from './firestoreUtils';
 
 const PLANNER_SESSIONS = 'planner_sessions';
+
+let orderedQueryUnavailable = false;
 
 export function makeSessionId() {
   return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -33,7 +36,7 @@ export async function createPlannerSession({ ownerUid, session }) {
     date: session.date || '',
     startTime: session.startTime || '',
     endTime: session.endTime || '',
-    done: false,
+    done: Boolean(session.done),
     remind: Boolean(session.remind),
     createdAt: serverTimestamp(),
   };
@@ -42,15 +45,27 @@ export async function createPlannerSession({ ownerUid, session }) {
 }
 
 export async function listPlannerSessions(ownerUid) {
+  if (orderedQueryUnavailable) {
+    return listAllOwned(PLANNER_SESSIONS, ownerUid);
+  }
+
   const db = getFirebaseFirestore();
-  const snapshot = await getDocs(
-    query(
-      collection(db, PLANNER_SESSIONS),
-      where('ownerUid', '==', ownerUid),
-      orderBy('createdAt', 'desc'),
-    ),
-  );
-  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+  try {
+    const snapshot = await getDocs(
+      query(
+        collection(db, PLANNER_SESSIONS),
+        where('ownerUid', '==', ownerUid),
+        orderBy('createdAt', 'desc'),
+      ),
+    );
+    return mapDocs(snapshot);
+  } catch (error) {
+    if (!isMissingIndexError(error)) {
+      throw error;
+    }
+    orderedQueryUnavailable = true;
+    return listAllOwned(PLANNER_SESSIONS, ownerUid);
+  }
 }
 
 export async function getPlannerSession(sessionId, ownerUid) {

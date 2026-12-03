@@ -8,8 +8,8 @@ screen files stay small and readable (proposal §8.2).
 - `summary/` — SummaryHeader, KeyPointCard.
 - `quiz/` — OptionRow (lettered option with selected state).
 - `planner/` — WeekStrip, SessionCard.
-- `progress/` — StatTile, WeeklyChart, MasteryRow.
+- `progress/` — StatTile, WeeklyChart, MasteryRow, progressUtils (live planner/library metrics).
 
 Auth screens live entirely under `app/(auth)/` and reuse `src/components/`.
-Values are still read from `src/data/mockData.js` until the Firestore/AI
-stores are wired.
+Dashboard fixtures still come from `src/data/mockData.js`; the Progress screen
+computes its values from the planner and library stores.

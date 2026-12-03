@@ -5,8 +5,14 @@ import { Text } from '../../components/Text';
 import { Badge } from '../../components/Badge';
 import { ProgressBar } from '../../components/ProgressBar';
 import { useTheme } from '../../theme/ThemeProvider';
+import { formatDuration } from '../../stores/plannerStore';
 
-const LEVEL = { Advanced: 'highlight', Proficient: 'ai' };
+const LEVEL = {
+  'On track': 'success',
+  'In progress': 'ai',
+  Building: 'primary',
+  'Getting started': 'neutral',
+};
 
 export function MasteryRow({ item }) {
   const theme = useTheme();
@@ -27,6 +33,19 @@ export function MasteryRow({ item }) {
         </Text>
       </View>
       <ProgressBar progress={item.percent} color={colors.primary} height={8} />
+      <View style={styles.footer}>
+        <Text
+          variant="labelSm"
+          color={colors.textMuted}
+          style={styles.footerText}
+          numberOfLines={1}
+        >
+          {item.completed} of {item.total} session{item.total === 1 ? '' : 's'} completed
+        </Text>
+        <Text variant="labelSm" color={colors.textMuted} numberOfLines={1}>
+          {formatDuration(item.minutes)} studied
+        </Text>
+      </View>
     </View>
   );
 }
@@ -36,6 +55,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   left: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
   flex: { flex: 1 },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  footerText: { flexShrink: 1 },
 });
 
 export default MasteryRow;

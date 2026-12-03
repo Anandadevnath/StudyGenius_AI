@@ -17,7 +17,11 @@ export const SCHEMA_STATEMENTS = [
      filePath TEXT,
      fileType TEXT,
      downloadUrl TEXT,
+     size INTEGER,
+     subject TEXT,
+     course TEXT,
      status TEXT,
+     pendingSync INTEGER DEFAULT 0,
      createdAt TEXT,
      cachedAt TEXT NOT NULL
    );`,
@@ -32,6 +36,23 @@ export const SCHEMA_STATEMENTS = [
      size INTEGER,
      createdAt TEXT NOT NULL
    );`,
+  `CREATE TABLE IF NOT EXISTS cached_planner_sessions (
+     sessionId TEXT PRIMARY KEY NOT NULL,
+     ownerUid TEXT NOT NULL,
+     title TEXT,
+     subject TEXT,
+     topic TEXT,
+     date TEXT,
+     startTime TEXT,
+     endTime TEXT,
+     done INTEGER DEFAULT 0,
+     remind INTEGER DEFAULT 0,
+     pendingSync INTEGER DEFAULT 0,
+     createdAt TEXT,
+     cachedAt TEXT NOT NULL
+   );`,
+  `CREATE INDEX IF NOT EXISTS idx_cached_planner_owner
+     ON cached_planner_sessions (ownerUid, date, startTime);`,
 ];
 
 export default { SCHEMA_VERSION, SCHEMA_STATEMENTS };

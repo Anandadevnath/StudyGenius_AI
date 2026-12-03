@@ -1,5 +1,20 @@
-import { createPlannerSession, listPlannerSessions, updatePlannerSession, deletePlannerSession } from '../src/services/firebase/planner';
-import { usePlannerStore, selectFocus, selectLoad, selectRecommendation, todayKey, getWeekDays, formatTimeRange } from '../src/stores/plannerStore';
+import {
+  createPlannerSession,
+  listPlannerSessions,
+  updatePlannerSession,
+  deletePlannerSession,
+} from '../src/services/firebase/planner';
+import { cachePlannerSessions, getCachedPlannerSessions } from '../src/services/database/cache';
+import {
+  usePlannerStore,
+  selectFocus,
+  selectLoad,
+  selectRecommendation,
+  todayKey,
+  addDaysToKey,
+  getWeekDays,
+  formatTimeRange,
+} from '../src/stores/plannerStore';
 
 jest.mock('../src/services/firebase/planner', () => ({
   createPlannerSession: jest.fn(),
@@ -7,6 +22,11 @@ jest.mock('../src/services/firebase/planner', () => ({
   updatePlannerSession: jest.fn(),
   deletePlannerSession: jest.fn(),
   makeSessionId: jest.fn(() => 's2'),
+}));
+
+jest.mock('../src/services/database/cache', () => ({
+  cachePlannerSessions: jest.fn().mockResolvedValue(),
+  getCachedPlannerSessions: jest.fn().mockResolvedValue([]),
 }));
 
 const baseSession = {
@@ -25,12 +45,8 @@ const baseSession = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  usePlannerStore.setState({
-    sessions: [],
-    selectedDate: todayKey(),
-    status: 'idle',
-    error: null,
-  });
+  getCachedPlannerSessions.mockResolvedValue([]);
+  usePlannerStore.getState().reset();
 });
 
 describe('plannerStore', () => {
@@ -40,8 +56,67 @@ describe('plannerStore', () => {
     await usePlannerStore.getState().load('uid-1');
 
     expect(listPlannerSessions).toHaveBeenCalledWith('uid-1');
-    expect(usePlannerStore.getState().sessions).toEqual([baseSession]);
+    expect(usePlannerStore.getState().sessions).toEqual([{ ...baseSession, pendingSync: false }]);
     expect(usePlannerStore.getState().status).toBe('idle');
+  });
+
+  it('load keeps sessions added while the request was in flight', async () => {
+    let resolveLoad;
+    listPlannerSessions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+    createPlannerSession.mockResolvedValue({});
+
+    const loadPromise = usePlannerStore.getState().load('uid-1');
+    await usePlannerStore.getState().addSession({
+      ownerUid: 'uid-1',
+      session: {
+        title: 'Raft Review',
+        date: todayKey(),
+        startTime: '09:00',
+        endTime: '10:00',
+      },
+    });
+
+    resolveLoad([baseSession]);
+    await loadPromise;
+
+    expect(usePlannerStore.getState().sessions.map((s) => s.id)).toEqual(['s2', 's1']);
+  });
+
+  it('load does not restore a session deleted while the request was in flight', async () => {
+    usePlannerStore.setState({ sessions: [baseSession] });
+    let resolveLoad;
+    listPlannerSessions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+    deletePlannerSession.mockResolvedValue();
+
+    const loadPromise = usePlannerStore.getState().load('uid-1');
+    await usePlannerStore.getState().removeSession({ sessionId: 's1', ownerUid: 'uid-1' });
+
+    resolveLoad([baseSession]);
+    await loadPromise;
+
+    expect(usePlannerStore.getState().sessions).toEqual([]);
+  });
+
+  it('load prefers a pending local edit over the older remote copy', async () => {
+    usePlannerStore.setState({
+      sessions: [{ ...baseSession, done: true, pendingSync: true }],
+    });
+    listPlannerSessions.mockResolvedValue([{ ...baseSession, done: false }]);
+    createPlannerSession.mockRejectedValue(new Error('offline'));
+
+    await usePlannerStore.getState().load('uid-1');
+
+    const session = usePlannerStore.getState().sessions[0];
+    expect(session.done).toBe(true);
+    expect(session.pendingSync).toBe(true);
   });
 
   it('addSession creates and prepends the session', async () => {
@@ -50,7 +125,13 @@ describe('plannerStore', () => {
 
     await usePlannerStore.getState().addSession({
       ownerUid: 'uid-1',
-      session: { title: 'Raft Review', subject: 'CS 401', date: todayKey(), startTime: '09:00', endTime: '10:00' },
+      session: {
+        title: 'Raft Review',
+        subject: 'CS 401',
+        date: todayKey(),
+        startTime: '09:00',
+        endTime: '10:00',
+      },
     });
 
     expect(createPlannerSession).toHaveBeenCalled();
@@ -58,22 +139,146 @@ describe('plannerStore', () => {
     expect(usePlannerStore.getState().sessions[0].title).toBe('Raft Review');
   });
 
-  it('toggleSession flips done optimistically and rolls back on failure', async () => {
-    usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
-    updatePlannerSession.mockRejectedValue(new Error('Update failed.'));
+  it('addSession keeps the session locally when persistence fails', async () => {
+    createPlannerSession.mockRejectedValue(new Error('offline'));
 
+    const result = await usePlannerStore.getState().addSession({
+      ownerUid: 'uid-1',
+      session: {
+        title: 'Raft Review',
+        date: todayKey(),
+        startTime: '09:00',
+        endTime: '10:00',
+      },
+    });
+
+    expect(result.pendingSync).toBe(true);
+    expect(usePlannerStore.getState().sessions).toHaveLength(1);
+    expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(true);
+    expect(cachePlannerSessions).toHaveBeenCalled();
+  });
+
+  it('addSession returns immediately while Firestore is still pending', async () => {
+    jest.useFakeTimers();
+    createPlannerSession.mockReturnValue(new Promise(() => {}));
+
+    try {
+      const result = await usePlannerStore.getState().addSession({
+        ownerUid: 'uid-1',
+        session: {
+          title: 'Raft Review',
+          date: todayKey(),
+          startTime: '09:00',
+          endTime: '10:00',
+        },
+      });
+
+      expect(result.pendingSync).toBe(true);
+      expect(usePlannerStore.getState().sessions).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('addSession rejects a session dated in the past', async () => {
     await expect(
-      usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' }),
-    ).rejects.toThrow('Update failed.');
-    expect(usePlannerStore.getState().sessions[0].done).toBe(false);
+      usePlannerStore.getState().addSession({
+        ownerUid: 'uid-1',
+        session: {
+          title: 'Old session',
+          date: addDaysToKey(todayKey(), -1),
+          startTime: '09:00',
+          endTime: '10:00',
+        },
+      }),
+    ).rejects.toThrow(/past/);
+    expect(createPlannerSession).not.toHaveBeenCalled();
+    expect(usePlannerStore.getState().sessions).toEqual([]);
+  });
 
+  it('toggleSession keeps the completion locally when persistence fails', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
+    updatePlannerSession.mockRejectedValue(new Error('offline'));
+
+    const result = await usePlannerStore.getState().toggleSession({
+      sessionId: 's1',
+      ownerUid: 'uid-1',
+    });
+
+    expect(result.done).toBe(true);
+    expect(result.pendingSync).toBe(true);
+    expect(usePlannerStore.getState().sessions[0].done).toBe(true);
+    expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(true);
+    expect(cachePlannerSessions).toHaveBeenCalled();
+  });
+
+  it('toggleSession flips done and marks the session synced on success', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
     updatePlannerSession.mockResolvedValue({});
+
     await usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' });
+
     expect(updatePlannerSession).toHaveBeenCalledWith({
       sessionId: 's1',
       ownerUid: 'uid-1',
       updates: { done: true },
     });
+    expect(usePlannerStore.getState().sessions[0].done).toBe(true);
+    expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(false);
+  });
+
+  it('load cannot overwrite a completion that is still being saved', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
+    let resolveUpdate;
+    updatePlannerSession.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpdate = resolve;
+      }),
+    );
+    listPlannerSessions.mockResolvedValue([{ ...baseSession, done: false }]);
+    createPlannerSession.mockRejectedValue(new Error('offline'));
+
+    const toggle = usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' });
+    expect(usePlannerStore.getState().sessions[0]).toMatchObject({
+      done: true,
+      pendingSync: true,
+    });
+
+    await usePlannerStore.getState().load('uid-1');
+    expect(usePlannerStore.getState().sessions[0].done).toBe(true);
+
+    resolveUpdate({});
+    await toggle;
+    expect(usePlannerStore.getState().sessions[0]).toMatchObject({
+      done: true,
+      pendingSync: false,
+    });
+  });
+
+  it('load keeps a local completion even if the server responds after it saved', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
+    let resolveLoad;
+    let resolveUpdate;
+    listPlannerSessions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+    updatePlannerSession.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpdate = resolve;
+      }),
+    );
+
+    const loadPromise = usePlannerStore.getState().load('uid-1');
+    const toggle = usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' });
+    resolveUpdate({});
+    await toggle;
+    expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(false);
+
+    resolveLoad([{ ...baseSession, done: false }]);
+    await loadPromise;
+
     expect(usePlannerStore.getState().sessions[0].done).toBe(true);
   });
 

@@ -15,11 +15,29 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
+import { isMissingIndexError, listAllOwned, mapDocs } from './firestoreUtils';
 
 const NOTES = 'notes';
 export const NOTES_PAGE_SIZE = 20;
 
-export async function createNote({ noteId, ownerUid, title, storagePath, fileType, size, downloadUrl }) {
+// Set when Firestore reports a missing composite index so we stop retrying the
+// ordered query on every load. The fallback still returns every note.
+let orderedQueryUnavailable = false;
+
+/** Fallback for projects that have not deployed the composite index yet. */
+async function listAllNotes(ownerUid) {
+  return { notes: await listAllOwned(NOTES, ownerUid), cursor: null };
+}
+
+export async function createNote({
+  noteId,
+  ownerUid,
+  title,
+  storagePath,
+  fileType,
+  size,
+  downloadUrl,
+}) {
   const db = getFirebaseFirestore();
   const payload = {
     noteId,
@@ -37,6 +55,10 @@ export async function createNote({ noteId, ownerUid, title, storagePath, fileTyp
 }
 
 export async function listNotes(ownerUid, opts = {}) {
+  if (orderedQueryUnavailable) {
+    return listAllNotes(ownerUid);
+  }
+
   const { pageSize = NOTES_PAGE_SIZE, cursor = null } = opts;
   const db = getFirebaseFirestore();
 
@@ -49,12 +71,21 @@ export async function listNotes(ownerUid, opts = {}) {
     constraints.push(startAfter(cursor));
   }
 
-  const snapshot = await getDocs(query(collection(db, NOTES), ...constraints));
-  const notes = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const last = snapshot.docs[snapshot.docs.length - 1] ?? null;
-  const nextCursor = snapshot.docs.length === pageSize ? last : null;
+  try {
+    const snapshot = await getDocs(query(collection(db, NOTES), ...constraints));
+    const last = snapshot.docs[snapshot.docs.length - 1] ?? null;
 
-  return { notes, cursor: nextCursor };
+    return {
+      notes: mapDocs(snapshot),
+      cursor: snapshot.docs.length === pageSize ? last : null,
+    };
+  } catch (error) {
+    if (!isMissingIndexError(error)) {
+      throw error;
+    }
+    orderedQueryUnavailable = true;
+    return listAllNotes(ownerUid);
+  }
 }
 
 export async function getNote(noteId, ownerUid) {

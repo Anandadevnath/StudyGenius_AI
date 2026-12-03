@@ -21,6 +21,7 @@ import {
   validateConfirmPassword,
   passwordStrength,
 } from '../../src/utils/validation';
+import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
 
 export default function LoginScreen() {
   const theme = useTheme();
@@ -37,6 +38,9 @@ export default function LoginScreen() {
   const [remember, setRemember] = useState(true);
   const [touched, setTouched] = useState({});
   const [submitError, setSubmitError] = useState(null);
+
+  // Dismiss the inline sign-in error after a few seconds.
+  useAutoDismiss(submitError, () => setSubmitError(null));
 
   const pending = useAuthStore((s) => s.actionPending);
   const isRegister = mode === 'register';

@@ -11,6 +11,7 @@ import { IconButton } from '../../src/components/IconButton';
 import { Screen } from '../../src/components/Screen';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { sendPasswordReset } from '../../src/services/firebase/auth';
+import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
 
 export default function ForgotPasswordScreen() {
   const theme = useTheme();
@@ -21,6 +22,9 @@ export default function ForgotPasswordScreen() {
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState(null);
+
+  // Auto-dismiss the inline error so it does not stay on screen forever.
+  useAutoDismiss(error, () => setError(null));
 
   const handleSend = async () => {
     setError(null);

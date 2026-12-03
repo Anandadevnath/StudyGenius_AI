@@ -120,6 +120,20 @@ export const useAiStore = create((set, get) => ({
   /** Clears the current summary and error state. */
   clear: () => set({ summary: null, status: 'idle', error: null, savedSummaryId: null }),
 
+  /** Clears every AI-related value for the signed-out user. */
+  reset: () =>
+    set({
+      summary: null,
+      style: 'concise',
+      lastInput: null,
+      status: 'idle',
+      error: null,
+      saving: false,
+      savedSummaryId: null,
+      savedSummaries: [],
+      savedStatus: 'idle',
+    }),
+
   /** Retries the last generation if there was an error. */
   retry: async () => {
     const { lastInput, generateSummary } = get();

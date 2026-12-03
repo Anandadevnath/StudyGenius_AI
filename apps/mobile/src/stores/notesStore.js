@@ -8,49 +8,177 @@ import {
   addPendingUpload,
   clearUserCache,
 } from '../services/database/cache';
+import { toTimestampMillis } from '../utils/datetime';
 
 function makeNoteId() {
   return `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function noteKey(note) {
+  return note?.noteId ?? note?.id;
+}
+
+/** Caches without letting a cache failure break the caller (or tests). */
+function safeCache(ownerUid, notes) {
+  try {
+    Promise.resolve(cacheNotes(ownerUid, notes)).catch(() => {});
+  } catch (_error) {
+    // Best effort only.
+  }
+}
+
+function belongsTo(note, ownerUid) {
+  return !note?.ownerUid || note.ownerUid === ownerUid;
+}
+
+// Notes deleted during this session must not be resurrected by an in-flight load.
+const deletedNoteIds = new Set();
+
+/**
+ * Keeps local notes that are not in the remote result yet:
+ * - notes that have not finished syncing, and
+ * - notes uploaded after the current load request started.
+ */
+function mergePending(remoteNotes, localNotes, since = 0) {
+  const remoteKeys = new Set(remoteNotes.map(noteKey));
+  const pending = localNotes.filter((note) => {
+    const key = noteKey(note);
+    if (remoteKeys.has(key) || deletedNoteIds.has(key)) return false;
+    if (note.pendingSync) return true;
+    return since > 0 && toTimestampMillis(note.createdAt) >= since;
+  });
+  return [...pending, ...remoteNotes.filter((note) => !deletedNoteIds.has(noteKey(note)))];
+}
+
+/** Appends a page without duplicating notes that are already loaded. */
+function mergeUnique(baseNotes, extraNotes) {
+  const keys = new Set(baseNotes.map(noteKey));
+  return [
+    ...baseNotes,
+    ...extraNotes.filter((note) => !keys.has(noteKey(note)) && !deletedNoteIds.has(noteKey(note))),
+  ];
+}
+
+/** Retries metadata writes for notes that only exist on this device. */
+async function syncPendingNotes(ownerUid, set, get) {
+  const pending = get().notes.filter((note) => note.pendingSync && belongsTo(note, ownerUid));
+  for (const note of pending) {
+    try {
+      await createNote({
+        noteId: noteKey(note),
+        ownerUid,
+        title: note.title,
+        storagePath: note.filePath,
+        fileType: note.fileType,
+        size: note.size,
+        downloadUrl: note.downloadUrl,
+      });
+      set((state) => ({
+        notes: state.notes.map((item) =>
+          noteKey(item) === noteKey(note) ? { ...item, pendingSync: false } : item,
+        ),
+      }));
+    } catch (_error) {
+      // Keep it pending; the next load or upload will retry.
+    }
+  }
+  safeCache(ownerUid, get().notes);
+}
+
+// Ignores responses from older loads so a slow request cannot overwrite newer data.
+let loadRequestId = 0;
+
 export const useNotesStore = create((set, get) => ({
   notes: [],
-  status: 'idle', // idle | loading | uploading | error
+  status: 'idle', // idle | uploading | error (upload lifecycle)
   error: null,
   uploadProgress: 0,
+  loadStatus: 'idle', // idle | loading | error
+  loadError: null,
   cursor: null,
   hasMore: false,
 
   /** Loads notes from cache first, then refreshes from Firestore. */
   load: async (ownerUid) => {
-    set({ status: 'loading', error: null });
+    if (!ownerUid) {
+      set({ notes: [], loadStatus: 'idle', loadError: null });
+      return;
+    }
+
+    const requestId = ++loadRequestId;
+    const startedAt = Date.now();
+    set({ loadStatus: 'loading', loadError: null });
+
     try {
-      const cached = await getCachedNotes(ownerUid);
+      // A broken cache must not block the network refresh.
+      const cached = await Promise.resolve(getCachedNotes(ownerUid)).catch(() => []);
+      if (requestId !== loadRequestId) return;
+
       if (cached.length > 0) {
-        set({ notes: cached });
+        set((state) => ({
+          notes: mergePending(
+            cached,
+            state.notes.filter((note) => belongsTo(note, ownerUid)),
+            startedAt,
+          ),
+        }));
+      } else {
+        // Never keep another account's notes on screen while the network call runs.
+        set((state) => ({
+          notes: state.notes.filter((note) => belongsTo(note, ownerUid)),
+        }));
       }
+
       const { notes, cursor } = await listNotes(ownerUid);
-      await cacheNotes(ownerUid, notes);
-      set({ notes, cursor, hasMore: Boolean(cursor), status: 'idle' });
+      if (requestId !== loadRequestId) return;
+
+      const merged = mergePending(
+        notes,
+        get().notes.filter((note) => belongsTo(note, ownerUid)),
+        startedAt,
+      );
+      set({
+        notes: merged,
+        cursor,
+        hasMore: Boolean(cursor),
+        loadStatus: 'idle',
+        loadError: null,
+      });
+
+      // Caching is best-effort: a cache failure must never hide fresh notes.
+      safeCache(ownerUid, merged);
+      syncPendingNotes(ownerUid, set, get);
     } catch (_error) {
-      set({ error: 'Could not refresh notes. Showing cached data.', status: 'idle' });
+      if (requestId !== loadRequestId) return;
+      set({
+        loadStatus: 'error',
+        loadError: 'Could not refresh notes. Showing saved copies.',
+      });
     }
   },
 
   /** Loads the next page using the stored cursor. */
   loadMore: async (ownerUid) => {
-    const { cursor, notes } = get();
-    if (!cursor) {
+    const { cursor, notes, loadStatus } = get();
+    if (!cursor || loadStatus === 'loading') {
       return;
     }
-    set({ status: 'loading' });
+    set({ loadStatus: 'loading', loadError: null });
     try {
       const page = await listNotes(ownerUid, { cursor });
-      const merged = [...notes, ...page.notes];
-      await cacheNotes(ownerUid, merged);
-      set({ notes: merged, cursor: page.cursor, hasMore: Boolean(page.cursor), status: 'idle' });
+      const merged = mergeUnique(notes, page.notes);
+      set({
+        notes: merged,
+        cursor: page.cursor,
+        hasMore: Boolean(page.cursor),
+        loadStatus: 'idle',
+      });
+      safeCache(ownerUid, merged);
     } catch (_error) {
-      set({ error: 'Could not load more notes.', status: 'idle' });
+      set({
+        loadStatus: 'error',
+        loadError: 'Could not load more notes. Check your connection.',
+      });
     }
   },
 
@@ -59,6 +187,7 @@ export const useNotesStore = create((set, get) => ({
     const noteId = makeNoteId();
     const noteTitle = title ?? file.name ?? 'Untitled';
     set({ status: 'uploading', error: null, uploadProgress: 0 });
+
     try {
       const { storagePath, downloadUrl } = await uploadNoteFile({
         file,
@@ -68,6 +197,7 @@ export const useNotesStore = create((set, get) => ({
       });
 
       const localNote = {
+        id: noteId,
         noteId,
         ownerUid,
         title: noteTitle,
@@ -76,15 +206,18 @@ export const useNotesStore = create((set, get) => ({
         fileType: file.mimeType,
         size: file.size,
         status: 'ready',
+        createdAt: new Date().toISOString(),
+        pendingSync: true,
       };
 
-      // Show the note immediately; persistence runs in the background so a slow
-      // backend never leaves the UI stuck at "Uploading... 100%".
-      const updated = [{ id: noteId, ...localNote }, ...get().notes];
+      // Show the note immediately, then persist metadata. It is marked as
+      // pending so a refresh keeps it until Firestore confirms the write.
+      const updated = [localNote, ...get().notes];
       set({ notes: updated, status: 'idle', uploadProgress: 100 });
+      safeCache(ownerUid, updated);
 
-      Promise.resolve(
-        createNote({
+      try {
+        await createNote({
           noteId,
           ownerUid,
           title: noteTitle,
@@ -92,12 +225,21 @@ export const useNotesStore = create((set, get) => ({
           fileType: file.mimeType,
           size: file.size,
           downloadUrl,
-        }),
-      ).catch(() => {});
+        });
 
-      Promise.resolve(cacheNotes(ownerUid, updated)).catch(() => {});
-
-      return localNote;
+        const synced = get().notes.map((note) =>
+          noteKey(note) === noteId ? { ...note, pendingSync: false } : note,
+        );
+        set({ notes: synced });
+        safeCache(ownerUid, synced);
+        return { ...localNote, pendingSync: false };
+      } catch (_syncError) {
+        // The file is safe locally; the metadata write will be retried.
+        set({
+          error: 'Uploaded locally. It will sync to the cloud when the connection returns.',
+        });
+        return localNote;
+      }
     } catch (error) {
       // Save a pending draft (offline fallback). The status MUST still flip to
       // 'error' so the UI never hangs on 'uploading'.
@@ -120,21 +262,25 @@ export const useNotesStore = create((set, get) => ({
 
   /** Deletes a note's file and metadata, then updates local state. */
   removeNote: async (noteId, ownerUid) => {
-    // Optimistic: remove from local state FIRST so the UI updates instantly,
-    // even if the backend is slow or unreachable.
-    const remaining = get().notes.filter((n) => (n.noteId ?? n.id) !== noteId);
+    // Optimistic: remove from local state FIRST so the UI updates instantly.
+    const previous = get().notes;
+    const remaining = previous.filter((note) => noteKey(note) !== noteId);
+    deletedNoteIds.add(noteId);
     set({ notes: remaining });
-    Promise.resolve(cacheNotes(ownerUid, remaining)).catch(() => {});
+    safeCache(ownerUid, remaining);
 
-    // Backend cleanup (best effort; errors never re-surface to the UI).
     try {
       const note = await getNote(noteId, ownerUid);
       if (note && note.filePath) {
         await deleteNoteFile(note.filePath);
       }
       await deleteNote(noteId);
-    } catch (_err) {
-      // Backend may be unreachable — local state is already updated.
+    } catch (error) {
+      // The server still has the note: restore it so local state stays honest.
+      deletedNoteIds.delete(noteId);
+      set({ notes: previous });
+      safeCache(ownerUid, previous);
+      throw error;
     }
   },
 
@@ -146,41 +292,53 @@ export const useNotesStore = create((set, get) => ({
     }
 
     const previous = get().notes;
-    const original = previous.find((n) => (n.noteId ?? n.id) === noteId);
-    const updated = previous.map((n) =>
-      (n.noteId ?? n.id) === noteId ? { ...n, title: trimmed } : n,
+    const original = previous.find((note) => noteKey(note) === noteId);
+    const updated = previous.map((note) =>
+      noteKey(note) === noteId ? { ...note, title: trimmed } : note,
     );
     set({ notes: updated });
-    Promise.resolve(cacheNotes(ownerUid, updated)).catch(() => {});
+    safeCache(ownerUid, updated);
+
+    // A pending note has no Firestore document yet; its new title is included
+    // when the metadata write is retried.
+    if (original?.pendingSync) {
+      return Promise.resolve();
+    }
 
     return updateNote({ noteId, ownerUid, title: trimmed }).catch((error) => {
       const current = get().notes;
       const rolledBack = current.map((note) =>
-        (note.noteId ?? note.id) === noteId && note.title === trimmed && original
+        noteKey(note) === noteId && note.title === trimmed && original
           ? { ...note, title: original.title }
           : note,
       );
       set({ notes: rolledBack });
-      Promise.resolve(cacheNotes(ownerUid, rolledBack)).catch(() => {});
+      safeCache(ownerUid, rolledBack);
       throw error;
     });
   },
 
   /** Clears cached notes for a user on sign-out. */
   clear: async (ownerUid) => {
+    loadRequestId += 1;
+    deletedNoteIds.clear();
     if (ownerUid) {
-      await clearUserCache(ownerUid);
+      await Promise.resolve(clearUserCache(ownerUid)).catch(() => {});
     }
-    set({ notes: [], cursor: null, hasMore: false, error: null, status: 'idle' });
-  },
-
-  /** Clears all notes from local state + SQLite cache (for manual reset). */
-  clearAllNotes: async (ownerUid) => {
-    await clearUserCache(ownerUid).catch(() => {});
-    set({ notes: [], cursor: null, hasMore: false, error: null, status: 'idle' });
+    set({
+      notes: [],
+      cursor: null,
+      hasMore: false,
+      error: null,
+      status: 'idle',
+      loadStatus: 'idle',
+      loadError: null,
+      uploadProgress: 0,
+    });
   },
 
   clearError: () => set({ error: null }),
+  clearLoadError: () => set({ loadError: null }),
 }));
 
 export default useNotesStore;

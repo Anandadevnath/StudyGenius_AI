@@ -14,9 +14,16 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
+import { isMissingIndexError, listAllOwned, mapDocs } from './firestoreUtils';
 
 const SUMMARIES = 'summaries';
 export const SUMMARIES_PAGE_SIZE = 20;
+
+let orderedQueryUnavailable = false;
+
+async function listAllSummaries(ownerUid) {
+  return { summaries: await listAllOwned(SUMMARIES, ownerUid), cursor: null };
+}
 
 export async function createSummary({ summaryId, ownerUid, title, summary }) {
   const db = getFirebaseFirestore();
@@ -33,6 +40,10 @@ export async function createSummary({ summaryId, ownerUid, title, summary }) {
 }
 
 export async function listSummaries(ownerUid, opts = {}) {
+  if (orderedQueryUnavailable) {
+    return listAllSummaries(ownerUid);
+  }
+
   const { pageSize = SUMMARIES_PAGE_SIZE, cursor = null } = opts;
   const db = getFirebaseFirestore();
 
@@ -45,12 +56,21 @@ export async function listSummaries(ownerUid, opts = {}) {
     constraints.push(startAfter(cursor));
   }
 
-  const snapshot = await getDocs(query(collection(db, SUMMARIES), ...constraints));
-  const summaries = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-  const last = snapshot.docs[snapshot.docs.length - 1] ?? null;
-  const nextCursor = snapshot.docs.length === pageSize ? last : null;
+  try {
+    const snapshot = await getDocs(query(collection(db, SUMMARIES), ...constraints));
+    const last = snapshot.docs[snapshot.docs.length - 1] ?? null;
 
-  return { summaries, cursor: nextCursor };
+    return {
+      summaries: mapDocs(snapshot),
+      cursor: snapshot.docs.length === pageSize ? last : null,
+    };
+  } catch (error) {
+    if (!isMissingIndexError(error)) {
+      throw error;
+    }
+    orderedQueryUnavailable = true;
+    return listAllSummaries(ownerUid);
+  }
 }
 
 export async function getSummary(summaryId, ownerUid) {
