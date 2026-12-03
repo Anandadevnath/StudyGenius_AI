@@ -22,6 +22,7 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAiStore } from '../../src/stores/aiStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
+import { useProfileSettingsStore } from '../../src/stores/profileSettingsStore';
 import { useToast } from '../../src/components/Toast';
 import {
   SUMMARY_CONTENT_MAX,
@@ -42,6 +43,10 @@ export default function SummaryScreen() {
   const { showToast } = useToast();
   const { user } = useAuthStore();
   const { notes, load: loadNotes } = useNotesStore();
+  const preferredStyle = useProfileSettingsStore((state) => state.summaryStyle);
+  const preferencesLoaded = useProfileSettingsStore((state) => state.loaded);
+  const preferencesOwnerUid = useProfileSettingsStore((state) => state.ownerUid);
+  const loadPreferences = useProfileSettingsStore((state) => state.load);
   const {
     summary,
     status,
@@ -63,7 +68,10 @@ export default function SummaryScreen() {
     typeof noteContent === 'string' ? noteContent : '',
   );
   const [inputTitle, setInputTitle] = useState(typeof noteTitle === 'string' ? noteTitle : '');
-  const [style, setStyle] = useState('concise');
+  const [styleOverride, setStyleOverride] = useState(null);
+  const style =
+    styleOverride ??
+    (preferencesLoaded && preferencesOwnerUid === user?.uid ? preferredStyle : 'concise');
   const [loadingNoteId, setLoadingNoteId] = useState(null);
 
   const [prevParams, setPrevParams] = useState({ noteTitle, noteContent });
@@ -79,12 +87,13 @@ export default function SummaryScreen() {
 
   useEffect(() => {
     if (user?.uid) {
+      loadPreferences(user.uid);
       loadSummaries(user.uid);
       if (notes.length === 0) {
         loadNotes(user.uid);
       }
     }
-  }, [user?.uid, loadSummaries, loadNotes, notes.length]);
+  }, [user?.uid, loadPreferences, loadSummaries, loadNotes, notes.length]);
 
   const handleSelectNote = useCallback(
     async (note) => {
@@ -295,7 +304,7 @@ export default function SummaryScreen() {
                     styles.styleButton,
                     { backgroundColor: style === 'concise' ? colors.primary : colors.surfaceAlt },
                   ]}
-                  onPress={() => setStyle('concise')}
+                  onPress={() => setStyleOverride('concise')}
                 >
                   <Text variant="labelSm" color={style === 'concise' ? '#fff' : colors.textHeading}>
                     Concise
@@ -312,7 +321,7 @@ export default function SummaryScreen() {
                         style === 'comprehensive' ? colors.primary : colors.surfaceAlt,
                     },
                   ]}
-                  onPress={() => setStyle('comprehensive')}
+                  onPress={() => setStyleOverride('comprehensive')}
                 >
                   <Text
                     variant="labelSm"

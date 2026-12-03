@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   browserLocalPersistence,
@@ -69,11 +68,12 @@ export function getFirebaseAuth() {
   }
   const app = getFirebaseApp();
   try {
+    const asyncStorage = require('@react-native-async-storage/async-storage').default;
     authInstance = initializeAuth(app, {
       persistence:
         Platform.OS === 'web'
           ? browserLocalPersistence
-          : getReactNativePersistence(createAsyncStorage('studygenius-ai')),
+          : getReactNativePersistence(asyncStorage),
     });
   } catch (_error) {
     // initializeAuth throws when the app already has auth attached (e.g. after

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import * as authService from '../services/firebase/auth';
-import { createUserProfile } from '../services/firebase/users';
+import { createUserProfile, updateUserProfile } from '../services/firebase/users';
 
 let unsubscribeAuthListener = null;
 
@@ -81,6 +81,34 @@ export const useAuthStore = create((set, get) => ({
     try {
       await authService.logout();
       set({ user: null, status: 'signedOut', actionPending: false });
+    } catch (error) {
+      set({ error: error.message, actionPending: false });
+      throw error;
+    }
+  },
+
+  updateDisplayName: async (displayName) => {
+    const current = get().user;
+    if (!current?.uid) throw new Error('Sign in to edit your profile.');
+    const name = displayName.trim();
+    if (!name) throw new Error('Enter a name for your profile.');
+
+    set({ actionPending: true, error: null });
+    try {
+      const user = await authService.updateDisplayName(name);
+      set({ user, actionPending: false });
+
+      let profileSynced = true;
+      try {
+        await updateUserProfile(current.uid, {
+          uid: current.uid,
+          email: user.email ?? '',
+          displayName: name,
+        });
+      } catch (_error) {
+        profileSynced = false;
+      }
+      return { user, profileSynced };
     } catch (error) {
       set({ error: error.message, actionPending: false });
       throw error;

@@ -1,3 +1,5 @@
+import { isRunningInExpoGo } from 'expo';
+
 import { SCHEMA_STATEMENTS } from '../../database/schema';
 import { toDate } from '../../utils/datetime';
 
@@ -65,8 +67,7 @@ function sortRows(list, orderBy) {
  * deletion intents survive restarts and sign-outs even without SQLite.
  */
 function createAsyncStorageDb() {
-  const { createAsyncStorage } = require('@react-native-async-storage/async-storage');
-  const storage = createAsyncStorage('studygenius-cache');
+  const storage = require('@react-native-async-storage/async-storage').default;
 
   const tables = new Map();
   const loaded = new Map();
@@ -162,22 +163,26 @@ function createAsyncStorageDb() {
 
 export function getCacheDb() {
   if (!dbPromise) {
-    dbPromise = (async () => {
-      try {
-        const SQLite = require('expo-sqlite');
-        const db = await SQLite.openDatabaseAsync('studygenius-cache.db');
-        for (const statement of SCHEMA_STATEMENTS) {
-          await db.execAsync(statement);
+    if (isRunningInExpoGo()) {
+      // Expo Go does not include ExpoSQLite. Skip importing it entirely so its
+      // missing native module never reaches the runtime error reporter.
+      dbPromise = Promise.resolve(createAsyncStorageDb());
+    } else {
+      dbPromise = (async () => {
+        try {
+          const SQLite = require('expo-sqlite');
+          const db = await SQLite.openDatabaseAsync('studygenius-cache.db');
+          for (const statement of SCHEMA_STATEMENTS) {
+            await db.execAsync(statement);
+          }
+          await migrateSchema(db);
+          return db;
+        } catch (_error) {
+          // Fall back if the native database module is unavailable.
+          return createAsyncStorageDb();
         }
-        await migrateSchema(db);
-        return db;
-      } catch (_error) {
-        // Expo Go no longer bundles the SQLite native module (SDK 53+). The
-        // AsyncStorage fallback keeps the cache working with real persistence;
-        // a development build restores the SQLite driver automatically.
-        return createAsyncStorageDb();
-      }
-    })();
+      })();
+    }
   }
   return dbPromise;
 }

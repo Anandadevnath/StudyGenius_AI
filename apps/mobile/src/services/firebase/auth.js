@@ -98,6 +98,18 @@ export async function sendPasswordReset(email) {
   }
 }
 
+export async function updateDisplayName(displayName) {
+  try {
+    const auth = getFirebaseAuth();
+    if (!auth.currentUser) throw new Error('Sign in to edit your profile.');
+    await updateProfile(auth.currentUser, { displayName: displayName.trim() });
+    return toAuthUser(auth.currentUser);
+  } catch (error) {
+    if (error?.message === 'Sign in to edit your profile.') throw error;
+    throw toAuthError(error);
+  }
+}
+
 export function subscribeToAuthChanges(callback) {
   return onAuthStateChanged(getFirebaseAuth(), (user) => callback(toAuthUser(user)));
 }
@@ -116,6 +128,7 @@ export default {
   login,
   logout,
   sendPasswordReset,
+  updateDisplayName,
   subscribeToAuthChanges,
   getIdToken,
   toAuthUser,

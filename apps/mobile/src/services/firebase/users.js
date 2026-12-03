@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
 
@@ -25,7 +25,7 @@ export async function getUserProfile(uid) {
 
 export async function updateUserProfile(uid, changes) {
   const db = getFirebaseFirestore();
-  await updateDoc(doc(db, USERS, uid), changes);
+  await setDoc(doc(db, USERS, uid), { ...changes, updatedAt: serverTimestamp() }, { merge: true });
 }
 
 export default { createUserProfile, getUserProfile, updateUserProfile };

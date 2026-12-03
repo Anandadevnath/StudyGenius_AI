@@ -22,9 +22,12 @@ jest.mock('expo-sqlite', () => {
   throw new Error("Cannot find native module 'ExpoSQLite'");
 });
 
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest'),
-);
+jest.mock('expo', () => ({ isRunningInExpoGo: () => true }));
+
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const mock = require('@react-native-async-storage/async-storage/jest/async-storage-mock');
+  return { __esModule: true, ...mock, default: mock };
+});
 
 async function flushAsync() {
   await new Promise((resolve) => setImmediate(resolve));
