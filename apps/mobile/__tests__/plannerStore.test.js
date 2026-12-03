@@ -4,7 +4,13 @@ import {
   updatePlannerSession,
   deletePlannerSession,
 } from '../src/services/firebase/planner';
-import { cachePlannerSessions, getCachedPlannerSessions } from '../src/services/database/cache';
+import {
+  cachePlannerSessions,
+  getCachedPlannerSessions,
+  addPlannerDeletion,
+  getPlannerDeletions,
+  removePlannerDeletion,
+} from '../src/services/database/cache';
 import {
   usePlannerStore,
   selectFocus,
@@ -27,6 +33,9 @@ jest.mock('../src/services/firebase/planner', () => ({
 jest.mock('../src/services/database/cache', () => ({
   cachePlannerSessions: jest.fn().mockResolvedValue(),
   getCachedPlannerSessions: jest.fn().mockResolvedValue([]),
+  addPlannerDeletion: jest.fn().mockResolvedValue(),
+  getPlannerDeletions: jest.fn().mockResolvedValue([]),
+  removePlannerDeletion: jest.fn().mockResolvedValue(),
 }));
 
 const baseSession = {
@@ -46,6 +55,7 @@ const baseSession = {
 beforeEach(() => {
   jest.clearAllMocks();
   getCachedPlannerSessions.mockResolvedValue([]);
+  getPlannerDeletions.mockResolvedValue([]);
   usePlannerStore.getState().reset();
 });
 
@@ -282,18 +292,65 @@ describe('plannerStore', () => {
     expect(usePlannerStore.getState().sessions[0].done).toBe(true);
   });
 
-  it('removeSession removes optimistically and rolls back on failure', async () => {
+  it('removeSession deletes optimistically and records a durable intent', async () => {
+    usePlannerStore.setState({ sessions: [baseSession] });
+    deletePlannerSession.mockResolvedValue();
+
+    await usePlannerStore.getState().removeSession({ sessionId: 's1', ownerUid: 'uid-1' });
+
+    expect(deletePlannerSession).toHaveBeenCalledWith('s1');
+    expect(addPlannerDeletion).toHaveBeenCalledWith('uid-1', 's1');
+    expect(usePlannerStore.getState().sessions).toEqual([]);
+  });
+
+  it('removeSession keeps the session deleted when the server delete fails', async () => {
     usePlannerStore.setState({ sessions: [baseSession] });
     deletePlannerSession.mockRejectedValue(new Error('Delete failed.'));
 
-    await expect(
-      usePlannerStore.getState().removeSession({ sessionId: 's1', ownerUid: 'uid-1' }),
-    ).rejects.toThrow('Delete failed.');
-    expect(usePlannerStore.getState().sessions).toHaveLength(1);
-
-    deletePlannerSession.mockResolvedValue();
     await usePlannerStore.getState().removeSession({ sessionId: 's1', ownerUid: 'uid-1' });
+
+    expect(usePlannerStore.getState().sessions).toEqual([]);
+    expect(addPlannerDeletion).toHaveBeenCalledWith('uid-1', 's1');
+  });
+
+  it('load hides a session that has a persisted deletion intent', async () => {
+    getPlannerDeletions.mockResolvedValue(['s1']);
+    listPlannerSessions.mockResolvedValue([baseSession]);
+    deletePlannerSession.mockResolvedValue();
+
+    await usePlannerStore.getState().load('uid-1');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(usePlannerStore.getState().sessions).toEqual([]);
     expect(deletePlannerSession).toHaveBeenCalledWith('s1');
+    expect(removePlannerDeletion).toHaveBeenCalledWith('uid-1', 's1');
+  });
+
+  it('load restores cached sessions that are still waiting to sync', async () => {
+    getCachedPlannerSessions.mockResolvedValue([{ ...baseSession, pendingSync: true }]);
+    listPlannerSessions.mockResolvedValue([]);
+    createPlannerSession.mockResolvedValue({});
+
+    await usePlannerStore.getState().load('uid-1');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(usePlannerStore.getState().sessions.map((s) => s.id)).toEqual(['s1']);
+    expect(createPlannerSession).toHaveBeenCalled();
+  });
+
+  it('a sign-out prevents an older load from restoring the previous account', async () => {
+    let resolveOldLoad;
+    listPlannerSessions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveOldLoad = resolve;
+      }),
+    );
+
+    const oldLoad = usePlannerStore.getState().load('uid-old');
+    usePlannerStore.getState().reset();
+    resolveOldLoad([{ ...baseSession, ownerUid: 'uid-old' }]);
+    await oldLoad;
+
     expect(usePlannerStore.getState().sessions).toEqual([]);
   });
 });

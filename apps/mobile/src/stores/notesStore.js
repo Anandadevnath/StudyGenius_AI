@@ -6,6 +6,9 @@ import {
   cacheNotes,
   getCachedNotes,
   addPendingUpload,
+  addNoteDeletion,
+  getNoteDeletions,
+  removeNoteDeletion,
   clearUserCache,
 } from '../services/database/cache';
 import { toTimestampMillis } from '../utils/datetime';
@@ -31,8 +34,49 @@ function belongsTo(note, ownerUid) {
   return !note?.ownerUid || note.ownerUid === ownerUid;
 }
 
-// Notes deleted during this session must not be resurrected by an in-flight load.
+// Notes deleted during this session must not be resurrected by an in-flight
+// load. The set is rehydrated from SQLite on every load so it also covers
+// deletions made in an earlier run or before a sign-out.
 const deletedNoteIds = new Set();
+
+/** Loads persisted note deletion intents into memory. */
+async function hydrateDeletionIntents(ownerUid) {
+  const ids =
+    (await Promise.resolve()
+      .then(() => getNoteDeletions(ownerUid))
+      .catch(() => [])) ?? [];
+  for (const noteId of ids) {
+    deletedNoteIds.add(noteId);
+  }
+  return ids;
+}
+
+/**
+ * Retries unconfirmed note deletions. An intent is only dropped when the note
+ * is absent from a complete remote list (a partial page proves nothing).
+ */
+async function reconcileDeletions(ownerUid, remoteNotes, hasMore) {
+  const remoteIds = new Set(remoteNotes.map(noteKey));
+  const ids =
+    (await Promise.resolve()
+      .then(() => getNoteDeletions(ownerUid))
+      .catch(() => [])) ?? [];
+
+  for (const noteId of ids) {
+    try {
+      if (remoteIds.has(noteId)) {
+        await deleteNote(noteId);
+        await removeNoteDeletion(ownerUid, noteId);
+        deletedNoteIds.delete(noteId);
+      } else if (!hasMore) {
+        await removeNoteDeletion(ownerUid, noteId);
+        deletedNoteIds.delete(noteId);
+      }
+    } catch (_error) {
+      // Keep the intent and retry on the next load.
+    }
+  }
+}
 
 /**
  * Keeps local notes that are not in the remote result yet:
@@ -110,6 +154,10 @@ export const useNotesStore = create((set, get) => ({
     set({ loadStatus: 'loading', loadError: null });
 
     try {
+      // Persisted delete intents keep removed notes hidden across restarts.
+      await hydrateDeletionIntents(ownerUid);
+      if (requestId !== loadRequestId) return;
+
       // A broken cache must not block the network refresh.
       const cached = await Promise.resolve(getCachedNotes(ownerUid)).catch(() => []);
       if (requestId !== loadRequestId) return;
@@ -147,6 +195,8 @@ export const useNotesStore = create((set, get) => ({
 
       // Caching is best-effort: a cache failure must never hide fresh notes.
       safeCache(ownerUid, merged);
+      // Retry deletes that Firestore has not confirmed yet.
+      reconcileDeletions(ownerUid, notes, Boolean(cursor)).catch(() => {});
       syncPendingNotes(ownerUid, set, get);
     } catch (_error) {
       if (requestId !== loadRequestId) return;
@@ -260,7 +310,11 @@ export const useNotesStore = create((set, get) => ({
     }
   },
 
-  /** Deletes a note's file and metadata, then updates local state. */
+  /**
+   * Deletes a note optimistically and records a durable deletion intent. If
+   * the network delete fails, the note stays hidden and is retried later
+   * instead of popping back into the library.
+   */
   removeNote: async (noteId, ownerUid) => {
     // Optimistic: remove from local state FIRST so the UI updates instantly.
     const previous = get().notes;
@@ -269,18 +323,23 @@ export const useNotesStore = create((set, get) => ({
     set({ notes: remaining });
     safeCache(ownerUid, remaining);
 
+    // Persist the intent before the network call so a restart cannot restore
+    // the note from a stale Firestore response.
+    try {
+      await addNoteDeletion(ownerUid, noteId);
+    } catch (_error) {
+      // Cache is best-effort; still attempt the remote delete below.
+    }
+
     try {
       const note = await getNote(noteId, ownerUid);
       if (note && note.filePath) {
         await deleteNoteFile(note.filePath);
       }
       await deleteNote(noteId);
-    } catch (error) {
-      // The server still has the note: restore it so local state stays honest.
-      deletedNoteIds.delete(noteId);
-      set({ notes: previous });
-      safeCache(ownerUid, previous);
-      throw error;
+      // The intent stays until a complete remote read proves the note is gone.
+    } catch (_error) {
+      // Stay deleted locally and retry on the next load.
     }
   },
 

@@ -2,10 +2,57 @@ import { create } from 'zustand';
 
 import * as summaryApi from '../services/api/summary';
 import { createSummary, listSummaries, deleteSummary } from '../services/firebase/summaries';
+import {
+  addSummaryDeletion,
+  getSummaryDeletions,
+  removeSummaryDeletion,
+} from '../services/database/cache';
 import { useAuthStore } from './authStore';
 
 function makeSummaryId() {
   return `sum_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function summaryKey(item) {
+  return item?.id ?? item?.summaryId ?? null;
+}
+
+// Saved-summary deletes that Firestore has not confirmed yet. Rehydrated from
+// SQLite on each load so a failed delete cannot reappear after a restart.
+const deletedSummaryIds = new Set();
+
+async function hydrateDeletionIntents(ownerUid) {
+  const ids =
+    (await Promise.resolve()
+      .then(() => getSummaryDeletions(ownerUid))
+      .catch(() => [])) ?? [];
+  for (const summaryId of ids) {
+    deletedSummaryIds.add(summaryId);
+  }
+  return ids;
+}
+
+async function reconcileDeletions(ownerUid, remoteSummaries, hasMore) {
+  const remoteIds = new Set(remoteSummaries.map(summaryKey));
+  const ids =
+    (await Promise.resolve()
+      .then(() => getSummaryDeletions(ownerUid))
+      .catch(() => [])) ?? [];
+
+  for (const summaryId of ids) {
+    try {
+      if (remoteIds.has(summaryId)) {
+        await deleteSummary(summaryId);
+        await removeSummaryDeletion(ownerUid, summaryId);
+        deletedSummaryIds.delete(summaryId);
+      } else if (!hasMore) {
+        await removeSummaryDeletion(ownerUid, summaryId);
+        deletedSummaryIds.delete(summaryId);
+      }
+    } catch (_error) {
+      // Keep the intent and retry on the next load.
+    }
+  }
 }
 
 export const useAiStore = create((set, get) => ({
@@ -83,9 +130,12 @@ export const useAiStore = create((set, get) => ({
     }
     set({ savedStatus: 'loading' });
     try {
-      const { summaries } = await listSummaries(ownerUid);
-      set({ savedSummaries: summaries, savedStatus: 'idle' });
-      return summaries;
+      await hydrateDeletionIntents(ownerUid);
+      const { summaries, cursor } = await listSummaries(ownerUid);
+      const visible = summaries.filter((item) => !deletedSummaryIds.has(summaryKey(item)));
+      set({ savedSummaries: visible, savedStatus: 'idle' });
+      reconcileDeletions(ownerUid, summaries, Boolean(cursor)).catch(() => {});
+      return visible;
     } catch (_error) {
       set({ savedStatus: 'error' });
       return [];
@@ -105,15 +155,32 @@ export const useAiStore = create((set, get) => ({
     });
   },
 
-  /** Deletes a saved summary from Firestore and updates local state. */
+  /**
+   * Deletes a saved summary optimistically. A durable intent keeps it hidden
+   * if Firestore cannot be reached, and the delete is retried on the next load.
+   */
   deleteSavedSummary: async (summaryId) => {
     const previous = get().savedSummaries;
-    set({ savedSummaries: previous.filter((s) => (s.id ?? s.summaryId) !== summaryId) });
+    const target = previous.find((item) => summaryKey(item) === summaryId);
+    const key = summaryKey(target) ?? summaryId;
+
+    deletedSummaryIds.add(key);
+    set({ savedSummaries: previous.filter((item) => summaryKey(item) !== key) });
+
+    const ownerUid = useAuthStore.getState().user?.uid;
+    if (ownerUid) {
+      try {
+        await addSummaryDeletion(ownerUid, key);
+      } catch (_error) {
+        // Cache is best-effort; still attempt the remote delete.
+      }
+    }
+
     try {
       await deleteSummary(summaryId);
-    } catch (error) {
-      set({ savedSummaries: previous });
-      throw new Error(error?.message || 'Failed to delete summary.');
+      // Keep the intent until a later remote read proves the summary is gone.
+    } catch (_error) {
+      // Stay deleted locally and retry on the next load.
     }
   },
 
@@ -121,8 +188,9 @@ export const useAiStore = create((set, get) => ({
   clear: () => set({ summary: null, status: 'idle', error: null, savedSummaryId: null }),
 
   /** Clears every AI-related value for the signed-out user. */
-  reset: () =>
-    set({
+  reset: () => {
+    deletedSummaryIds.clear();
+    return set({
       summary: null,
       style: 'concise',
       lastInput: null,
@@ -132,7 +200,8 @@ export const useAiStore = create((set, get) => ({
       savedSummaryId: null,
       savedSummaries: [],
       savedStatus: 'idle',
-    }),
+    });
+  },
 
   /** Retries the last generation if there was an error. */
   retry: async () => {

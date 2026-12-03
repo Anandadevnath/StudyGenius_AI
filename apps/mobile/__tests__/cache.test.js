@@ -9,9 +9,19 @@ import {
   getCachedNotes,
   cachePlannerSessions,
   getCachedPlannerSessions,
+  addPlannerDeletion,
+  getPlannerDeletions,
+  removePlannerDeletion,
+  addNoteDeletion,
+  getNoteDeletions,
+  removeNoteDeletion,
+  addSummaryDeletion,
+  getSummaryDeletions,
+  removeSummaryDeletion,
   addPendingUpload,
   removePendingUpload,
   clearUserCache,
+  clearAllCache,
 } from '../src/services/database/cache';
 
 function makeFakeDb() {
@@ -122,17 +132,82 @@ describe('cache service', () => {
     ]);
   });
 
-  it('clearUserCache clears notes, uploads, and planner sessions for the owner', async () => {
+  it('clearUserCache keeps unsynced notes and sessions for the owner', async () => {
     await clearUserCache('uid-1');
-    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM cached_notes WHERE ownerUid = ?', [
-      'uid-1',
-    ]);
-    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM pending_uploads WHERE ownerUid = ?', [
-      'uid-1',
-    ]);
+
     expect(db.runAsync).toHaveBeenCalledWith(
-      'DELETE FROM cached_planner_sessions WHERE ownerUid = ?',
+      'DELETE FROM cached_notes WHERE ownerUid = ? AND COALESCE(pendingSync, 0) = 0',
       ['uid-1'],
     );
+    expect(db.runAsync).toHaveBeenCalledWith(
+      'DELETE FROM cached_planner_sessions WHERE ownerUid = ? AND COALESCE(pendingSync, 0) = 0',
+      ['uid-1'],
+    );
+    // Offline drafts and delete intents must survive a sign-out.
+    expect(db.runAsync).not.toHaveBeenCalledWith(
+      'DELETE FROM pending_uploads WHERE ownerUid = ?',
+      expect.anything(),
+    );
+  });
+
+  it('planner deletion intents are stored, read, and removed by owner', async () => {
+    await addPlannerDeletion('uid-1', 's1');
+    expect(db.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT OR REPLACE INTO planner_deletions'),
+      expect.arrayContaining(['s1', 'uid-1']),
+    );
+
+    db.getAllAsync.mockResolvedValue([{ sessionId: 's1' }]);
+    await expect(getPlannerDeletions('uid-1')).resolves.toEqual(['s1']);
+
+    await removePlannerDeletion('uid-1', 's1');
+    expect(db.runAsync).toHaveBeenCalledWith(
+      'DELETE FROM planner_deletions WHERE ownerUid = ? AND sessionId = ?',
+      ['uid-1', 's1'],
+    );
+  });
+
+  it('note deletion intents are stored, read, and removed by owner', async () => {
+    await addNoteDeletion('uid-1', 'n1');
+    expect(db.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT OR REPLACE INTO note_deletions'),
+      expect.arrayContaining(['n1', 'uid-1']),
+    );
+
+    db.getAllAsync.mockResolvedValue([{ noteId: 'n1' }]);
+    await expect(getNoteDeletions('uid-1')).resolves.toEqual(['n1']);
+
+    await removeNoteDeletion('uid-1', 'n1');
+    expect(db.runAsync).toHaveBeenCalledWith(
+      'DELETE FROM note_deletions WHERE ownerUid = ? AND noteId = ?',
+      ['uid-1', 'n1'],
+    );
+  });
+
+  it('summary deletion intents are stored, read, and removed by owner', async () => {
+    await addSummaryDeletion('uid-1', 'sum_1');
+    expect(db.runAsync).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT OR REPLACE INTO summary_deletions'),
+      expect.arrayContaining(['sum_1', 'uid-1']),
+    );
+
+    db.getAllAsync.mockResolvedValue([{ summaryId: 'sum_1' }]);
+    await expect(getSummaryDeletions('uid-1')).resolves.toEqual(['sum_1']);
+
+    await removeSummaryDeletion('uid-1', 'sum_1');
+    expect(db.runAsync).toHaveBeenCalledWith(
+      'DELETE FROM summary_deletions WHERE ownerUid = ? AND summaryId = ?',
+      ['uid-1', 'sum_1'],
+    );
+  });
+
+  it('clearAllCache removes every table, including deletion intents', async () => {
+    await clearAllCache();
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM cached_notes');
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM pending_uploads');
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM cached_planner_sessions');
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM note_deletions');
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM planner_deletions');
+    expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM summary_deletions');
   });
 });

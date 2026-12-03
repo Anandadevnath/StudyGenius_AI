@@ -31,16 +31,17 @@ async function hasColumn(db, table, column) {
 
 async function migrateSchema(db) {
   const columns = [
-    ['downloadUrl', 'TEXT'],
-    ['size', 'INTEGER'],
-    ['subject', 'TEXT'],
-    ['course', 'TEXT'],
-    ['pendingSync', 'INTEGER DEFAULT 0'],
+    ['cached_notes', 'downloadUrl', 'TEXT'],
+    ['cached_notes', 'size', 'INTEGER'],
+    ['cached_notes', 'subject', 'TEXT'],
+    ['cached_notes', 'course', 'TEXT'],
+    ['cached_notes', 'pendingSync', 'INTEGER DEFAULT 0'],
+    ['cached_planner_sessions', 'updatedAt', 'TEXT'],
   ];
 
-  for (const [column, type] of columns) {
-    if (!(await hasColumn(db, 'cached_notes', column))) {
-      await db.execAsync(`ALTER TABLE cached_notes ADD COLUMN ${column} ${type}`);
+  for (const [table, column, type] of columns) {
+    if (!(await hasColumn(db, table, column))) {
+      await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }
   }
 }
@@ -114,8 +115,8 @@ export async function cachePlannerSessions(ownerUid, sessions) {
       await db.runAsync(
         `INSERT OR REPLACE INTO cached_planner_sessions
            (sessionId, ownerUid, title, subject, topic, date, startTime, endTime,
-            done, remind, pendingSync, createdAt, cachedAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            done, remind, pendingSync, createdAt, updatedAt, cachedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           session.sessionId ?? session.id,
           ownerUid,
@@ -129,6 +130,7 @@ export async function cachePlannerSessions(ownerUid, sessions) {
           session.remind ? 1 : 0,
           session.pendingSync ? 1 : 0,
           toIsoString(session.createdAt, now),
+          session.updatedAt ? toIsoString(session.updatedAt, now) : '',
           now,
         ],
       );
@@ -151,6 +153,87 @@ export async function getCachedPlannerSessions(ownerUid) {
     remind: Boolean(row.remind),
     pendingSync: Boolean(row.pendingSync),
   }));
+}
+
+/** Records that a session should stay deleted until Firestore confirms it. */
+export async function addPlannerDeletion(ownerUid, sessionId) {
+  const db = await getCacheDb();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO planner_deletions (sessionId, ownerUid, createdAt)
+     VALUES (?, ?, ?)`,
+    [sessionId, ownerUid, new Date().toISOString()],
+  );
+}
+
+/** Returns the ids of sessions whose remote deletion still needs a retry. */
+export async function getPlannerDeletions(ownerUid) {
+  const db = await getCacheDb();
+  const rows = await db.getAllAsync('SELECT sessionId FROM planner_deletions WHERE ownerUid = ?', [
+    ownerUid,
+  ]);
+  return rows.map((row) => row.sessionId);
+}
+
+export async function removePlannerDeletion(ownerUid, sessionId) {
+  const db = await getCacheDb();
+  await db.runAsync('DELETE FROM planner_deletions WHERE ownerUid = ? AND sessionId = ?', [
+    ownerUid,
+    sessionId,
+  ]);
+}
+
+/** Records that a note should stay deleted until Firestore confirms it. */
+export async function addNoteDeletion(ownerUid, noteId) {
+  const db = await getCacheDb();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO note_deletions (noteId, ownerUid, createdAt)
+     VALUES (?, ?, ?)`,
+    [noteId, ownerUid, new Date().toISOString()],
+  );
+}
+
+/** Returns the ids of notes whose remote deletion still needs a retry. */
+export async function getNoteDeletions(ownerUid) {
+  const db = await getCacheDb();
+  const rows = await db.getAllAsync('SELECT noteId FROM note_deletions WHERE ownerUid = ?', [
+    ownerUid,
+  ]);
+  return rows.map((row) => row.noteId);
+}
+
+export async function removeNoteDeletion(ownerUid, noteId) {
+  const db = await getCacheDb();
+  await db.runAsync('DELETE FROM note_deletions WHERE ownerUid = ? AND noteId = ?', [
+    ownerUid,
+    noteId,
+  ]);
+}
+
+/** Records that a saved summary should stay deleted until Firestore confirms it. */
+export async function addSummaryDeletion(ownerUid, summaryId) {
+  const db = await getCacheDb();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO summary_deletions (summaryId, ownerUid, createdAt)
+     VALUES (?, ?, ?)`,
+    [summaryId, ownerUid, new Date().toISOString()],
+  );
+}
+
+/** Returns the ids of saved summaries whose remote deletion still needs a retry. */
+export async function getSummaryDeletions(ownerUid) {
+  const db = await getCacheDb();
+  const rows = await db.getAllAsync('SELECT summaryId FROM summary_deletions WHERE ownerUid = ?', [
+    ownerUid,
+  ]);
+  return rows.map((row) => row.summaryId);
+}
+
+export async function removeSummaryDeletion(ownerUid, summaryId) {
+  const db = await getCacheDb();
+  await db.runAsync('DELETE FROM summary_deletions WHERE ownerUid = ? AND summaryId = ?', [
+    ownerUid,
+    summaryId,
+  ]);
 }
 
 export async function addPendingUpload(draft) {
@@ -184,9 +267,17 @@ export async function removePendingUpload(noteId) {
 export async function clearUserCache(ownerUid) {
   const db = await getCacheDb();
   await db.withTransactionAsync(async () => {
-    await db.runAsync('DELETE FROM cached_notes WHERE ownerUid = ?', [ownerUid]);
-    await db.runAsync('DELETE FROM pending_uploads WHERE ownerUid = ?', [ownerUid]);
-    await db.runAsync('DELETE FROM cached_planner_sessions WHERE ownerUid = ?', [ownerUid]);
+    // Only drop rows that already reached Firestore. Unsynced notes, planner
+    // sessions, and upload drafts must survive a sign-out so they can be
+    // retried on the next login instead of being lost.
+    await db.runAsync(
+      'DELETE FROM cached_notes WHERE ownerUid = ? AND COALESCE(pendingSync, 0) = 0',
+      [ownerUid],
+    );
+    await db.runAsync(
+      'DELETE FROM cached_planner_sessions WHERE ownerUid = ? AND COALESCE(pendingSync, 0) = 0',
+      [ownerUid],
+    );
   });
 }
 
@@ -196,6 +287,9 @@ export async function clearAllCache() {
     await db.runAsync('DELETE FROM cached_notes');
     await db.runAsync('DELETE FROM pending_uploads');
     await db.runAsync('DELETE FROM cached_planner_sessions');
+    await db.runAsync('DELETE FROM note_deletions');
+    await db.runAsync('DELETE FROM planner_deletions');
+    await db.runAsync('DELETE FROM summary_deletions');
   });
 }
 
@@ -205,6 +299,15 @@ export default {
   getCachedNotes,
   cachePlannerSessions,
   getCachedPlannerSessions,
+  addPlannerDeletion,
+  getPlannerDeletions,
+  removePlannerDeletion,
+  addNoteDeletion,
+  getNoteDeletions,
+  removeNoteDeletion,
+  addSummaryDeletion,
+  getSummaryDeletions,
+  removeSummaryDeletion,
   addPendingUpload,
   getPendingUploads,
   removePendingUpload,

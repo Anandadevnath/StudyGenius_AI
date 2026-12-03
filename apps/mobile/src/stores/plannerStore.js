@@ -7,7 +7,13 @@ import {
   deletePlannerSession,
   makeSessionId,
 } from '../services/firebase/planner';
-import { cachePlannerSessions, getCachedPlannerSessions } from '../services/database/cache';
+import {
+  cachePlannerSessions,
+  getCachedPlannerSessions,
+  addPlannerDeletion,
+  getPlannerDeletions,
+  removePlannerDeletion,
+} from '../services/database/cache';
 import { toTimestampMillis } from '../utils/datetime';
 
 const pad2 = (value) => String(value).padStart(2, '0');
@@ -16,8 +22,50 @@ const SESSION_WRITE_TIMEOUT_MS = 6000;
 const syncingOwners = new Set();
 
 // Sessions deleted during this session must not be resurrected by a load that
-// was already in flight when the deletion happened.
+// was already in flight when the deletion happened. The set is rehydrated from
+// SQLite on every load, so it also covers deletions made in an earlier run.
 const deletedSessionIds = new Set();
+
+// Ignores responses from older loads so switching accounts cannot leak the
+// previous account's sessions into the new account's planner.
+let plannerLoadRequestId = 0;
+
+/** Loads persisted deletion intents into memory. */
+async function hydrateDeletionIntents(ownerUid) {
+  const ids =
+    (await Promise.resolve()
+      .then(() => getPlannerDeletions(ownerUid))
+      .catch(() => [])) ?? [];
+  for (const sessionId of ids) {
+    deletedSessionIds.add(sessionId);
+  }
+  return ids;
+}
+
+/**
+ * Retries deletions that were not confirmed yet. An intent is only discarded
+ * once a successful remote read no longer returns the session.
+ */
+async function reconcileDeletions(ownerUid, remoteSessions) {
+  const remoteIds = new Set(remoteSessions.map((session) => session.id));
+  const ids =
+    (await Promise.resolve()
+      .then(() => getPlannerDeletions(ownerUid))
+      .catch(() => [])) ?? [];
+
+  for (const sessionId of ids) {
+    try {
+      if (remoteIds.has(sessionId)) {
+        await withTimeout(deletePlannerSession(sessionId));
+      }
+      await removePlannerDeletion(ownerUid, sessionId);
+      deletedSessionIds.delete(sessionId);
+    } catch (_error) {
+      // Still offline (or not permitted): keep hiding it locally and retry on
+      // the next load.
+    }
+  }
+}
 
 /** Caches without letting a cache failure break the caller. */
 function safeCache(ownerUid, sessions) {
@@ -41,12 +89,12 @@ function withTimeout(promise, ms = SESSION_WRITE_TIMEOUT_MS) {
  * Keeps local sessions that a remote result may not include yet: sessions
  * waiting to sync, and sessions added after the current load started.
  */
-function mergeSessions(remoteSessions, localSessions, since = 0) {
-  const remoteIds = new Set(remoteSessions.map((session) => session.id));
+function mergeSessions(sourceSessions, localSessions, since = 0, { fromCache = false } = {}) {
+  const sourceIds = new Set(sourceSessions.map((session) => session.id));
   const localById = new Map(localSessions.map((session) => [session.id, session]));
   const localOnly = localSessions.filter(
     (session) =>
-      !remoteIds.has(session.id) &&
+      !sourceIds.has(session.id) &&
       !deletedSessionIds.has(session.id) &&
       (session.pendingSync ||
         (since > 0 &&
@@ -56,7 +104,7 @@ function mergeSessions(remoteSessions, localSessions, since = 0) {
 
   return [
     ...localOnly,
-    ...remoteSessions
+    ...sourceSessions
       .filter((session) => !deletedSessionIds.has(session.id))
       .map((session) => {
         const local = localById.get(session.id);
@@ -68,7 +116,10 @@ function mergeSessions(remoteSessions, localSessions, since = 0) {
         ) {
           return local;
         }
-        return { ...session, pendingSync: false };
+        // Cached rows are already local state: keep their pendingSync flag so
+        // unsynced work survives a restart. Firestore rows are authoritative
+        // and therefore synced.
+        return fromCache ? session : { ...session, pendingSync: false };
       }),
   ];
 }
@@ -317,19 +368,30 @@ export const usePlannerStore = create((set, get) => ({
   error: null,
 
   load: async (ownerUid) => {
+    if (!ownerUid) return;
+    const requestId = ++plannerLoadRequestId;
     const startedAt = Date.now();
     set({ status: 'loading', error: null });
 
     try {
+      // Deletions live in SQLite so a stale Firestore copy can never bring a
+      // removed session back, even after a restart or a new sign-in.
+      await hydrateDeletionIntents(ownerUid);
+      if (requestId !== plannerLoadRequestId) return;
+
       // Show cached sessions first so the planner works offline.
       const cached = await Promise.resolve(getCachedPlannerSessions(ownerUid)).catch(() => []);
+      if (requestId !== plannerLoadRequestId) return;
+
       if (cached.length > 0) {
         set((state) => ({
-          sessions: mergeSessions(cached, state.sessions, startedAt),
+          sessions: mergeSessions(cached, state.sessions, startedAt, { fromCache: true }),
         }));
       }
 
       const remoteSessions = await listPlannerSessions(ownerUid);
+      if (requestId !== plannerLoadRequestId) return;
+
       const merged = mergeSessions(remoteSessions, get().sessions, startedAt);
       set({
         sessions: merged,
@@ -337,8 +399,12 @@ export const usePlannerStore = create((set, get) => ({
         selectedDate: get().selectedDate || todayKey(),
       });
       safeCache(ownerUid, merged);
+      // Retry unconfirmed deletes in the background; the list above is already
+      // filtered by the in-memory intents.
+      reconcileDeletions(ownerUid, remoteSessions).catch(() => {});
       syncPendingSessions(ownerUid, set, get);
     } catch (_error) {
+      if (requestId !== plannerLoadRequestId) return;
       set((state) => ({
         status: 'idle',
         error: state.sessions.length
@@ -367,6 +433,9 @@ export const usePlannerStore = create((set, get) => ({
     }
 
     const id = session.id ?? makeSessionId();
+    // Re-using an id (e.g. re-adding after a delete) cancels the old intent.
+    deletedSessionIds.delete(id);
+    Promise.resolve(removePlannerDeletion(ownerUid, id)).catch(() => {});
     const date = String(session.date).trim();
     const now = new Date().toISOString();
     const localSession = {
@@ -452,7 +521,11 @@ export const usePlannerStore = create((set, get) => ({
     }
   },
 
-  /** Deletes a session, optimistically, then persists. Rolls back on failure. */
+  /**
+   * Deletes a session optimistically and records a durable deletion intent.
+   * A failed network delete no longer restores the session: it stays hidden
+   * locally and is retried on the next load.
+   */
   removeSession: async ({ sessionId, ownerUid }) => {
     const previous = get().sessions;
     const session = previous.find((s) => s.id === sessionId);
@@ -461,16 +534,25 @@ export const usePlannerStore = create((set, get) => ({
     set({ sessions: remaining });
     safeCache(ownerUid, remaining);
 
-    // A pending session has no confirmed Firestore document to delete yet.
+    // Persist the intent before touching the network so a restart cannot
+    // resurrect the session from a stale Firestore copy.
+    try {
+      await addPlannerDeletion(ownerUid, sessionId);
+    } catch (_error) {
+      // Cache is best-effort; still try the remote delete below.
+    }
+
+    // A pending session may still have an in-flight create. Keep the intent
+    // and let the next load delete the document once that create settles.
     if (session?.pendingSync) return;
 
     try {
       await withTimeout(deletePlannerSession(sessionId));
-    } catch (error) {
-      deletedSessionIds.delete(sessionId);
-      set({ sessions: previous });
-      safeCache(ownerUid, previous);
-      throw error;
+      // The intent is deliberately kept until a later successful remote read
+      // proves the document is gone; Firestore can acknowledge writes before
+      // the backend applies them.
+    } catch (_error) {
+      // Stay deleted locally and retry on the next load.
     }
   },
 
@@ -478,6 +560,7 @@ export const usePlannerStore = create((set, get) => ({
 
   /** Clears sessions from memory when the user signs out. */
   reset: () => {
+    plannerLoadRequestId += 1;
     deletedSessionIds.clear();
     set({ sessions: [], selectedDate: todayKey(), status: 'idle', error: null });
   },

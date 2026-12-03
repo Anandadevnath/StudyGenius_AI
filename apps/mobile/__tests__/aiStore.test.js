@@ -5,6 +5,11 @@ import {
   SUMMARY_CONTENT_MAX,
 } from '../src/services/api/summary';
 import { createSummary, listSummaries, deleteSummary } from '../src/services/firebase/summaries';
+import {
+  addSummaryDeletion,
+  getSummaryDeletions,
+  removeSummaryDeletion,
+} from '../src/services/database/cache';
 import { useAuthStore } from '../src/stores/authStore';
 import { useAiStore } from '../src/stores/aiStore';
 
@@ -32,6 +37,12 @@ jest.mock('../src/stores/authStore', () => ({
   },
 }));
 
+jest.mock('../src/services/database/cache', () => ({
+  addSummaryDeletion: jest.fn().mockResolvedValue(),
+  getSummaryDeletions: jest.fn().mockResolvedValue([]),
+  removeSummaryDeletion: jest.fn().mockResolvedValue(),
+}));
+
 const validSummary = {
   title: 'Raft Consensus',
   executiveSummary: 'Raft achieves consensus via leader election and log replication.',
@@ -57,7 +68,9 @@ describe('summary validation', () => {
   });
 
   it('accepts valid input', () => {
-    expect(validateSummaryInput({ content: 'Raft notes', title: 'CS401', style: 'concise' })).toEqual({
+    expect(
+      validateSummaryInput({ content: 'Raft notes', title: 'CS401', style: 'concise' }),
+    ).toEqual({
       valid: true,
     });
   });
@@ -78,7 +91,9 @@ describe('summary validation', () => {
 describe('useAiStore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    getSummaryDeletions.mockResolvedValue([]);
     useAuthStore.getState.mockReturnValue({ user: { uid: 'user-1', email: 'a@b.com' } });
+    useAiStore.getState().reset();
     useAiStore.setState({
       summary: null,
       style: 'concise',
@@ -156,5 +171,32 @@ describe('useAiStore', () => {
     deleteSummary.mockResolvedValueOnce();
     await useAiStore.getState().deleteSavedSummary('sum_1');
     expect(useAiStore.getState().savedSummaries).toEqual([]);
+    expect(addSummaryDeletion).toHaveBeenCalledWith('user-1', 'sum_1');
+  });
+
+  it('keeps a saved summary hidden when the delete fails', async () => {
+    const item = { id: 'sum_1', title: 'Raft Consensus', summaryData: validSummary };
+    useAiStore.setState({ savedSummaries: [item] });
+    deleteSummary.mockRejectedValueOnce(new Error('offline'));
+
+    await useAiStore.getState().deleteSavedSummary('sum_1');
+
+    expect(useAiStore.getState().savedSummaries).toEqual([]);
+    expect(addSummaryDeletion).toHaveBeenCalledWith('user-1', 'sum_1');
+  });
+
+  it('load hides and retries a summary with a persisted deletion intent', async () => {
+    const item = { id: 'sum_1', title: 'Raft Consensus', summaryData: validSummary };
+    getSummaryDeletions.mockResolvedValue(['sum_1']);
+    listSummaries.mockResolvedValueOnce({ summaries: [item], cursor: null });
+    deleteSummary.mockResolvedValueOnce();
+
+    const summaries = await useAiStore.getState().loadSummaries('user-1');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(summaries).toEqual([]);
+    expect(useAiStore.getState().savedSummaries).toEqual([]);
+    expect(deleteSummary).toHaveBeenCalledWith('sum_1');
+    expect(removeSummaryDeletion).toHaveBeenCalledWith('user-1', 'sum_1');
   });
 });
