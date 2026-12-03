@@ -1,13 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  TextInput,
   View,
 } from 'react-native';
 import Constants from 'expo-constants';
@@ -28,22 +25,11 @@ import { useNotesStore } from '../../src/stores/notesStore';
 import { useProfileSettingsStore } from '../../src/stores/profileSettingsStore';
 import { sendPasswordReset } from '../../src/services/firebase/auth';
 
-function initialsFor(name) {
-  return (name || 'Student')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
-}
-
 export default function ProfileScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { showToast } = useToast();
   const user = useAuthStore((state) => state.user);
-  const updateDisplayName = useAuthStore((state) => state.updateDisplayName);
-  const actionPending = useAuthStore((state) => state.actionPending);
   const notes = useNotesStore((state) => state.notes);
   const loadNotes = useNotesStore((state) => state.load);
   const {
@@ -57,8 +43,6 @@ export default function ProfileScreen() {
     reset: resetPreferences,
   } = useProfileSettingsStore();
 
-  const [nameModalVisible, setNameModalVisible] = useState(false);
-  const [nameDraft, setNameDraft] = useState('');
   const [signOutVisible, setSignOutVisible] = useState(false);
   const [resetPending, setResetPending] = useState(false);
 
@@ -71,25 +55,8 @@ export default function ProfileScreen() {
     loadNotes(user.uid);
   }, [user?.uid, loadPreferences, loadNotes, resetPreferences]);
 
-  const displayName = user?.displayName?.trim() || user?.email?.split('@')[0] || 'Student';
   const email = user?.email || 'No email address';
   const documentCount = notes.filter((note) => note.ownerUid === user?.uid || !note.ownerUid).length;
-
-  const saveName = async () => {
-    try {
-      const result = await updateDisplayName(nameDraft);
-      setNameModalVisible(false);
-      showToast({
-        tone: result.profileSynced ? 'success' : 'info',
-        title: 'Profile updated',
-        message: result.profileSynced
-          ? 'Your display name has been saved.'
-          : 'Your sign-in name is saved. Cloud profile details will sync when available.',
-      });
-    } catch (error) {
-      showToast({ tone: 'error', title: 'Could not update profile', message: error.message });
-    }
-  };
 
   const changeReminder = async (enabled) => {
     try {
@@ -154,28 +121,17 @@ export default function ProfileScreen() {
           <View style={styles.accountTop}>
             <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
               <Text variant="headlineMd" color={colors.primary} accessibilityLabel="Profile initials">
-                {initialsFor(displayName)}
+                SG
               </Text>
             </View>
             <View style={styles.accountInfo}>
               <Text variant="headlineSm" color={colors.textHeading} numberOfLines={1}>
-                {displayName}
+                StudyGenius Learner
               </Text>
               <Text variant="bodySm" color={colors.textMuted} numberOfLines={1}>
                 {email}
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit profile name"
-              onPress={() => {
-                setNameDraft(user?.displayName ?? '');
-                setNameModalVisible(true);
-              }}
-              style={({ pressed }) => [styles.editButton, { opacity: pressed ? 0.65 : 1 }]}
-            >
-              <Ionicons name="create-outline" size={20} color={colors.primary} />
-            </Pressable>
           </View>
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <Pressable
@@ -292,58 +248,6 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
 
-      <Modal
-        visible={nameModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setNameModalVisible(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setNameModalVisible(false)}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            <Pressable
-              style={[styles.modalCard, { backgroundColor: colors.surface }]}
-              onPress={() => {}}
-            >
-              <Text variant="headlineSm" color={colors.textHeading}>
-                Edit your name
-              </Text>
-              <Text variant="bodySm" color={colors.textMuted}>
-                This name appears across your study workspace.
-              </Text>
-              <TextInput
-                autoFocus
-                value={nameDraft}
-                onChangeText={setNameDraft}
-                placeholder="Your name"
-                placeholderTextColor={colors.textMuted}
-                returnKeyType="done"
-                onSubmitEditing={saveName}
-                maxLength={60}
-                style={[
-                  styles.nameInput,
-                  { color: colors.textHeading, borderColor: colors.border, backgroundColor: colors.surfaceAlt },
-                ]}
-              />
-              <View style={styles.modalActions}>
-                <Button
-                  label="Cancel"
-                  variant="outline"
-                  style={styles.modalAction}
-                  onPress={() => setNameModalVisible(false)}
-                />
-                <Button
-                  label="Save name"
-                  loading={actionPending}
-                  disabled={!nameDraft.trim()}
-                  style={styles.modalAction}
-                  onPress={saveName}
-                />
-              </View>
-            </Pressable>
-          </KeyboardAvoidingView>
-        </Pressable>
-      </Modal>
-
       <ConfirmDialog
         visible={signOutVisible}
         icon="log-out-outline"
@@ -366,7 +270,6 @@ const styles = StyleSheet.create({
   accountTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
   accountInfo: { flex: 1, gap: 3 },
-  editButton: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   divider: { height: StyleSheet.hairlineWidth },
   linkRow: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 10 },
   linkText: { flex: 1 },
@@ -377,9 +280,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   libraryCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingTop: 2 },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.5)', justifyContent: 'center', padding: 24 },
-  modalCard: { width: '100%', maxWidth: 420, alignSelf: 'center', borderRadius: 22, padding: 22, gap: 12 },
-  nameInput: { minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 16 },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  modalAction: { flex: 1 },
 });

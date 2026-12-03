@@ -1,5 +1,5 @@
 export const dashboard = {
-  user: { name: 'Ananda', initials: 'AN' },
+  user: { name: 'StudyGenius Learner', initials: 'SG' },
   copilotPrompt: 'Explain Byzantine Fault Tolerance',
   dailyTarget: {
     percent: 0.75,

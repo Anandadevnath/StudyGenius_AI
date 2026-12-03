@@ -90,7 +90,7 @@ export default function LoginScreen() {
         showToast({
           tone: 'success',
           title: 'Account created',
-          message: `Welcome to StudyGenius, ${name.trim().split(' ')[0] || 'friend'}!`,
+          message: 'Welcome to StudyGenius.',
         });
       } else {
         await useAuthStore.getState().login({ email, password });
@@ -154,7 +154,7 @@ export default function LoginScreen() {
             value={name}
             onChangeText={setName}
             onBlur={() => setTouched((t) => ({ ...t, name: true }))}
-            placeholder="Ananda Dev Nath"
+            placeholder="e.g. Alex Morgan"
             autoCapitalize="words"
             autoComplete="name"
             error={showError('name')}
@@ -168,7 +168,7 @@ export default function LoginScreen() {
           value={email}
           onChangeText={setEmail}
           onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-          placeholder="ananda@university.edu"
+          placeholder="student@university.edu"
           keyboardType="email-address"
           autoComplete="email"
           error={showError('email')}

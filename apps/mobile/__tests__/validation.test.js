@@ -36,7 +36,7 @@ describe('validateName', () => {
   it('requires a name of at least 2 characters', () => {
     expect(validateName('')).toMatch(/required/);
     expect(validateName('A')).toMatch(/short/);
-    expect(validateName('Ananda')).toBeNull();
+    expect(validateName('Alex Morgan')).toBeNull();
   });
 });
 

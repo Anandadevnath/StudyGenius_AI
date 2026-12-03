@@ -80,7 +80,7 @@ export default function ForgotPasswordScreen() {
           icon="school-outline"
           value={email}
           onChangeText={setEmail}
-          placeholder="ananda@university.edu"
+          placeholder="student@university.edu"
           keyboardType="email-address"
         />
         <Button

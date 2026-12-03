@@ -38,21 +38,6 @@ function withRefreshDeadline(promise) {
   return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
 }
 
-function displayNameFor(user) {
-  const name = user?.displayName?.trim();
-  if (name) return name;
-  const email = user?.email?.trim();
-  if (email) {
-    return email
-      .split('@')[0]
-      .split(/[._-]+/)
-      .filter(Boolean)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(' ');
-  }
-  return 'Student';
-}
-
 export default function ProgressScreen() {
   const theme = useTheme();
   const { colors } = theme;
@@ -118,7 +103,6 @@ export default function ProgressScreen() {
     : data.pendingSync > 0
       ? 'cloud-upload-outline'
       : 'cloud-done-outline';
-  const displayName = displayNameFor(user);
 
   return (
     <Screen edges={['top']}>
@@ -143,7 +127,7 @@ export default function ProgressScreen() {
             </View>
             <View style={styles.flex}>
               <Text variant="title" color={colors.textHeading} numberOfLines={1}>
-                {displayName}
+                StudyGenius Learner
               </Text>
               <Text variant="bodySm" color={colors.textMuted} numberOfLines={1}>
                 {user?.email || 'Signed in to StudyGenius'}

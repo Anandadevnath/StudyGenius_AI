@@ -59,7 +59,6 @@ export default function HomeScreen() {
   const { loadSummaries } = useAiStore();
   const [quizAttemptState, setQuizAttemptState] = useState({ ownerUid: null, attempt: null });
 
-  const firstName = (user?.displayName ?? user?.email ?? 'Student').split(' ')[0] || 'Student';
   const today = new Date().toLocaleDateString(undefined, {
     weekday: 'long',
     month: 'long',
@@ -143,7 +142,7 @@ export default function HomeScreen() {
 
         <View style={styles.greeting}>
           <Text variant="headlineMd" color={colors.textHeading}>
-            Hi, {firstName} 👋
+            Welcome back
           </Text>
           <Text variant="bodySm" color={colors.textMuted}>
             {today}

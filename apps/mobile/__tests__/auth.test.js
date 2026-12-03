@@ -25,7 +25,7 @@ jest.mock('firebase/auth', () => ({
   onAuthStateChanged: jest.fn(),
 }));
 
-const fakeUser = { uid: 'u1', email: 'a@b.com', displayName: 'Ananda' };
+const fakeUser = { uid: 'u1', email: 'a@b.com', displayName: 'Alex Morgan' };
 
 describe('auth service error mapping', () => {
   it('maps a known Firebase code to a safe user-facing message', () => {
@@ -44,7 +44,7 @@ describe('auth service error mapping', () => {
   });
 
   it('normalizes a user and handles null', () => {
-    expect(toAuthUser(fakeUser)).toEqual({ uid: 'u1', email: 'a@b.com', displayName: 'Ananda' });
+    expect(toAuthUser(fakeUser)).toEqual({ uid: 'u1', email: 'a@b.com', displayName: 'Alex Morgan' });
     expect(toAuthUser(null)).toBeNull();
   });
 });
@@ -116,7 +116,7 @@ describe('authStore', () => {
     await useAuthStore.getState().register({
       email: 'a@b.com',
       password: 'secret1',
-      displayName: 'Ananda',
+      displayName: 'Alex Morgan',
     });
 
     expect(createUserWithEmailAndPassword).toHaveBeenCalled();
