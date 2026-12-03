@@ -15,13 +15,27 @@ const ICONS = {
 };
 
 /**
- * @param {{tone?: 'success'|'error'|'info', title: string, message?: string}} options
+ * @param {{tone?: 'success'|'error'|'info', title: string, message?: string, duration?: number}} options
  */
-function ToastItem({ tone, title, message, onDone }) {
+function ToastItem({ tone, title, message, duration = 4000, onDone }) {
   const theme = useTheme();
   const { colors } = theme;
   const [translateY] = useState(() => new Animated.Value(-120));
   const [opacity] = useState(() => new Animated.Value(0));
+  const finished = useRef(false);
+
+  const dismiss = useCallback(() => {
+    if (finished.current) return;
+    finished.current = true;
+    Animated.parallel([
+      Animated.timing(translateY, { toValue: -120, duration: 220, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
+    ]).start(({ finished: completed }) => {
+      if (completed) {
+        onDone();
+      }
+    });
+  }, [translateY, opacity, onDone]);
 
   useEffect(() => {
     Animated.parallel([
@@ -29,22 +43,15 @@ function ToastItem({ tone, title, message, onDone }) {
       Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
     ]).start();
 
+    // Auto-dismiss every toast so errors never sit on screen forever.
+    const timer = setTimeout(dismiss, duration);
+
     return () => {
+      clearTimeout(timer);
       translateY.stopAnimation();
       opacity.stopAnimation();
     };
-  }, [translateY, opacity]);
-
-  const dismiss = useCallback(() => {
-    Animated.parallel([
-      Animated.timing(translateY, { toValue: -120, duration: 220, useNativeDriver: true }),
-      Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
-    ]).start(({ finished }) => {
-      if (finished) {
-        onDone();
-      }
-    });
-  }, [translateY, opacity, onDone]);
+  }, [translateY, opacity, dismiss, duration]);
 
   const toneColor = {
     success: colors.success,
@@ -86,22 +93,20 @@ function ToastItem({ tone, title, message, onDone }) {
 export function ToastProvider({ children }) {
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState(null);
-  const timer = useRef(null);
+  const nextId = useRef(0);
 
   const showToast = useCallback((options) => {
-    const { duration = 3200 } = options;
-    setToast({ tone: 'info', ...options });
-    if (timer.current) {
-      clearTimeout(timer.current);
-    }
-    timer.current = setTimeout(() => setToast(null), duration);
+    nextId.current += 1;
+    const id = nextId.current;
+    const tone = options.tone ?? 'info';
+    const duration = options.duration ?? (tone === 'error' ? 5000 : 3500);
+    setToast({ tone, ...options, id, duration });
   }, []);
 
-  const hideToast = useCallback(() => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-    }
-    setToast(null);
+  const hideToast = useCallback(() => setToast(null), []);
+
+  const handleDone = useCallback((id) => {
+    setToast((current) => (current?.id === id ? null : current));
   }, []);
 
   return (
@@ -109,7 +114,7 @@ export function ToastProvider({ children }) {
       {children}
       {toast ? (
         <View pointerEvents="box-none" style={[styles.layer, { top: insets.top + 8 }]}>
-          <ToastItem key={toast.id ?? toast.title} {...toast} onDone={() => setToast(null)} />
+          <ToastItem key={toast.id} {...toast} onDone={() => handleDone(toast.id)} />
         </View>
       ) : null}
     </ToastContext.Provider>

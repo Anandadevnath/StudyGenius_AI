@@ -78,6 +78,24 @@ describe('plannerStore', () => {
     expect(usePlannerStore.getState().sessions[0].title).toBe('Raft Review');
   });
 
+  it('addSession rolls back when persistence fails', async () => {
+    createPlannerSession.mockRejectedValue(new Error('offline'));
+
+    await expect(
+      usePlannerStore.getState().addSession({
+        ownerUid: 'uid-1',
+        session: {
+          title: 'Raft Review',
+          date: todayKey(),
+          startTime: '09:00',
+          endTime: '10:00',
+        },
+      }),
+    ).rejects.toThrow('offline');
+
+    expect(usePlannerStore.getState().sessions).toEqual([]);
+  });
+
   it('addSession rejects a session dated in the past', async () => {
     await expect(
       usePlannerStore.getState().addSession({

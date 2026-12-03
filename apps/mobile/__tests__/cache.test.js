@@ -43,6 +43,21 @@ describe('cache service', () => {
     );
   });
 
+  it('cacheNotes normalizes Firestore timestamps and keeps file size', async () => {
+    const createdAt = { toDate: () => new Date('2026-01-02T03:04:05.000Z') };
+
+    await cacheNotes('uid-1', [
+      { noteId: 'n1', title: 'T', size: 42, createdAt, subject: 'CS 401' },
+    ]);
+
+    const insert = db.runAsync.mock.calls.find((call) =>
+      String(call[0]).includes('INSERT OR REPLACE INTO cached_notes'),
+    );
+    expect(insert[1]).toEqual(
+      expect.arrayContaining(['n1', 'uid-1', 'T', 42, 'CS 401', '2026-01-02T03:04:05.000Z']),
+    );
+  });
+
   it('getCachedNotes filters by owner', async () => {
     await getCachedNotes('uid-1');
     expect(db.getAllAsync).toHaveBeenCalledWith(expect.stringContaining('WHERE ownerUid = ?'), [

@@ -17,7 +17,11 @@ export const SCHEMA_STATEMENTS = [
      filePath TEXT,
      fileType TEXT,
      downloadUrl TEXT,
+     size INTEGER,
+     subject TEXT,
+     course TEXT,
      status TEXT,
+     pendingSync INTEGER DEFAULT 0,
      createdAt TEXT,
      cachedAt TEXT NOT NULL
    );`,

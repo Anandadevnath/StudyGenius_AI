@@ -1,9 +1,18 @@
-import { useState, useCallback, useEffect } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View, Pressable, TextInput, Modal } from 'react-native';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  View,
+  Pressable,
+  TextInput,
+  Modal,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 
 import { Text } from '../../src/components/Text';
 import { Input } from '../../src/components/Input';
@@ -12,11 +21,16 @@ import { Screen } from '../../src/components/Screen';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { Chip } from '../../src/components/Chip';
 import { NoteCard } from '../../src/features/library/NoteCard';
-import { filterAndSortNotes, getLibraryFilters, getNoteFileType } from '../../src/features/library/libraryUtils';
+import {
+  filterAndSortNotes,
+  getLibraryFilters,
+  getNoteFileType,
+} from '../../src/features/library/libraryUtils';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useAuthStore } from '../../src/stores/authStore';
+import { MAX_FILE_SIZE_BYTES } from '../../src/services/firebase/fileValidation';
 
 const SUPPORTED_DOC_TYPES = [
   'application/pdf',
@@ -28,12 +42,33 @@ const SUPPORTED_DOC_TYPES = [
   'image/webp',
 ];
 const SUPPORTED_DOC_EXTS = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp'];
-const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const MIME_BY_EXTENSION = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  txt: 'text/plain',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+const MAX_FILE_SIZE = MAX_FILE_SIZE_BYTES; // keep UI validation in sync with uploads
 const SORT_OPTIONS = [
   { key: 'recent', label: 'Recently added' },
   { key: 'title', label: 'Name' },
   { key: 'size', label: 'File size' },
 ];
+
+function extensionOf(name) {
+  const match = /\.([a-z0-9]+)$/i.exec(name ?? '');
+  return match ? match[1].toLowerCase() : '';
+}
+
+/** Pickers sometimes omit the MIME type; derive it from the file extension. */
+function resolveMimeType(file) {
+  const mime = file.mimeType || file.type || '';
+  if (SUPPORTED_DOC_TYPES.includes(mime)) return mime;
+  return MIME_BY_EXTENSION[extensionOf(file.name)] || mime;
+}
 
 function formatBytes(bytes) {
   if (!bytes || bytes < 1024) return `${bytes ?? 0} B`;
@@ -49,11 +84,13 @@ function formatBytes(bytes) {
  */
 function toNoteCardShape(note) {
   const fileType = getNoteFileType(note);
-  const statusLabel = note.status === 'processing'
-    ? 'Processing'
-    : note.status === 'error'
-      ? 'Needs attention'
-      : 'Uploaded';
+  const statusLabel = note.pendingSync
+    ? 'Syncing'
+    : note.status === 'processing'
+      ? 'Processing'
+      : note.status === 'error'
+        ? 'Needs attention'
+        : 'Uploaded';
   return {
     id: note.noteId ?? note.id,
     title: note.title || 'Untitled',
@@ -62,7 +99,13 @@ function toNoteCardShape(note) {
     fileType: note.fileType,
     badge: {
       label: statusLabel,
-      tone: note.status === 'error' ? 'danger' : note.status === 'processing' ? 'ai' : 'success',
+      tone: note.pendingSync
+        ? 'ai'
+        : note.status === 'error'
+          ? 'danger'
+          : note.status === 'processing'
+            ? 'ai'
+            : 'success',
     },
     actions: [{ label: 'Study', icon: 'book' }],
   };
@@ -73,7 +116,22 @@ export default function LibraryScreen() {
   const router = useRouter();
   const { colors } = theme;
   const { showToast } = useToast();
-  const { addNote, removeNote, renameNote, loadMore, status: uploadStatus, loadStatus, loadError, uploadProgress, error: uploadError, notes: storeNotes, load, hasMore } = useNotesStore();
+  const {
+    addNote,
+    removeNote,
+    renameNote,
+    loadMore,
+    status: uploadStatus,
+    loadStatus,
+    loadError,
+    uploadProgress,
+    error: uploadError,
+    notes: storeNotes,
+    load,
+    hasMore,
+    clearError,
+    clearLoadError,
+  } = useNotesStore();
   const { user } = useAuthStore();
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -84,6 +142,7 @@ export default function LibraryScreen() {
   const [renameModalVisible, setRenameModalVisible] = useState(false);
   const [renameNoteId, setRenameNoteId] = useState(null);
   const [renameTitle, setRenameTitle] = useState('');
+  const lastLoadErrorRef = useRef(null);
 
   const ownerUid = user?.uid;
 
@@ -92,34 +151,125 @@ export default function LibraryScreen() {
     if (ownerUid) load(ownerUid);
   }, [load, ownerUid]);
 
+  // Upload errors are also shown as a toast; clear the stored error so a stale
+  // banner never sits on screen after the toast has gone.
+  useEffect(() => {
+    if (!uploadError) return undefined;
+    const timer = setTimeout(clearError, 5000);
+    return () => clearTimeout(timer);
+  }, [uploadError, clearError]);
+
+  // Show a refresh failure once, then dismiss it automatically.
+  useEffect(() => {
+    if (!loadError) {
+      lastLoadErrorRef.current = null;
+      return undefined;
+    }
+    if (lastLoadErrorRef.current !== loadError) {
+      lastLoadErrorRef.current = loadError;
+      showToast({ tone: 'error', title: 'Library not refreshed', message: loadError });
+    }
+    const timer = setTimeout(clearLoadError, 6000);
+    return () => clearTimeout(timer);
+  }, [loadError, clearLoadError, showToast]);
+
   // Render real stored notes, falling back to a welcome empty state.
   const filters = getLibraryFilters(storeNotes);
-  const visibleNotes = filterAndSortNotes(storeNotes, searchQuery, activeCategory, sortBy)
-    .map(toNoteCardShape);
+  const visibleNotes = filterAndSortNotes(storeNotes, searchQuery, activeCategory, sortBy).map(
+    toNoteCardShape,
+  );
   const isInitialLoading = loadStatus === 'loading' && storeNotes.length === 0;
+  const loadErrorVisible = Boolean(loadError);
   const selectedSort = SORT_OPTIONS.find((option) => option.key === sortBy) || SORT_OPTIONS[0];
 
-  const handleUpload = useCallback(async (file) => {
-    if (file.size > MAX_FILE_SIZE) {
-      showToast({ tone: 'error', title: 'File too large', message: 'Maximum file size is 50 MB.' });
-      return;
-    }
-    const mime = file.mimeType || file.type || '';
-    if (!SUPPORTED_DOC_TYPES.includes(mime) && !SUPPORTED_DOC_EXTS.some((ext) => file.name?.toLowerCase().endsWith(ext))) {
-      showToast({ tone: 'error', title: 'Unsupported format', message: 'Supported: PDF, DOCX, TXT.' });
-      return;
-    }
+  const handleUpload = useCallback(
+    async (rawFile) => {
+      if (!ownerUid) {
+        showToast({
+          tone: 'error',
+          title: 'Not signed in',
+          message: 'Sign in to upload study material.',
+        });
+        return;
+      }
 
-    // Generate a simple title from filename
-    const title = file.name?.replace(/\.[^/.]+$/, '') || 'Untitled';
+      const mime = resolveMimeType(rawFile);
+      const extension = extensionOf(rawFile.name);
+      if (!SUPPORTED_DOC_TYPES.includes(mime) && !SUPPORTED_DOC_EXTS.includes(extension)) {
+        showToast({
+          tone: 'error',
+          title: 'Unsupported format',
+          message: 'Supported: PDF, DOCX, TXT, JPG, PNG, WEBP.',
+        });
+        return;
+      }
 
-    try {
-      await addNote({ ownerUid, file: { uri: file.uri, name: file.name, mimeType: mime, size: file.size }, title });
-      showToast({ tone: 'success', title: 'Upload complete', message: `${title} added to your library.` });
-    } catch (err) {
-      showToast({ tone: 'error', title: 'Upload failed', message: err?.message || 'Could not upload file.' });
-    }
-  }, [ownerUid, showToast, addNote]);
+      // Some pickers omit the size; read it from the local file when needed.
+      let size = rawFile.size;
+      if ((typeof size !== 'number' || size <= 0) && rawFile.uri) {
+        try {
+          const info = await FileSystem.getInfoAsync(rawFile.uri);
+          if (info?.size) size = info.size;
+        } catch (_error) {
+          // Fall through to the empty-file message below.
+        }
+      }
+      if (typeof size !== 'number' || size <= 0) {
+        showToast({
+          tone: 'error',
+          title: 'Empty file',
+          message: 'That file has no readable content.',
+        });
+        return;
+      }
+      if (size > MAX_FILE_SIZE) {
+        showToast({
+          tone: 'error',
+          title: 'File too large',
+          message: `Maximum file size is ${formatBytes(MAX_FILE_SIZE)}.`,
+        });
+        return;
+      }
+
+      // Generate a simple title from filename
+      const title = rawFile.name?.replace(/\.[^/.]+$/, '') || 'Untitled';
+
+      try {
+        const result = await addNote({
+          ownerUid,
+          file: { uri: rawFile.uri, name: rawFile.name, mimeType: mime, size },
+          title,
+        });
+
+        // Make sure the new note is actually visible even if a filter or search
+        // was active when the upload started.
+        setActiveCategory('all');
+        setSearchQuery('');
+        setSortBy('recent');
+
+        if (result?.pendingSync) {
+          showToast({
+            tone: 'info',
+            title: 'Saved on this device',
+            message: `${title} will sync to the cloud when the connection returns.`,
+          });
+        } else {
+          showToast({
+            tone: 'success',
+            title: 'Upload complete',
+            message: `${title} added to your library.`,
+          });
+        }
+      } catch (err) {
+        showToast({
+          tone: 'error',
+          title: 'Upload failed',
+          message: err?.message || 'Could not upload file.',
+        });
+      }
+    },
+    [ownerUid, showToast, addNote],
+  );
 
   const handleStudyNote = useCallback(
     async (cardNote) => {
@@ -155,17 +305,28 @@ export default function LibraryScreen() {
     [storeNotes, router, showToast],
   );
 
-  const handleDelete = useCallback(async (noteId) => {
-    try {
-      await removeNote(noteId, ownerUid);
-      showToast({ tone: 'success', title: 'Deleted', message: 'Note removed from your library.' });
-    } catch (err) {
-      showToast({ tone: 'error', title: 'Delete failed', message: err?.message || 'Could not delete note.' });
-    }
-  }, [removeNote, ownerUid, showToast]);
+  const handleDelete = useCallback(
+    async (noteId) => {
+      try {
+        await removeNote(noteId, ownerUid);
+        showToast({
+          tone: 'success',
+          title: 'Deleted',
+          message: 'Note removed from your library.',
+        });
+      } catch (err) {
+        showToast({
+          tone: 'error',
+          title: 'Delete failed',
+          message: err?.message || 'Could not delete note.',
+        });
+      }
+    },
+    [removeNote, ownerUid, showToast],
+  );
 
   const handleOpenRename = useCallback((note) => {
-    setRenameNoteId((note.noteId ?? note.id) ?? null);
+    setRenameNoteId(note.noteId ?? note.id ?? null);
     setRenameTitle(note.title || '');
     setRenameModalVisible(true);
   }, []);
@@ -184,10 +345,18 @@ export default function LibraryScreen() {
       setRenameTitle('');
       showToast({ tone: 'success', title: 'Renamed', message: `Renamed to "${title}".` });
       saveRequest.catch((err) => {
-        showToast({ tone: 'error', title: 'Rename failed', message: err?.message || 'Could not save the new name.' });
+        showToast({
+          tone: 'error',
+          title: 'Rename failed',
+          message: err?.message || 'Could not save the new name.',
+        });
       });
     } catch (err) {
-      showToast({ tone: 'error', title: 'Rename failed', message: err?.message || 'Could not rename note.' });
+      showToast({
+        tone: 'error',
+        title: 'Rename failed',
+        message: err?.message || 'Could not rename note.',
+      });
     }
   }, [renameNoteId, renameTitle, ownerUid, renameNote, showToast]);
 
@@ -200,42 +369,71 @@ export default function LibraryScreen() {
       });
       if (!result.canceled && result.assets?.[0]) {
         const asset = result.assets[0];
-        await handleUpload({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType, size: asset.size });
+        await handleUpload({
+          uri: asset.uri,
+          name: asset.name,
+          mimeType: asset.mimeType,
+          size: asset.size,
+        });
       }
     } catch (err) {
       if (err?.code !== 'E_DOCUMENT_PICKER_CANCELLED') {
-        showToast({ tone: 'error', title: 'Picker error', message: err?.message || 'Could not pick document.' });
+        showToast({
+          tone: 'error',
+          title: 'Picker error',
+          message: err?.message || 'Could not pick document.',
+        });
       }
     }
   }, [handleUpload, showToast]);
 
-  const pickImage = useCallback(async (sourceType) => {
-    const { status: permStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (permStatus !== 'granted') {
-      showToast({ tone: 'error', title: 'Permission required', message: 'Allow access to photos to upload images.' });
-      return;
-    }
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.8,
-        base64: false,
-      });
-      if (!result.canceled && result.assets?.[0]) {
-        const asset = result.assets[0];
-        await handleUpload({ uri: asset.uri, name: asset.fileName || `photo-${Date.now()}.jpg`, mimeType: asset.mimeType || 'image/jpeg', size: asset.fileSize });
+  const pickImage = useCallback(
+    async (sourceType) => {
+      const { status: permStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (permStatus !== 'granted') {
+        showToast({
+          tone: 'error',
+          title: 'Permission required',
+          message: 'Allow access to photos to upload images.',
+        });
+        return;
       }
-    } catch (err) {
-      showToast({ tone: 'error', title: 'Picker error', message: err?.message || 'Could not pick image.' });
-    }
-  }, [handleUpload, showToast]);
+      try {
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          allowsEditing: true,
+          aspect: [4, 3],
+          quality: 0.8,
+          base64: false,
+        });
+        if (!result.canceled && result.assets?.[0]) {
+          const asset = result.assets[0];
+          await handleUpload({
+            uri: asset.uri,
+            name: asset.fileName || `photo-${Date.now()}.jpg`,
+            mimeType: asset.mimeType || 'image/jpeg',
+            size: asset.fileSize,
+          });
+        }
+      } catch (err) {
+        showToast({
+          tone: 'error',
+          title: 'Picker error',
+          message: err?.message || 'Could not pick image.',
+        });
+      }
+    },
+    [handleUpload, showToast],
+  );
 
   const takePhoto = useCallback(async () => {
     const { status: camStatus } = await ImagePicker.requestCameraPermissionsAsync();
     if (camStatus !== 'granted') {
-      showToast({ tone: 'error', title: 'Permission required', message: 'Allow camera access to take photos.' });
+      showToast({
+        tone: 'error',
+        title: 'Permission required',
+        message: 'Allow camera access to take photos.',
+      });
       return;
     }
     try {
@@ -247,10 +445,19 @@ export default function LibraryScreen() {
       });
       if (!result.canceled && result.assets?.[0]) {
         const asset = result.assets[0];
-        await handleUpload({ uri: asset.uri, name: asset.fileName || `photo-${Date.now()}.jpg`, mimeType: asset.mimeType || 'image/jpeg', size: asset.fileSize });
+        await handleUpload({
+          uri: asset.uri,
+          name: asset.fileName || `photo-${Date.now()}.jpg`,
+          mimeType: asset.mimeType || 'image/jpeg',
+          size: asset.fileSize,
+        });
       }
     } catch (err) {
-      showToast({ tone: 'error', title: 'Camera error', message: err?.message || 'Could not take photo.' });
+      showToast({
+        tone: 'error',
+        title: 'Camera error',
+        message: err?.message || 'Could not take photo.',
+      });
     }
   }, [handleUpload, showToast]);
 
@@ -267,25 +474,75 @@ export default function LibraryScreen() {
     const sheetBg = theme.scheme === 'dark' ? theme.colors.surface : theme.colors.surfaceAlt;
     const sheetText = theme.scheme === 'dark' ? theme.colors.textHeading : theme.colors.textHeading;
     return (
-      <View style={[styles.actionSheetOverlay, { backgroundColor: theme.scheme === 'dark' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)' }]} onTouchStart={closeActionSheet}>
-        <View style={[styles.actionSheet, { backgroundColor: sheetBg }]} onTouchStart={(e) => e.stopPropagation()}>
+      <View
+        style={[
+          styles.actionSheetOverlay,
+          { backgroundColor: theme.scheme === 'dark' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)' },
+        ]}
+        onTouchStart={closeActionSheet}
+      >
+        <View
+          style={[styles.actionSheet, { backgroundColor: sheetBg }]}
+          onTouchStart={(e) => e.stopPropagation()}
+        >
           <Text variant="title" color={sheetText} style={styles.actionSheetTitle}>
             Add Study Material
           </Text>
-          <Pressable style={styles.actionItem} onPress={() => { closeActionSheet(); takePhoto(); }}>
-            <Ionicons name="camera-outline" size={22} color={theme.colors.primary} style={styles.actionIcon} />
-            <Text variant="body" color={theme.colors.textHeading}>Take a Photo</Text>
+          <Pressable
+            style={styles.actionItem}
+            onPress={() => {
+              closeActionSheet();
+              takePhoto();
+            }}
+          >
+            <Ionicons
+              name="camera-outline"
+              size={22}
+              color={theme.colors.primary}
+              style={styles.actionIcon}
+            />
+            <Text variant="body" color={theme.colors.textHeading}>
+              Take a Photo
+            </Text>
           </Pressable>
-          <Pressable style={styles.actionItem} onPress={() => { closeActionSheet(); pickImage('library'); }}>
-            <Ionicons name="image-outline" size={22} color={theme.colors.primary} style={styles.actionIcon} />
-            <Text variant="body" color={theme.colors.textHeading}>Choose from Gallery</Text>
+          <Pressable
+            style={styles.actionItem}
+            onPress={() => {
+              closeActionSheet();
+              pickImage('library');
+            }}
+          >
+            <Ionicons
+              name="image-outline"
+              size={22}
+              color={theme.colors.primary}
+              style={styles.actionIcon}
+            />
+            <Text variant="body" color={theme.colors.textHeading}>
+              Choose from Gallery
+            </Text>
           </Pressable>
-          <Pressable style={styles.actionItem} onPress={() => { closeActionSheet(); pickDocument(); }}>
-            <Ionicons name="document-outline" size={22} color={theme.colors.primary} style={styles.actionIcon} />
-            <Text variant="body" color={theme.colors.textHeading}>Choose Document (PDF, DOCX, TXT)</Text>
+          <Pressable
+            style={styles.actionItem}
+            onPress={() => {
+              closeActionSheet();
+              pickDocument();
+            }}
+          >
+            <Ionicons
+              name="document-outline"
+              size={22}
+              color={theme.colors.primary}
+              style={styles.actionIcon}
+            />
+            <Text variant="body" color={theme.colors.textHeading}>
+              Choose Document (PDF, DOCX, TXT)
+            </Text>
           </Pressable>
           <Pressable style={[styles.actionItem, styles.actionCancel]} onPress={closeActionSheet}>
-            <Text variant="body" color={theme.colors.danger}>Cancel</Text>
+            <Text variant="body" color={theme.colors.danger}>
+              Cancel
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -312,7 +569,11 @@ export default function LibraryScreen() {
             ]}
           />
           {searchQuery ? (
-            <Pressable onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Clear search">
+            <Pressable
+              onPress={() => setSearchQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+            >
               <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </Pressable>
           ) : null}
@@ -334,13 +595,18 @@ export default function LibraryScreen() {
         </ScrollView>
         <View style={styles.sortRow}>
           <Pressable
-            style={[styles.sortButton, { borderColor: colors.border, backgroundColor: colors.surface }]}
+            style={[
+              styles.sortButton,
+              { borderColor: colors.border, backgroundColor: colors.surface },
+            ]}
             onPress={() => setSortMenuVisible(true)}
             accessibilityRole="button"
             accessibilityLabel={`Sort notes, currently ${selectedSort.label}`}
           >
             <Ionicons name="swap-vertical-outline" size={16} color={colors.textBody} />
-            <Text variant="labelSm" color={colors.textBody}>{selectedSort.label}</Text>
+            <Text variant="labelSm" color={colors.textBody}>
+              {selectedSort.label}
+            </Text>
             <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
           </Pressable>
           <View style={styles.viewToggle}>
@@ -365,20 +631,26 @@ export default function LibraryScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {loadError && storeNotes.length > 0 ? (
+        {loadErrorVisible && storeNotes.length > 0 ? (
           <View style={[styles.errorMessage, { backgroundColor: colors.dangerSoft }]}>
-            <Text variant="labelSm" color={colors.danger}>{loadError}</Text>
+            <Text variant="labelSm" color={colors.danger}>
+              {loadError}
+            </Text>
             <Pressable onPress={() => load(ownerUid)} accessibilityRole="button">
-              <Text variant="labelSm" color={colors.primary}>Retry</Text>
+              <Text variant="labelSm" color={colors.primary}>
+                Retry
+              </Text>
             </Pressable>
           </View>
         ) : null}
         {isInitialLoading ? (
           <View style={styles.emptyWrap}>
             <ActivityIndicator color={colors.primary} />
-            <Text variant="body" color={colors.textMuted}>Loading your library...</Text>
+            <Text variant="body" color={colors.textMuted}>
+              Loading your library...
+            </Text>
           </View>
-        ) : loadError ? (
+        ) : loadErrorVisible ? (
           <View style={styles.emptyWrap}>
             <Ionicons name="cloud-offline-outline" size={36} color={colors.danger} />
             <Text variant="title" color={colors.textHeading} style={styles.emptyTitle}>
@@ -388,7 +660,9 @@ export default function LibraryScreen() {
               {loadError}
             </Text>
             <Pressable onPress={() => load(ownerUid)} accessibilityRole="button">
-              <Text variant="labelSm" color={colors.primary}>Retry</Text>
+              <Text variant="labelSm" color={colors.primary}>
+                Retry
+              </Text>
             </Pressable>
           </View>
         ) : visibleNotes.length > 0 ? (
@@ -442,8 +716,16 @@ export default function LibraryScreen() {
             <Text variant="body" color={colors.textMuted} style={styles.emptySub}>
               Try another search or category.
             </Text>
-            <Pressable onPress={() => { setSearchQuery(''); setActiveCategory('all'); }} accessibilityRole="button">
-              <Text variant="labelSm" color={colors.primary}>Clear filters</Text>
+            <Pressable
+              onPress={() => {
+                setSearchQuery('');
+                setActiveCategory('all');
+              }}
+              accessibilityRole="button"
+            >
+              <Text variant="labelSm" color={colors.primary}>
+                Clear filters
+              </Text>
             </Pressable>
           </View>
         )}
@@ -457,7 +739,8 @@ export default function LibraryScreen() {
             Supported formats
           </Text>
           <Text variant="labelSm" color={colors.textMuted}>
-            {SUPPORTED_DOC_EXTS.map((extension) => extension.toUpperCase()).join(' • ')} · Up to {formatBytes(MAX_FILE_SIZE)}
+            {SUPPORTED_DOC_EXTS.map((extension) => extension.toUpperCase()).join(' • ')} · Up to{' '}
+            {formatBytes(MAX_FILE_SIZE)}
           </Text>
         </View>
       </ScrollView>
@@ -484,19 +767,29 @@ export default function LibraryScreen() {
       >
         <Pressable style={styles.renameBackdrop} onPress={() => setSortMenuVisible(false)}>
           <View style={[styles.sortMenu, { backgroundColor: colors.surface }]}>
-            <Text variant="title" color={colors.textHeading} style={styles.renameTitle}>Sort materials</Text>
+            <Text variant="title" color={colors.textHeading} style={styles.renameTitle}>
+              Sort materials
+            </Text>
             {SORT_OPTIONS.map((option) => (
               <Pressable
                 key={option.key}
                 style={styles.sortOption}
-                onPress={() => { setSortBy(option.key); setSortMenuVisible(false); }}
+                onPress={() => {
+                  setSortBy(option.key);
+                  setSortMenuVisible(false);
+                }}
                 accessibilityRole="button"
                 accessibilityState={{ selected: sortBy === option.key }}
               >
-                <Text variant="body" color={sortBy === option.key ? colors.primary : colors.textBody}>
+                <Text
+                  variant="body"
+                  color={sortBy === option.key ? colors.primary : colors.textBody}
+                >
                   {option.label}
                 </Text>
-                {sortBy === option.key ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
+                {sortBy === option.key ? (
+                  <Ionicons name="checkmark" size={18} color={colors.primary} />
+                ) : null}
               </Pressable>
             ))}
           </View>
@@ -509,10 +802,7 @@ export default function LibraryScreen() {
         animationType="fade"
         onRequestClose={() => setRenameModalVisible(false)}
       >
-        <Pressable
-          style={styles.renameBackdrop}
-          onPress={() => setRenameModalVisible(false)}
-        >
+        <Pressable style={styles.renameBackdrop} onPress={() => setRenameModalVisible(false)}>
           <Pressable
             style={[styles.renameCard, { backgroundColor: colors.surface }]}
             onPress={() => {}}
@@ -548,7 +838,10 @@ export default function LibraryScreen() {
 
       {/* Upload progress banner */}
       {uploadStatus === 'uploading' && (
-        <View style={[styles.progressBanner, { backgroundColor: colors.primarySoft }]} pointerEvents="none">
+        <View
+          style={[styles.progressBanner, { backgroundColor: colors.primarySoft }]}
+          pointerEvents="none"
+        >
           <View style={styles.progressBar}>
             <View
               style={[
@@ -559,14 +852,6 @@ export default function LibraryScreen() {
           </View>
           <Text variant="labelSm" color={colors.primary}>
             Uploading... {uploadProgress}%
-          </Text>
-        </View>
-      )}
-
-      {uploadError && (
-        <View style={[styles.errorBanner, { backgroundColor: colors.dangerSoft }]} pointerEvents="none">
-          <Text variant="labelSm" color={colors.danger}>
-            Upload failed: {uploadError}
           </Text>
         </View>
       )}
@@ -588,21 +873,55 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14 },
   filters: { gap: 8, paddingRight: 8 },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sortButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10 },
+  sortButton: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+  },
   viewToggle: { flexDirection: 'row', gap: 4 },
   viewButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 140, gap: 12 },
   list: { gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-  errorMessage: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 12, borderRadius: 10 },
+  errorMessage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: 12,
+    borderRadius: 10,
+  },
   emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 60 },
-  emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyTitle: { marginTop: 8 },
   emptySub: { textAlign: 'center', paddingHorizontal: 40 },
   supported: { alignItems: 'center', gap: 4, padding: 16 },
-  loadMore: { minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  loadMore: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+  },
   sortMenu: { width: '100%', maxWidth: 360, alignSelf: 'center', borderRadius: 14, padding: 16 },
-  sortOption: { minHeight: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sortOption: {
+    minHeight: 48,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   fabWrap: { position: 'absolute', bottom: 76, left: 0, right: 0, alignItems: 'center' },
   fab: {
     flexDirection: 'row',
@@ -642,7 +961,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   actionIcon: { width: 28 },
-  actionCancel: { borderTopWidth: 1, borderTopColor: '#E5E9F2', marginTop: 4, justifyContent: 'center' },
+  actionCancel: {
+    borderTopWidth: 1,
+    borderTopColor: '#E5E9F2',
+    marginTop: 4,
+    justifyContent: 'center',
+  },
   renameBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
@@ -673,12 +997,4 @@ const styles = StyleSheet.create({
   },
   progressBar: { height: 4, borderRadius: 2, backgroundColor: '#E5E9F2', overflow: 'hidden' },
   progressFill: { height: '100%' },
-  errorBanner: {
-    position: 'absolute',
-    bottom: 80,
-    left: 16,
-    right: 16,
-    padding: 12,
-    borderRadius: 12,
-  },
 });

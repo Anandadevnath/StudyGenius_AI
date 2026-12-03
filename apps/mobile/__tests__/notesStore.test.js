@@ -3,7 +3,13 @@
  * fallback. Storage, notes metadata, and cache services are mocked.
  */
 import { uploadNoteFile, deleteNoteFile } from '../src/services/firebase/storage';
-import { createNote, listNotes, getNote, deleteNote, updateNote } from '../src/services/firebase/notes';
+import {
+  createNote,
+  listNotes,
+  getNote,
+  deleteNote,
+  updateNote,
+} from '../src/services/firebase/notes';
 import { cacheNotes, getCachedNotes, addPendingUpload } from '../src/services/database/cache';
 import { useNotesStore } from '../src/stores/notesStore';
 
@@ -37,6 +43,8 @@ describe('notesStore', () => {
       status: 'idle',
       error: null,
       uploadProgress: 0,
+      loadStatus: 'idle',
+      loadError: null,
       cursor: null,
       hasMore: false,
     });
@@ -82,6 +90,82 @@ describe('notesStore', () => {
     expect(useNotesStore.getState().status).toBe('error');
   });
 
+  it('load keeps fresh notes even when caching fails', async () => {
+    getCachedNotes.mockResolvedValue([]);
+    listNotes.mockResolvedValue({ notes: [{ id: 'n1', title: 'Fresh' }], cursor: null });
+    cacheNotes.mockRejectedValue(new Error('cache unavailable'));
+
+    await useNotesStore.getState().load('uid-1');
+
+    expect(useNotesStore.getState().notes).toEqual([{ id: 'n1', title: 'Fresh' }]);
+    expect(useNotesStore.getState().loadError).toBeNull();
+  });
+
+  it('load keeps locally-created notes that have not synced yet', async () => {
+    getCachedNotes.mockResolvedValue([]);
+    createNote.mockResolvedValue({});
+    useNotesStore.setState({
+      notes: [{ id: 'p1', noteId: 'p1', ownerUid: 'uid-1', title: 'Local', pendingSync: true }],
+    });
+    listNotes.mockResolvedValue({
+      notes: [{ id: 'n1', ownerUid: 'uid-1', title: 'Remote' }],
+      cursor: null,
+    });
+
+    await useNotesStore.getState().load('uid-1');
+
+    const ids = useNotesStore.getState().notes.map((note) => note.noteId ?? note.id);
+    expect(ids).toEqual(['p1', 'n1']);
+  });
+
+  it('loadMore appends the next page without dropping loaded notes', async () => {
+    useNotesStore.setState({
+      notes: [{ id: 'n1', ownerUid: 'uid-1' }],
+      cursor: { id: 'n1' },
+      hasMore: true,
+    });
+    listNotes.mockResolvedValue({ notes: [{ id: 'n2', ownerUid: 'uid-1' }], cursor: null });
+
+    await useNotesStore.getState().loadMore('uid-1');
+
+    const ids = useNotesStore.getState().notes.map((note) => note.noteId ?? note.id);
+    expect(ids).toEqual(['n1', 'n2']);
+    expect(useNotesStore.getState().hasMore).toBe(false);
+  });
+
+  it('addNote keeps the note visible when metadata sync fails', async () => {
+    uploadNoteFile.mockResolvedValue({
+      storagePath: 'notes/uid-1/x.pdf',
+      downloadUrl: 'https://x',
+    });
+    createNote.mockRejectedValue(new Error('offline'));
+
+    const result = await useNotesStore
+      .getState()
+      .addNote({ ownerUid: 'uid-1', file, title: 'a.pdf' });
+
+    expect(result.pendingSync).toBe(true);
+    expect(useNotesStore.getState().notes[0].title).toBe('a.pdf');
+    expect(useNotesStore.getState().notes[0].pendingSync).toBe(true);
+    expect(useNotesStore.getState().status).toBe('idle');
+  });
+
+  it('clear removes notes and resets load state for the next account', async () => {
+    useNotesStore.setState({
+      notes: [{ id: 'n1' }],
+      loadStatus: 'error',
+      loadError: 'boom',
+      error: 'upload failed',
+    });
+
+    await useNotesStore.getState().clear('uid-1');
+
+    expect(useNotesStore.getState().notes).toEqual([]);
+    expect(useNotesStore.getState().loadStatus).toBe('idle');
+    expect(useNotesStore.getState().loadError).toBeNull();
+    expect(useNotesStore.getState().error).toBeNull();
+  });
+
   it('removeNote deletes the file and metadata, then updates state', async () => {
     useNotesStore.setState({ notes: [{ noteId: 'x', filePath: 'notes/uid-1/x.pdf' }] });
     getNote.mockResolvedValue({ noteId: 'x', filePath: 'notes/uid-1/x.pdf', ownerUid: 'uid-1' });
@@ -95,6 +179,20 @@ describe('notesStore', () => {
     expect(useNotesStore.getState().notes).toEqual([]);
   });
 
+  it('removeNote restores the note when the server delete fails', async () => {
+    const note = { noteId: 'x', ownerUid: 'uid-1', title: 'Keep me' };
+    useNotesStore.setState({ notes: [note] });
+    getNote.mockResolvedValue({ noteId: 'x', filePath: 'notes/uid-1/x.pdf', ownerUid: 'uid-1' });
+    deleteNoteFile.mockResolvedValue();
+    deleteNote.mockRejectedValue(new Error('Delete failed.'));
+
+    await expect(useNotesStore.getState().removeNote('x', 'uid-1')).rejects.toThrow(
+      'Delete failed.',
+    );
+
+    expect(useNotesStore.getState().notes).toEqual([note]);
+  });
+
   it('renameNote updates the title locally and in Firestore', async () => {
     useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
     updateNote.mockResolvedValue({ title: 'Renamed', updatedAt: 'now' });
@@ -103,15 +201,20 @@ describe('notesStore', () => {
 
     expect(updateNote).toHaveBeenCalledWith({ noteId: 'x', ownerUid: 'uid-1', title: 'Renamed' });
     expect(useNotesStore.getState().notes[0].title).toBe('Renamed');
-    expect(cacheNotes).toHaveBeenCalledWith('uid-1', [{ noteId: 'x', title: 'Renamed', ownerUid: 'uid-1' }]);
+    expect(cacheNotes).toHaveBeenCalledWith('uid-1', [
+      { noteId: 'x', title: 'Renamed', ownerUid: 'uid-1' },
+    ]);
   });
 
   it('updates the title immediately while the rename is saving', async () => {
     useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
     let finishUpdate;
-    updateNote.mockImplementation(() => new Promise((resolve) => {
-      finishUpdate = resolve;
-    }));
+    updateNote.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishUpdate = resolve;
+        }),
+    );
 
     const savePromise = useNotesStore.getState().renameNote({
       noteId: 'x',
@@ -132,9 +235,12 @@ describe('notesStore', () => {
     try {
       useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
       let finishUpdate;
-      updateNote.mockImplementation(() => new Promise((resolve) => {
-        finishUpdate = resolve;
-      }));
+      updateNote.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishUpdate = resolve;
+          }),
+      );
 
       const savePromise = useNotesStore.getState().renameNote({
         noteId: 'x',

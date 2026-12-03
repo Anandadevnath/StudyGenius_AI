@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -8,6 +8,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { ToastProvider } from '../src/components/Toast';
 import { useAuthStore } from '../src/stores/authStore';
+import { useNotesStore } from '../src/stores/notesStore';
+import { usePlannerStore } from '../src/stores/plannerStore';
+import { useAiStore } from '../src/stores/aiStore';
+import { useQuizStore } from '../src/stores/quizStore';
 
 /**
  * Loads the design-system fonts before the first paint so headings render in
@@ -57,9 +61,37 @@ function useAuthRedirect() {
   }, [status, segments, router]);
 }
 
+/**
+ * Clears per-user data as soon as the user signs out, so the next account never
+ * sees the previous account's notes, sessions, or AI results.
+ */
+function useClearStoresOnSignOut() {
+  const status = useAuthStore((state) => state.status);
+  const previousUid = useRef(null);
+
+  useEffect(() => {
+    const uid = useAuthStore.getState().user?.uid;
+
+    if (status === 'signedIn') {
+      previousUid.current = uid ?? null;
+      return;
+    }
+
+    if (status === 'signedOut' && previousUid.current) {
+      const signedOutUid = previousUid.current;
+      previousUid.current = null;
+      useNotesStore.getState().clear(signedOutUid);
+      usePlannerStore.getState().reset();
+      useAiStore.getState().reset();
+      useQuizStore.getState().reset();
+    }
+  }, [status]);
+}
+
 export default function RootLayout() {
   const fontsReady = useDesignFonts();
   useAuthRedirect();
+  useClearStoresOnSignOut();
 
   useEffect(() => {
     useAuthStore.getState().bootstrap();

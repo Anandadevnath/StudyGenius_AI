@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -46,6 +46,7 @@ export default function PlannerScreen() {
   const { user } = useAuthStore();
   const sessions = usePlannerStore((state) => state.sessions);
   const error = usePlannerStore((state) => state.error);
+  const clearError = usePlannerStore((state) => state.clearError);
   const load = usePlannerStore((state) => state.load);
   const selectDate = usePlannerStore((state) => state.selectDate);
   const selectedDate = usePlannerStore((state) => state.selectedDate);
@@ -80,6 +81,21 @@ export default function PlannerScreen() {
       load(ownerUid);
     }
   }, [load, ownerUid]);
+
+  // Surface a load failure once, then dismiss it automatically.
+  const lastErrorRef = useRef(null);
+  useEffect(() => {
+    if (!error) {
+      lastErrorRef.current = null;
+      return undefined;
+    }
+    if (lastErrorRef.current !== error) {
+      lastErrorRef.current = error;
+      showToast({ tone: 'error', title: 'Planner unavailable', message: error });
+    }
+    const timer = setTimeout(clearError, 5000);
+    return () => clearTimeout(timer);
+  }, [error, clearError, showToast]);
 
   // Add session form state
   const [addModalVisible, setAddModalVisible] = useState(false);

@@ -25,8 +25,16 @@ export default function ProgressScreen() {
 
   const doSignOut = async () => {
     setConfirmVisible(false);
-    await useAuthStore.getState().logout();
-    showToast({ tone: 'info', title: 'Signed out', message: 'You have been signed out safely.' });
+    try {
+      await useAuthStore.getState().logout();
+      showToast({ tone: 'info', title: 'Signed out', message: 'You have been signed out safely.' });
+    } catch (error) {
+      showToast({
+        tone: 'error',
+        title: 'Sign out failed',
+        message: error?.message || 'Could not sign out. Please try again.',
+      });
+    }
   };
 
   return (

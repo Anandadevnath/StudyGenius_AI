@@ -271,13 +271,17 @@ export const usePlannerStore = create((set, get) => ({
       remind: Boolean(session.remind),
     };
 
-    set({ sessions: [localSession, ...get().sessions] });
+    const previous = get().sessions;
+    set({ sessions: [localSession, ...previous] });
 
-    Promise.resolve(
-      createPlannerSession({ ownerUid, session: { ...session, id, title, date } }),
-    ).catch(() => {
-      // Persistence is best-effort; the session stays in local state.
-    });
+    try {
+      await createPlannerSession({ ownerUid, session: { ...session, id, title, date } });
+    } catch (error) {
+      // Roll back so a session that never reached Firestore cannot vanish on
+      // the next load. The caller shows the error toast.
+      set({ sessions: previous });
+      throw error;
+    }
 
     return localSession;
   },
@@ -324,6 +328,11 @@ export const usePlannerStore = create((set, get) => ({
       throw error;
     }
   },
+
+  clearError: () => set({ error: null }),
+
+  /** Clears sessions from memory when the user signs out. */
+  reset: () => set({ sessions: [], selectedDate: todayKey(), status: 'idle', error: null }),
 }));
 
 export function selectDayStats(state) {

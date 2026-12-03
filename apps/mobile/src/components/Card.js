@@ -5,6 +5,7 @@ import { useTheme } from '../theme/ThemeProvider';
 export function Card({
   children,
   style,
+  containerStyle,
   onPress,
   padded = true,
   variant = 'surface',
@@ -40,7 +41,7 @@ export function Card({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => (pressed ? styles.pressed : null)}
+      style={({ pressed }) => [containerStyle, pressed ? styles.pressed : null]}
     >
       {content}
     </Pressable>

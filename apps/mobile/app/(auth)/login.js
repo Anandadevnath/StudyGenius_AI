@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, ScrollView, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -37,6 +37,14 @@ export default function LoginScreen() {
   const [remember, setRemember] = useState(true);
   const [touched, setTouched] = useState({});
   const [submitError, setSubmitError] = useState(null);
+
+  // Dismiss the inline sign-in error after a few seconds (the toast already
+  // explains what happened, so it should not linger forever).
+  useEffect(() => {
+    if (!submitError) return undefined;
+    const timer = setTimeout(() => setSubmitError(null), 6000);
+    return () => clearTimeout(timer);
+  }, [submitError]);
 
   const pending = useAuthStore((s) => s.actionPending);
   const isRegister = mode === 'register';
