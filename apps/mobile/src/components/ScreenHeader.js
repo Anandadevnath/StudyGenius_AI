@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from './Text';
-import { Avatar } from './Avatar';
+import { ProfileAvatar } from './ProfileAvatar';
 import { useTheme } from '../theme/ThemeProvider';
 
 export function ScreenHeader({ title, eyebrow = 'STUDYGENIUS AI', showBell = true, style }) {
@@ -37,7 +37,7 @@ export function ScreenHeader({ title, eyebrow = 'STUDYGENIUS AI', showBell = tru
             <Ionicons name="notifications-outline" size={22} color={theme.colors.textHeading} />
           </Pressable>
         ) : null}
-        <Avatar icon="person" size={38} />
+        <ProfileAvatar size={38} />
       </View>
     </View>
   );
