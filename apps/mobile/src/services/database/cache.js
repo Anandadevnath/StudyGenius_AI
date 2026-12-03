@@ -9,6 +9,7 @@ let dbPromise = null;
 const TABLE_KEYS = {
   cached_notes: 'noteId',
   cached_planner_sessions: 'sessionId',
+  cached_quiz_attempts: 'attemptId',
   pending_uploads: 'noteId',
   planner_deletions: 'sessionId',
   note_deletions: 'noteId',
@@ -324,6 +325,46 @@ export async function getCachedPlannerSessions(ownerUid) {
   }));
 }
 
+export async function cacheQuizAttempt(attempt) {
+  const db = await getCacheDb();
+  const now = new Date().toISOString();
+  await db.runAsync(
+    `INSERT OR REPLACE INTO cached_quiz_attempts
+       (attemptId, ownerUid, title, topic, difficulty, score, total, answersJson, completedAt, pendingSync, cachedAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      attempt.attemptId,
+      attempt.ownerUid,
+      toText(attempt.title),
+      toText(attempt.topic),
+      toText(attempt.difficulty),
+      Math.max(0, Number(attempt.score) || 0),
+      Math.max(0, Number(attempt.total) || 0),
+      JSON.stringify(Array.isArray(attempt.answers) ? attempt.answers : []),
+      toIsoString(attempt.completedAt, now),
+      attempt.pendingSync ? 1 : 0,
+      now,
+    ],
+  );
+}
+
+export async function getCachedQuizAttempts(ownerUid) {
+  const db = await getCacheDb();
+  const rows = await db.getAllAsync(
+    'SELECT * FROM cached_quiz_attempts WHERE ownerUid = ? ORDER BY completedAt DESC',
+    [ownerUid],
+  );
+  return rows.map((row) => {
+    let answers = [];
+    try {
+      answers = JSON.parse(row.answersJson || '[]');
+    } catch (_error) {
+      answers = [];
+    }
+    return { ...row, answers, pendingSync: Boolean(row.pendingSync) };
+  });
+}
+
 /** Records that a session should stay deleted until Firestore confirms it. */
 export async function addPlannerDeletion(ownerUid, sessionId) {
   const db = await getCacheDb();
@@ -447,6 +488,10 @@ export async function clearUserCache(ownerUid) {
       'DELETE FROM cached_planner_sessions WHERE ownerUid = ? AND COALESCE(pendingSync, 0) = 0',
       [ownerUid],
     );
+    await db.runAsync(
+      'DELETE FROM cached_quiz_attempts WHERE ownerUid = ? AND COALESCE(pendingSync, 0) = 0',
+      [ownerUid],
+    );
   });
 }
 
@@ -456,6 +501,7 @@ export async function clearAllCache() {
     await db.runAsync('DELETE FROM cached_notes');
     await db.runAsync('DELETE FROM pending_uploads');
     await db.runAsync('DELETE FROM cached_planner_sessions');
+    await db.runAsync('DELETE FROM cached_quiz_attempts');
     await db.runAsync('DELETE FROM note_deletions');
     await db.runAsync('DELETE FROM planner_deletions');
     await db.runAsync('DELETE FROM summary_deletions');
@@ -468,6 +514,8 @@ export default {
   getCachedNotes,
   cachePlannerSessions,
   getCachedPlannerSessions,
+  cacheQuizAttempt,
+  getCachedQuizAttempts,
   addPlannerDeletion,
   getPlannerDeletions,
   removePlannerDeletion,

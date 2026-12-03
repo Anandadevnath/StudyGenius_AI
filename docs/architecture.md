@@ -1,62 +1,26 @@
-# Architecture
+# System architecture
 
-> **Status:** foundation only. Folder structure, config placeholders, and a
-> health check exist. No application features are implemented.
+StudyGenius AI is a cross-platform Expo app with a secure server-side AI
+integration. Authenticated users manage notes, summaries, quizzes, planner
+sessions, and local reminders. Firestore and Cloudinary are the cloud data/file
+services; SQLite keeps selected records and pending sync work available on the
+device.
 
-## Overview
-
-StudyGenius AI uses a **mobile client + secure backend** architecture. The
-client handles presentation, navigation, validation, and interaction. Firebase
-provides identity and cloud data. AI requests pass through the backend so
-provider secrets never reach the device.
-
-```
-            Mobile UI  (React Native + Expo Router)
-                      │
-        Feature logic & state  (Zustand, validation, API client)
-                      │
-   ┌─────────────┬────┴──────────┬─────────────────┐
- Local Cache   Firebase        Firestore      Secure AI Backend
-  (SQLite)     Auth            + Storage       (Node/Express)
-                                                    │
-                                              AI Provider API (Gemini)
+```text
+Mobile UI (Expo Router)
+        │
+        ├── Zustand stores ── Firebase Auth / Firestore / Cloudinary
+        ├── SQLite offline cache and operation intents
+        ├── Expo Audio and local notifications
+        └── Firebase ID token ── Express API ── Gemini
 ```
 
-## Layer responsibilities
+The app/backend integrations and security rules are present in the repository.
+Runtime verification depends on cloud resources and environment credentials.
+The app must not be treated as production-ready until Firebase Auth, the
+default Firestore database, Firebase Storage, Cloudinary preset, Gemini access,
+and the backend host are configured and exercised with a release build.
 
-| Layer | Responsibility |
-| --- | --- |
-| Presentation | Screens, navigation, reusable components, accessibility, UI states. |
-| Feature/state | Study-item operations, quiz flows, plan editing, validation, Zustand stores. |
-| Cloud | Firebase Authentication, Firestore records, uploaded files. |
-| AI backend | Verify Firebase ID tokens, enforce limits, keep secrets server-side, validate requests/responses. |
-| Local | Selected cached data and drafts in SQLite. |
-| Device | Camera/image capture, file selection, local reminder scheduling. |
-
-## Data access model
-
-- The mobile app uses the **Firebase JS SDK directly** for Auth, Firestore,
-  and Storage.
-- The Express backend is used **only** for Gemini AI calls and Firebase
-  ID-token verification.
-- Firestore/Storage security rules (requiring auth + `ownerUid` ownership) are
-  the client-side enforcement boundary — documented, created manually later.
-- The planned Firestore schema (7 collections) is documented in
-  [`architecture/data-model.md`](./architecture/data-model.md).
-
-## Code organization
-
-- **Mobile** (`apps/mobile/`): `app/` (Expo Router screens/layouts) plus
-  `src/{components,features,services,stores,hooks,constants,database,theme,utils}`.
-  UI is separated from business logic; services are injected into stores.
-- **Backend** (`apps/backend/`): `src/{config,middleware,routes,controllers,services,validators,utils}`
-  with `app.js` (app factory) separated from `server.js` (listener).
-
-## Related docs
-
-- [Data model](./architecture/data-model.md)
-- [API structure](./api-structure.md)
-- [Security](./security.md)
-- [Environment setup](./environment-setup.md)
-- [Firebase setup](./firebase-setup.md)
-- [Development workflow](./development-workflow.md)
+Detailed records and ownership fields: [data model](architecture/data-model.md).
+API routes: [backend API](api-structure.md). Setup: [environment](environment-setup.md)
+and [Firebase](firebase-setup.md).

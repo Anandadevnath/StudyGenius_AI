@@ -1,6 +1,4 @@
-# api/
+# API documentation
 
-Backend API documentation lives in [`../api-structure.md`](../api-structure.md).
-
-PLACEHOLDER — the planned AI endpoints (summary, quiz, plan) are not
-implemented. Only `GET /api/health` exists today.
+The current endpoints, authentication requirements, request examples, and
+validation behavior are documented in [`../api-structure.md`](../api-structure.md).

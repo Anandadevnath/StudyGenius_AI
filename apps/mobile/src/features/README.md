@@ -1,15 +1,16 @@
-# features/
+# Mobile features
 
-Feature modules — the supporting components for each screen, kept separate so
-screen files stay small and readable (proposal §8.2).
+Feature modules contain reusable interface pieces used by the Expo Router
+screens.
 
-- `dashboard/` — CopilotCard, DailyTargetCard, QuickActions, RecentMaterials.
-- `library/` — NoteCard, IngestionBanner, WeeklyRecap.
-- `summary/` — SummaryHeader, KeyPointCard.
-- `quiz/` — OptionRow (lettered option with selected state).
-- `planner/` — WeekStrip, SessionCard.
-- `progress/` — StatTile, WeeklyChart, MasteryRow, progressUtils (live planner/library metrics).
+- `dashboard/` — quick actions, daily target, recent materials, and Copilot
+  prompt card.
+- `library/` — note cards, upload state, and list utilities.
+- `summary/` — summary header and key-point cards.
+- `quiz/` — quiz option row.
+- `planner/` — week strip, session card, time field, and AI plan review modal.
+- `progress/` — stats, weekly chart, mastery rows, and progress utilities.
 
-Auth screens live entirely under `app/(auth)/` and reuse `src/components/`.
-Dashboard fixtures still come from `src/data/mockData.js`; the Progress screen
-computes its values from the planner and library stores.
+Auth flows are routed under `app/(auth)/`; shared UI lives in `src/components/`.
+The dashboard still uses sample data for some non-critical panels; library,
+planner, quiz, and progress data are read from their stores/services.

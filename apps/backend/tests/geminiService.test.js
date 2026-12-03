@@ -20,7 +20,13 @@ jest.mock('../src/config/gemini', () => ({
   getGeminiClient: jest.fn().mockReturnValue({ models: { generateContent: mockGenerateContent } }),
 }));
 
-const { generateSummary, generateQuiz, generateTranscription, AiServiceError } = require('../src/services/geminiService');
+const {
+  generateSummary,
+  generateQuiz,
+  generateTranscription,
+  generateStudyPlan,
+  AiServiceError,
+} = require('../src/services/geminiService');
 
 describe('geminiService.generateSummary', () => {
   beforeEach(() => {
@@ -218,5 +224,47 @@ describe('geminiService.generateTranscription', () => {
       audioBase64: 'YXVkaW8=',
       mimeType: 'audio/mp4',
     })).rejects.toMatchObject({ status: 422, code: 'NO_SPEECH' });
+  });
+});
+
+describe('geminiService.generateStudyPlan', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  const input = {
+    topics: ['Cell structure', 'Genetics'],
+    startDate: '2026-12-04',
+    examDate: '2026-12-10',
+    availableMinutesPerDay: 90,
+  };
+  const plan = {
+    sessions: [
+      { date: '2026-12-05', title: 'Review organelles', topic: 'Cell structure', durationMinutes: 45 },
+      { date: '2026-12-06', title: 'Practice inheritance patterns', topic: 'Genetics', durationMinutes: 60 },
+    ],
+  };
+
+  it('returns a validated plan that stays within the requested schedule', async () => {
+    mockGenerateContent.mockResolvedValue({ text: JSON.stringify(plan) });
+    await expect(generateStudyPlan(input)).resolves.toEqual(plan);
+    expect(mockGenerateContent.mock.calls[0][0].contents[0].parts[0].text).toContain(input.examDate);
+  });
+
+  it('rejects sessions outside the requested exam window', async () => {
+    mockGenerateContent.mockResolvedValue({
+      text: JSON.stringify({ sessions: [{ ...plan.sessions[0], date: '2026-12-11' }, plan.sessions[1]] }),
+    });
+    await expect(generateStudyPlan(input)).rejects.toMatchObject({ code: 'AI_PLAN_OUT_OF_SCOPE' });
+  });
+
+  it('rejects daily study time above the user limit', async () => {
+    mockGenerateContent.mockResolvedValue({
+      text: JSON.stringify({ sessions: [
+        plan.sessions[0],
+        { ...plan.sessions[1], date: plan.sessions[0].date, durationMinutes: 60 },
+      ] }),
+    });
+    await expect(generateStudyPlan(input)).rejects.toMatchObject({ code: 'AI_PLAN_OVER_DAILY_LIMIT' });
   });
 });

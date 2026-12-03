@@ -1,46 +1,36 @@
-# Architecture (planned)
+# Architecture
 
-> **Status:** Documentation only. Foundation code exists (folder structure,
-> config placeholders, health check); no features are implemented.
+The repository contains an Expo Router client, Zustand stores, Firebase client
+services, a local SQLite cache, local notification scheduling, and an Express
+AI backend. Firebase Authentication identifies users; Firestore and Cloudinary
+hold user-scoped cloud records and study files; Gemini requests go through the
+authenticated backend.
 
-## Layers (proposal §8)
-
-```
-            Mobile UI  (React Native + Expo Router)
-                      │
-        Feature logic & state  (Zustand, validation, API client)
-                      │
-   ┌─────────────┬────┴──────────┬─────────────────┐
- Local Cache   Firebase        Firestore      Secure AI Backend
-  (SQLite)     Auth            + Storage       (Node/Express)
-                                                    │
-                                              AI Provider API
-                                                 (Gemini)
+```text
+Expo mobile app
+  ├── Zustand feature stores
+  ├── Firebase Auth ── Firestore
+  ├── Cloudinary uploads
+  ├── SQLite cache + pending sync intents
+  ├── Local study reminders
+  └── Authenticated Express API ── Gemini
 ```
 
-- **Presentation layer:** screens, navigation, reusable components,
-  accessibility, UI states.
-- **Feature/state layer:** study-item operations, quiz flows, plan editing,
-  validation, Zustand stores.
-- **Cloud layer:** Firebase Authentication, Firestore records, uploaded files
-  (accessed directly from the client via the Firebase JS SDK).
-- **AI backend:** verifies Firebase ID tokens, enforces limits, keeps secrets
-  server-side, validates requests and responses, returns structured output.
-- **Local layer:** selected cached data and drafts in SQLite.
-- **Device layer:** camera and image capture, file selection, local reminders.
+The app and backend code are implemented in this repository. Live cloud use
+still depends on provisioning Firebase (including its default Firestore
+database and Storage bucket), publishing the checked-in rules, configuring
+Cloudinary, and running the backend with Firebase Admin and Gemini credentials.
 
-## Decision: direct Firebase client + AI-only backend
+## Trust boundaries
 
-Per the user decision and the proposal's framing, the mobile app uses the
-Firebase JS SDK directly for Auth, Firestore, and Storage. The Express backend
-is used **only** for Gemini AI calls and Firebase ID-token verification. The
-Firestore/Storage security rules are therefore the client-side enforcement
-boundary (documented, not yet created).
+- Firebase client configuration is public; provider keys and Admin credentials
+  remain on the backend.
+- Firestore and Storage rules limit access to authenticated owners.
+- The backend verifies Firebase ID tokens, validates request bodies, applies
+  rate limits, and validates generated AI output.
+- The mobile app keeps selected data and pending changes in a per-user local
+  cache; cloud synchronization can only be confirmed against a configured
+  project.
 
-## Backend hosting
-
-Default: a free-tier Node.js host (proposal §7). Firebase Cloud Functions is
-an alternative that may require the paid Blaze plan. No hosting is configured
-or provisioned during this setup.
-
-See `docs/architecture/data-model.md` for the planned schema.
+See [data-model.md](./data-model.md), [API routes](../api-structure.md), and
+[security.md](../security.md) for details.

@@ -1,10 +1,16 @@
 import { create } from 'zustand';
 
 import * as quizApi from '../services/api/quiz';
+import { saveQuizAttempt as persistQuizAttempt } from '../services/quizAttempts';
+import { makeQuizAttemptId } from '../services/firebase/quizAttempts';
 
 export const useQuizStore = create((set, get) => ({
   quiz: null,
   title: '',
+  quizRunId: null,
+  answers: [],
+  attemptSaveState: 'idle',
+  savedAttempt: null,
   status: 'idle', // idle | loading | success | error
   error: null,
   currentIndex: 0,
@@ -21,9 +27,14 @@ export const useQuizStore = create((set, get) => ({
     });
     try {
       const quiz = await quizApi.generateQuiz({ content, files, topic, difficulty, count });
+      const quizRunId = makeQuizAttemptId();
       set({
         quiz,
         title: quiz.title || 'AI Quiz',
+        quizRunId,
+        answers: [],
+        attemptSaveState: 'idle',
+        savedAttempt: null,
         status: 'success',
         currentIndex: 0,
         selectedIndex: null,
@@ -42,7 +53,7 @@ export const useQuizStore = create((set, get) => ({
   },
 
   selectOption: (index) => {
-    const { quiz, currentIndex, answered, selectedIndex, score } = get();
+    const { quiz, currentIndex, answered, selectedIndex, score, answers } = get();
     if (!quiz || answered || selectedIndex != null) {
       return;
     }
@@ -52,7 +63,49 @@ export const useQuizStore = create((set, get) => ({
       selectedIndex: index,
       answered: true,
       score: isCorrect ? score + 1 : score,
+      answers: [...answers, {
+        questionIndex: currentIndex,
+        question: current.question,
+        selectedIndex: index,
+        selectedAnswer: current.options[index],
+        correctIndex: current.correctIndex,
+        correctAnswer: current.options[current.correctIndex],
+        isCorrect,
+      }],
     });
+  },
+
+  saveCompletedAttempt: async (ownerUid) => {
+    const state = get();
+    if (!ownerUid) throw new Error('Sign in to save your quiz result.');
+    if (!state.quiz || state.answers.length !== state.quiz.questions.length) {
+      throw new Error('Finish the quiz before saving your result.');
+    }
+    if (state.attemptSaveState === 'saved' || state.attemptSaveState === 'pending') {
+      return state.savedAttempt;
+    }
+    if (state.attemptSaveState === 'saving') return null;
+
+    set({ attemptSaveState: 'saving' });
+    try {
+      const attempt = await persistQuizAttempt({
+        attemptId: state.quizRunId,
+        quizId: state.quizRunId,
+        ownerUid,
+        title: state.title || state.quiz.title,
+        topic: state.lastInput?.topic || state.title || state.quiz.title,
+        difficulty: state.lastInput?.difficulty || 'medium',
+        score: state.score,
+        total: state.quiz.questions.length,
+        answers: state.answers,
+      });
+      const attemptSaveState = attempt.pendingSync ? 'pending' : 'saved';
+      set({ attemptSaveState, savedAttempt: attempt });
+      return attempt;
+    } catch (error) {
+      set({ attemptSaveState: 'error' });
+      throw error;
+    }
   },
 
   nextQuestion: () => {
@@ -69,6 +122,10 @@ export const useQuizStore = create((set, get) => ({
     set({
       quiz: null,
       title: '',
+      quizRunId: null,
+      answers: [],
+      attemptSaveState: 'idle',
+      savedAttempt: null,
       status: 'idle',
       error: null,
       currentIndex: 0,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,7 @@ import { CopilotCard } from '../../src/features/dashboard/CopilotCard';
 import { DailyTargetCard } from '../../src/features/dashboard/DailyTargetCard';
 import { QuickActions } from '../../src/features/dashboard/QuickActions';
 import { RecentMaterials } from '../../src/features/dashboard/RecentMaterials';
+import { RecentQuizCard } from '../../src/features/dashboard/RecentQuizCard';
 import { quickActions } from '../../src/data/mockData';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
@@ -18,6 +19,7 @@ import { useNotesStore } from '../../src/stores/notesStore';
 import { useAiStore } from '../../src/stores/aiStore';
 import { formatBytes, pluralize } from '../../src/utils/format';
 import { toDate } from '../../src/utils/datetime';
+import { loadQuizAttempts } from '../../src/services/quizAttempts';
 
 const GOAL_NOTES = 10;
 
@@ -55,6 +57,7 @@ export default function HomeScreen() {
   const { user } = useAuthStore();
   const { notes, load: loadNotes } = useNotesStore();
   const { loadSummaries } = useAiStore();
+  const [quizAttemptState, setQuizAttemptState] = useState({ ownerUid: null, attempt: null });
 
   const firstName = (user?.displayName ?? user?.email ?? 'Student').split(' ')[0] || 'Student';
   const today = new Date().toLocaleDateString(undefined, {
@@ -69,6 +72,20 @@ export default function HomeScreen() {
       loadSummaries(user.uid);
     }
   }, [user?.uid, loadNotes, loadSummaries]);
+
+  useEffect(() => {
+    let active = true;
+    if (user?.uid) {
+      loadQuizAttempts(user.uid)
+        .then((attempts) => {
+          if (active) setQuizAttemptState({ ownerUid: user.uid, attempt: attempts[0] ?? null });
+        })
+        .catch(() => {});
+    }
+    return () => { active = false; };
+  }, [user?.uid]);
+
+  const latestQuizAttempt = quizAttemptState.ownerUid === user?.uid ? quizAttemptState.attempt : null;
 
   const latestNote = notes[0];
   const copilotPrompt = latestNote
@@ -142,6 +159,11 @@ export default function HomeScreen() {
         <DailyTargetCard
           target={{ percent, done, goal: GOAL_NOTES, remaining }}
           streakDays={streakDays}
+        />
+
+        <RecentQuizCard
+          attempt={latestQuizAttempt}
+          onPress={() => router.push('/(tabs)/progress')}
         />
 
         <SectionHeader title="Quick Workflows" action="INSTANT ACTIONS" />

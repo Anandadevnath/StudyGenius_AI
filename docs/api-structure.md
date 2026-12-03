@@ -1,118 +1,47 @@
-# API Structure
+# Backend API
 
-> **Status:** `GET /api/health`, `GET /api/auth/me`, and `POST /api/ai/summary`
-> are implemented. Quiz and plan endpoints are planned.
+The mobile app sends AI requests to the Express backend. AI routes require a
+Firebase ID token and are rate-limited. Request and response shapes are
+validated before the app uses generated content.
 
-## Base URL
-
-- Local: `http://localhost:4000` (configurable via `PORT`).
-- The mobile client reads it from `EXPO_PUBLIC_API_BASE_URL`.
-
-## Implemented today
-
-| Method | Path | Auth | Response |
-| --- | --- | --- | --- |
-| GET | `/api/health` | none | `200 { status: "ok", service, timestamp }` |
-| GET | `/api/auth/me` | Firebase ID token | `200 { user: { uid, email } }`; `401` when unauthenticated |
-| POST | `/api/ai/summary` | Firebase ID token | `200 { summary: { title, executiveSummary, keyPoints[], definition? } }`; `400` validation; `401` auth; `429` rate limit; `502` AI errors |
-| GET | `/` | none | `200 { service, docs }` |
-| * | `/api/*` (unknown) | none | `404 { error: { status, message } }` |
-
-All responses are JSON. Errors follow `{ error: { status, message } }`.
-
-`GET /api/auth/me` is an authenticated probe that exercises the ID-token
-verification path end to end without exposing a feature. It returns `401` for
-a missing, malformed, invalid or expired token, and `500` (without secrets)
-when the Admin SDK is misconfigured.
-
-`POST /api/ai/summary` generates a structured summary from study content.
-Request body (Zod-validated):
-```json
-{
-  "title": "optional, max 200 chars",
-  "content": "required, 1-50000 chars",
-  "style": "optional: 'concise' | 'comprehensive'"
-}
-```
-Response body:
-```json
-{
-  "summary": {
-    "title": "string",
-    "executiveSummary": "string",
-    "keyPoints": [{ "n": 1, "title": "string", "body": "string", "chips?": "string[]", "formula?": "string" }],
-    "definition?": { "term": "string", "body": "string" }
-  }
-}
-```
-Rate limit: `AI_RATE_LIMIT_MAX` requests per `AI_RATE_LIMIT_WINDOW_MS` (default 20/10min).
-
-## Planned endpoints (not implemented)
+## Routes
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| POST | `/api/ai/quiz` | Firebase ID token | Generate a multiple-choice quiz. |
-| POST | `/api/ai/plan` | Firebase ID token | Suggest a study plan. |
+| `GET` | `/api/health` | No | Backend health check |
+| `GET` | `/api/auth/me` | Yes | Verify a Firebase ID token |
+| `POST` | `/api/ai/summary` | Yes | Generate a structured summary |
+| `POST` | `/api/ai/quiz` | Yes | Generate a multiple-choice quiz |
+| `POST` | `/api/ai/transcribe` | Yes | Transcribe a short audio recording |
+| `POST` | `/api/ai/plan` | Yes | Suggest dated revision sessions for supplied topics and constraints |
 
-These routes will be mounted under `/api` and guarded by the auth middleware
-(`src/middleware/auth.js`, which now verifies Firebase ID tokens), rate
-limiting (`src/middleware/rateLimit.js`), and Zod input validation
-(`src/validators/`).
+All errors use `{ "error": { "status": number, "message": string } }`.
+Provider keys, Firebase credentials, and internal stack traces are not returned
+to the mobile client.
 
-## Conventions
+## Study-plan request
 
-- **Auth**: `Authorization: Bearer <Firebase ID token>`; the backend verifies
-  it and derives the user UID.
-- **Validation**: request bodies validated with Zod; AI responses validated
-  before returning.
-- **Errors**: centralized in `src/middleware/errorHandler.js`; production
-  responses never leak stack traces or secrets.
-- **Rate limits**: applied to the whole `/api` surface; AI endpoints will be
-  stricter.
-
-## Code map
-
-| Concern | Location |
-| --- | --- |
-| App factory | `apps/backend/src/app.js` |
-| Server/listener | `apps/backend/src/server.js` |
-| Routes | `apps/backend/src/routes/` |
-| Controllers | `apps/backend/src/controllers/` |
-| Services (Gemini) | `apps/backend/src/services/` |
-| Validators | `apps/backend/src/validators/` |
-| Middleware | `apps/backend/src/middleware/` |
-
-## Request/Response examples
-
-**Request:**
-```bash
-curl -X POST http://localhost:4000/api/ai/summary \
-  -H "Authorization: Bearer <Firebase_ID_token>" \
-  -H "Content-Type: application/json" \
-  -d '{"content":"Raft is a consensus algorithm...", "style":"concise"}'
-```
-
-**Success (200):**
 ```json
 {
-  "summary": {
-    "title": "Raft Consensus Overview",
-    "executiveSummary": "Raft ensures consistency...",
-    "keyPoints": [
-      { "n": 1, "title": "Leader Election", "body": "Randomized timeouts prevent split votes...", "chips": ["150-300ms", "heartbeat"] },
-      { "n": 2, "title": "Log Replication", "body": "Majority quorum commits entries...", "formula": "Q = ⌊N/2⌋ + 1" }
-    ],
-    "definition": { "term": "Quorum", "body": "Majority subset (N/2+1) ensuring consistency..." }
-  }
+  "topics": ["Cell structure", "Genetics"],
+  "startDate": "2026-12-04",
+  "examDate": "2026-12-18",
+  "availableMinutesPerDay": 90
 }
 ```
 
-**Validation error (400):**
-```json
-{ "error": { "status": 400, "message": "content: Study content is required." } }
-```
+The backend returns `{ "plan": { "sessions": [...] } }`. Each session has a
+`date`, `title`, `topic`, and `durationMinutes`. Dates/topics and total daily
+minutes are checked against the request. The app lets the user edit or remove
+suggestions before saving them as planner sessions.
 
-**AI rate limited (429):**
-```json
-{ "error": { "status": 429, "message": "Too many AI requests. Please wait a moment and try again." } }
-```
+## Authentication and limits
+
+- Send `Authorization: Bearer <Firebase_ID_token>`.
+- All `/api/ai/*` calls share the configured AI rate limiter.
+- Gemini calls use a backend timeout, limited retries for transient errors,
+  and a fallback model for temporary service failures.
+- Production must use HTTPS and a specific CORS allowlist.
+
+See the validators, controllers, and service code under
+[`apps/backend/src`](../apps/backend/src) for field-level limits.

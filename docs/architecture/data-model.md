@@ -1,67 +1,76 @@
-# Data Model (planned — NOT implemented)
+# StudyGenius AI data model
 
-> **Status:** Documentation only. No Firestore collections, security rules,
-> or data-access code exist yet. This records the proposal's planned schema
-> (Section 10) so implementation can follow it later.
+This document describes the current client and cloud record shapes. Firebase
+services must be provisioned and the rules in the repository published before
+cloud-backed flows can be verified end to end.
 
-## Overview
+## Cloud records
 
-All user-owned documents are scoped to the authenticated user's UID. Every
-document carries `ownerUid`, which keeps Firestore security rules simple:
+All user-owned records include `ownerUid`; queries are scoped to the signed-in
+Firebase UID. Firestore rules are maintained in [`../../firestore.rules`](../../firestore.rules).
 
+| Collection | Document ID | Main fields | Owner rule |
+| --- | --- | --- | --- |
+| `users` | Firebase UID | `uid`, `displayName`, `email`, `createdAt`, profile metadata | Document ID must equal signed-in UID |
+| `notes` | generated note ID | `ownerUid`, `title`, `filePath`, `downloadUrl`, `fileType`, `size`, `status`, timestamps | `ownerUid` must equal signed-in UID |
+| `summaries` | generated summary ID | `ownerUid`, `title`, `summaryData`, `createdAt` | `ownerUid` must equal signed-in UID |
+| `quizzes` | generated quiz ID | `ownerUid`, `title`, `questions`, `createdAt` | `ownerUid` must equal signed-in UID |
+| `quizAttempts` | generated attempt ID | `ownerUid`, `quizId`, `answers`, `score`, `completedAt` | `ownerUid` must equal signed-in UID |
+| `planner_sessions` | generated session ID | `ownerUid`, `title`, `subject`, `topic`, `date`, `startTime`, `endTime`, `done`, `remind`, timestamps | `ownerUid` must equal signed-in UID |
+
+AI study-plan suggestions are validated by the backend, reviewed in the app,
+then saved as ordinary `planner_sessions`. They are not persisted as a separate
+AI plan document. Notifications are scheduled locally on the device; they are
+not stored as Firestore `reminders` documents.
+
+## File storage
+
+Study files are uploaded to Cloudinary under `notes/<ownerUid>/<noteId>`.
+Firestore stores the stable metadata and download URL. The configured upload
+preset must restrict allowed formats and size; client checks alone are not a
+security boundary.
+
+## Local records
+
+SQLite caches note and planner records, pending upload/session changes, and
+deletion intents. The database is scoped by UID; sign-out must not expose one
+user's cached records to another account. UI preferences (summary style and
+daily reminder preference) are stored in AsyncStorage using a UID-specific
+key. Local notification IDs are device-local and may need reconciliation after
+reinstall or permission changes.
+
+## Main relationships and queries
+
+```text
+Firebase user
+ ├── notes ── summaries
+ │         └── quizzes ── quizAttempts
+ └── planner_sessions
 ```
-resource.data.ownerUid == request.auth.uid
+
+```mermaid
+erDiagram
+    USER ||--o{ NOTE : owns
+    USER ||--o{ SUMMARY : owns
+    USER ||--o{ QUIZ : owns
+    USER ||--o{ QUIZ_ATTEMPT : records
+    USER ||--o{ PLANNER_SESSION : plans
+    NOTE ||--o{ SUMMARY : summarizes
+    NOTE ||--o{ QUIZ : supplies
+    QUIZ ||--o{ QUIZ_ATTEMPT : attempted
 ```
 
-Data is stored in **top-level collections** (not deep subcollections) so
-cross-cutting queries stay simple — e.g. listing all quiz attempts for the
-progress screen without traversing each quiz. Quiz questions are embedded as
-an array of maps inside the quiz document because they are always read with
-the quiz and never queried individually.
+- Notes are listed by owner and creation time, with pagination.
+- Summaries and quizzes are associated with source notes when available.
+- Quiz attempts are listed by owner and completion time for progress reporting.
+- Planner sessions are listed by owner and scheduled date.
 
-## Collections
+## Security and lifecycle
 
-| Collection | Fields (type) |
-| --- | --- |
-| `users` | `uid` (string), `displayName` (string), `email` (string), `theme` (string), `createdAt` (timestamp) |
-| `notes` | `noteId` (string), `ownerUid` (string), `title` (string), `filePath` (string), `fileType` (string), `createdAt` (timestamp), `status` (string) |
-| `summaries` | `summaryId` (string), `ownerUid` (string), `noteId` (string, ref), `content` (string), `createdAt` (timestamp) |
-| `quizzes` | `quizId` (string), `ownerUid` (string), `noteId` (string, ref), `topic` (string), `difficulty` (string), `questions` (array of maps), `createdAt` (timestamp) |
-| `quizAttempts` | `attemptId` (string), `ownerUid` (string), `quizId` (string, ref), `answers` (array), `score` (number), `completedAt` (timestamp) |
-| `studyPlans` | `planId` (string), `ownerUid` (string), `examDate` (timestamp), `topics` (array of strings), `tasks` (array of maps), `createdAt` (timestamp), `updatedAt` (timestamp) |
-| `reminders` | `reminderId` (string), `ownerUid` (string), `title` (string), `scheduledAt` (timestamp), `enabled` (boolean) |
-
-## Relationships
-
-```
-                    USERS (uid, email, theme)
-                      │
-     ┌────────────────┼─────────────────┬───────────────┐
-  NOTES           STUDY PLANS        REMINDERS
-  noteId,        planId, tasks,     reminderId,
-  ownerUid,      ownerUid           scheduledAt
-  filePath
-     │
-     ├── SUMMARIES (summaryId, noteId, content)
-     └── QUIZZES (quizId, noteId, questions)
-              │
-              └── QUIZ ATTEMPTS (attemptId, quizId, ownerUid, score)
-```
-
-## Planned queries
-
-- Notes for the current user, ordered by `createdAt`, with pagination.
-- Summaries and quizzes for a given `noteId`.
-- Quiz attempts for the current user, ordered by `completedAt`.
-- Study plans for the current user, ordered by `examDate`.
-- Enabled reminders for the current user.
-
-## Security (planned)
-
-- Firestore rules require authentication and enforce user ownership for reads
-  and writes.
-- Storage rules restrict access to each user's files and validate allowed
-  paths and file limits where supported.
-- The backend verifies Firebase ID tokens before accepting AI requests.
-- API secrets and service-account credentials must never be in the mobile
-  bundle or committed to Git.
+- Firestore client rules require authentication and prevent changing ownership.
+- Cloudinary paths are namespaced by Firebase UID; production preset settings
+  must be reviewed before release.
+- The Express backend verifies Firebase ID tokens and never returns provider
+  credentials.
+- Account deletion and remote file/record cleanup still need a documented,
+  tested product flow before release.

@@ -2,7 +2,7 @@
   "name": "backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Secure AI backend for StudyGenius AI: verifies Firebase ID tokens and brokers Google Gemini requests. PLACEHOLDER foundation only.",
+  "description": "Secure AI backend for StudyGenius AI: verifies Firebase ID tokens and brokers Gemini summaries, quizzes, transcriptions, and study-plan suggestions.",
   "type": "commonjs",
   "main": "src/server.js",
   "scripts": {

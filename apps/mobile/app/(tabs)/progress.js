@@ -12,11 +12,13 @@ import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { StatTile } from '../../src/features/progress/StatTile';
 import { WeeklyChart } from '../../src/features/progress/WeeklyChart';
 import { MasteryRow } from '../../src/features/progress/MasteryRow';
+import { QuizHistory } from '../../src/features/progress/QuizHistory';
 import { buildProgressData } from '../../src/features/progress/progressUtils';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { usePlannerStore } from '../../src/stores/plannerStore';
+import { loadQuizAttempts } from '../../src/services/quizAttempts';
 
 const STAT_ROUTES = {
   time: '/(tabs)/planner',
@@ -57,6 +59,8 @@ export default function ProgressScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
   const [refreshing, setRefreshing] = useState(false);
+  const [quizAttempts, setQuizAttempts] = useState([]);
+  const [quizAttemptsLoading, setQuizAttemptsLoading] = useState(false);
 
   const notes = useNotesStore((state) => state.notes);
   const loadNotes = useNotesStore((state) => state.load);
@@ -74,9 +78,16 @@ export default function ProgressScreen() {
 
   const refresh = useCallback(async () => {
     if (!ownerUid) return;
-    await withRefreshDeadline(Promise.all([loadNotes(ownerUid), loadPlanner(ownerUid)])).catch(
-      () => {},
-    );
+    setQuizAttemptsLoading(true);
+    const attemptsPromise = loadQuizAttempts(ownerUid)
+      .then(setQuizAttempts)
+      .catch(() => {})
+      .finally(() => setQuizAttemptsLoading(false));
+    await withRefreshDeadline(Promise.all([
+      loadNotes(ownerUid),
+      loadPlanner(ownerUid),
+      attemptsPromise,
+    ])).catch(() => {});
   }, [ownerUid, loadNotes, loadPlanner]);
 
   useFocusEffect(
@@ -179,6 +190,8 @@ export default function ProgressScreen() {
             />
           ))}
         </View>
+
+        <QuizHistory attempts={quizAttempts} loading={quizAttemptsLoading} onRetry={onRefresh} />
 
         <WeeklyChart data={data.weekly} />
 

@@ -2,11 +2,10 @@
 
 Expo SQLite offline cache and draft persistence (proposal §11.1).
 
-- `cache.js` — cache service: `cacheNotes`, `getCachedNotes`,
-  `addPendingUpload`, `getPendingUploads`, `removePendingUpload`,
-  `clearUserCache`, `clearAllCache`. The DB handle is lazily opened and can be
-  injected for tests (`_setCacheDb`).
+- `cache.js` — cache service for notes and planner sessions, pending uploads,
+  and durable note/summary/planner deletion intents. The DB handle is lazily
+  opened and can be injected for tests (`_setCacheDb`).
 
-Schema and migrations live in `src/database/schema.js`. Only selected data is
-cached — note metadata and pending (draft) uploads — never the whole dataset.
-Firestore remains the source of truth.
+Schema and migrations live in `src/database/schema.js`. Only selected
+user-scoped data and pending operations are cached, not the full Firestore
+dataset. Firestore remains the source of truth when available.

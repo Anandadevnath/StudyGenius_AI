@@ -5,6 +5,8 @@
   - `adaptive-icon.png` (1024×1024) — Android adaptive foreground (transparent).
   - `favicon.png` (196×196) — web browser tab.
 - `images/splash.png` (1242×2436) — launch/splash screen.
+- `images/feature-graphic.png` (1024×500) — project feature graphic for
+  presentation/release materials.
 - `fonts/` — Plus Jakarta Sans and Inter (variable TTFs, proposal §12.6),
   loaded in the root layout via `expo-font`.
 

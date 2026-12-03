@@ -1,12 +1,13 @@
 # Firebase Setup
 
-> **Status:** manual steps, not performed during scaffolding. No cloud
-> resources exist. Nothing below is automated.
+> **Status:** Firebase client and Admin integrations are implemented. The app
+> has previously logged that the project's default Firestore database does
+> not exist, so cloud persistence must be confirmed in Firebase Console.
 
 ## 1. Create the Firebase project
 
-1. In the [Firebase console](https://console.firebase.google.com), create a
-   project (free **Spark** plan to start).
+1. In the [Firebase console](https://console.firebase.google.com), open the
+   configured project or create one if it does not exist.
 2. Register a **Web app** (`</>`), and copy the client config values:
    `apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`,
    `appId`.
@@ -29,15 +30,16 @@ These six values are **public client configuration** — safe in the app bundle.
 ## 3. Enable services
 
 - **Authentication**: enable the Email/Password provider (proposal §5.1).
-- **Cloud Firestore**: create a database (start in production mode; add rules
-  later).
-- **Storage**: enable it and note the bucket name.
+- **Cloud Firestore**: create the default database if it is missing, select a
+  region, and publish `firestore.rules` from this repository.
+- **Firebase Storage**: study-file uploads currently use Cloudinary. Enable
+  Firebase Storage only if another feature needs it or uploads are migrated.
 
 ## 4. Security rules
 
-Rules are the real boundary because the app talks to Firestore/Storage directly.
-The rules live in the repository and enforce authentication plus `ownerUid`
-ownership:
+Firestore rules are the real boundary because the app uses the Firebase client
+SDK directly. The Storage rules apply only to Firebase Storage; the current
+study-file upload path is Cloudinary.
 
 - [`firestore.rules`](../firestore.rules) — all seven collections; reads/writes
   require `resource.data.ownerUid == request.auth.uid` (creates require
@@ -55,7 +57,7 @@ Apply them with **either**:
    ```bash
    npm install -g firebase-tools
    firebase login
-   firebase deploy --only firestore:rules,storage:rules --project study-ai-15805
+   firebase deploy --only firestore:rules,storage:rules --project <your-project-id>
    ```
    (`firebase.json` at the repo root already points at both rule files.)
 
@@ -81,5 +83,5 @@ backend plan.
 
 ## Data model
 
-The planned collections are documented (not implemented) in
+Current record shapes and owner fields are documented in
 [architecture/data-model.md](./architecture/data-model.md).

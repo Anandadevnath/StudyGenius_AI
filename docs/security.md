@@ -3,8 +3,9 @@
 See also the root [`SECURITY.md`](../SECURITY.md). This page summarizes the
 security model and where it lives in the code.
 
-> **Status:** foundation only. Rules and token verification are documented and
-> stubbed, not enforced yet.
+> **Status:** implementation files are present. Firebase rules and backend
+> credentials still need to be deployed/configured in the target project before
+> production enforcement is proven.
 
 ## Principles
 
@@ -37,20 +38,25 @@ security model and where it lives in the code.
 ## Authentication and authorization
 
 - Firebase Authentication only — passwords are never stored directly.
-- Firestore/Storage rules require auth and `ownerUid` ownership:
+- Firestore rules require auth and `ownerUid` ownership:
   `resource.data.ownerUid == request.auth.uid`. The mobile stores and services
   always write `ownerUid` and scope reads to the signed-in user.
-- Storage files live under `notes/<uid>/...`; the given owner UID bounds access.
+- Study files currently upload to Cloudinary under `notes/<uid>/...`. The
+  `storage.rules` file applies to Firebase Storage only and is not the active
+  study-file upload boundary unless the implementation is migrated.
 - The backend verifies the Firebase ID token before accepting AI requests.
 - See [firebase-setup.md](./firebase-setup.md) for rule drafts.
 
-## Backend hardening (planned)
+## Backend hardening
 
-- Verify ID tokens; apply rate limits (whole API now, stricter for AI later).
+- Verify ID tokens; apply rate limits (whole API and AI routes).
 - Validate inputs and AI response schemas with Zod.
 - HTTPS only in production; avoid logging private study content (the logger
   redacts auth headers and key fields).
 - Return clear errors without secrets or stack traces.
+- Before production, verify the deployed Firebase rules, Cloudinary unsigned
+  preset restrictions, account/file deletion behavior, and live endpoint
+  configuration.
 
 ## Git hygiene
 

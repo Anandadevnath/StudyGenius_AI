@@ -54,6 +54,21 @@ export const SCHEMA_STATEMENTS = [
    );`,
   `CREATE INDEX IF NOT EXISTS idx_cached_planner_owner
      ON cached_planner_sessions (ownerUid, date, startTime);`,
+  `CREATE TABLE IF NOT EXISTS cached_quiz_attempts (
+     attemptId TEXT PRIMARY KEY NOT NULL,
+     ownerUid TEXT NOT NULL,
+     title TEXT,
+     topic TEXT,
+     difficulty TEXT,
+     score INTEGER DEFAULT 0,
+     total INTEGER DEFAULT 0,
+     answersJson TEXT,
+     completedAt TEXT,
+     pendingSync INTEGER DEFAULT 0,
+     cachedAt TEXT NOT NULL
+   );`,
+  `CREATE INDEX IF NOT EXISTS idx_cached_quiz_attempts_owner
+     ON cached_quiz_attempts (ownerUid, completedAt DESC);`,
   // Deletion intents survive restarts and sign-outs until Firestore confirms
   // them, so a stale remote copy cannot bring a deleted session back.
   `CREATE TABLE IF NOT EXISTS planner_deletions (

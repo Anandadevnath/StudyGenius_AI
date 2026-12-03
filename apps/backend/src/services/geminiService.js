@@ -3,8 +3,10 @@
 const { getGeminiConfig, getGeminiClient } = require('../config/gemini');
 const { buildSummaryPrompt } = require('../prompts/summary');
 const { buildQuizPrompt } = require('../prompts/quiz');
+const { buildStudyPlanPrompt } = require('../prompts/studyPlan');
 const { summaryResponseSchema } = require('../validators/summary');
 const { quizResponseSchema } = require('../validators/quiz');
+const { studyPlanResponseSchema } = require('../validators/studyPlan');
 const { loadQuizFiles } = require('./fileContent');
 const logger = require('../utils/logger');
 
@@ -202,9 +204,41 @@ async function generateTranscription({ audioBase64, mimeType, language }) {
   return transcript.trim();
 }
 
-async function generateStudyPlan(_input) {
-  getGeminiConfig();
-  throw new Error('Gemini study-plan generation is not implemented yet.');
+async function generateStudyPlan(input) {
+  const prompt = buildStudyPlanPrompt(input);
+  const response = await callGemini([{ text: prompt }], 0.4, 4096);
+  const plan = parseJsonResponse(response, studyPlanResponseSchema, 'study plan');
+  const topicSet = new Set(input.topics);
+  const dailyTotals = new Map();
+
+  for (const session of plan.sessions) {
+    if (session.date < input.startDate || session.date > input.examDate || !topicSet.has(session.topic)) {
+      throw new AiServiceError(
+        'The AI service returned a study plan outside your requested topics or dates. Please try again.',
+        502,
+        'AI_PLAN_OUT_OF_SCOPE',
+      );
+    }
+    const total = (dailyTotals.get(session.date) ?? 0) + session.durationMinutes;
+    dailyTotals.set(session.date, total);
+    if (total > input.availableMinutesPerDay) {
+      throw new AiServiceError(
+        'The AI service returned a study plan above your daily time limit. Please try again.',
+        502,
+        'AI_PLAN_OVER_DAILY_LIMIT',
+      );
+    }
+  }
+
+  const scheduledTopics = new Set(plan.sessions.map((session) => session.topic));
+  if (input.topics.some((topic) => !scheduledTopics.has(topic))) {
+    throw new AiServiceError(
+      'The AI service did not schedule every topic. Please try again.',
+      502,
+      'AI_PLAN_MISSING_TOPIC',
+    );
+  }
+  return plan;
 }
 
 module.exports = { generateSummary, generateQuiz, generateTranscription, generateStudyPlan, AiServiceError };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -74,9 +74,12 @@ export default function QuizScreen() {
     selectedIndex,
     answered,
     score,
+    quizRunId,
+    attemptSaveState,
     generateQuiz,
     selectOption,
     nextQuestion,
+    saveCompletedAttempt,
     reset,
   } = useQuizStore();
 
@@ -85,6 +88,21 @@ export default function QuizScreen() {
   const [difficulty, setDifficulty] = useState('medium');
   const [count, setCount] = useState(5);
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const savedAttemptForRunRef = useRef(null);
+  const quizIsFinished = Boolean(quiz && answered && currentIndex === quiz.questions.length - 1);
+
+  useEffect(() => {
+    if (!quizIsFinished || !user?.uid || !quizRunId || savedAttemptForRunRef.current === quizRunId) return;
+    savedAttemptForRunRef.current = quizRunId;
+    saveCompletedAttempt(user.uid).then((attempt) => {
+      showToast(attempt?.pendingSync
+        ? { tone: 'info', title: 'Result saved on this device', message: 'It will sync to your account when the connection returns.' }
+        : { tone: 'success', title: 'Quiz result saved', message: 'Your score is now included in Progress.' });
+    }).catch((error) => {
+      savedAttemptForRunRef.current = null;
+      showToast({ tone: 'error', title: 'Result not saved', message: error?.message || 'Try again from your results.' });
+    });
+  }, [quizIsFinished, user?.uid, quizRunId, saveCompletedAttempt, showToast]);
 
   const handleGenerate = useCallback(async () => {
     Keyboard.dismiss();
@@ -419,6 +437,15 @@ export default function QuizScreen() {
             label={percent >= 80 ? 'Excellent' : percent >= 50 ? 'Good effort' : 'Keep practicing'}
             tone={percent >= 80 ? 'success' : 'warning'}
           />
+          <Text variant="labelSm" color={colors.textMuted}>
+            {attemptSaveState === 'saving'
+              ? 'Saving your result…'
+              : attemptSaveState === 'pending'
+                ? 'Saved on this device; waiting to sync'
+                : attemptSaveState === 'saved'
+                  ? 'Result saved to Progress'
+                  : 'Your quiz result will be saved automatically'}
+          </Text>
           <View style={styles.errorActions}>
             <Button
               variant="secondary"

@@ -1,6 +1,14 @@
-# screenshots/
+# App screenshots
 
-App screenshots for the README and final report (proposal §21).
+Save at least three unedited screenshots captured from a running build here:
 
-PLACEHOLDER — empty. At least three screenshots of the implemented app are
-captured in a later phase, from the running application (not mockups).
+1. Dashboard with real account activity.
+2. A generated summary or completed quiz result.
+3. Planner or Progress with saved sessions/results.
+
+Use real app screens and test data. Do not present Figma/Stitch mockups as
+implemented-app screenshots. Add the device/build information and dates to the
+testing report after capture.
+
+Screenshots are still required; no running-device capture was available from
+this workspace.

@@ -22,6 +22,7 @@ import { ProgressBar } from '../../src/components/ProgressBar';
 import { WeekStrip } from '../../src/features/planner/WeekStrip';
 import { SessionCard } from '../../src/features/planner/SessionCard';
 import { TimeField } from '../../src/features/planner/TimeField';
+import { StudyPlanGeneratorModal } from '../../src/features/planner/StudyPlanGeneratorModal';
 import {
   usePlannerStore,
   selectFocus,
@@ -112,6 +113,7 @@ export default function PlannerScreen() {
   const [formRemind, setFormRemind] = useState(false);
   const [formErrors, setFormErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [planGeneratorVisible, setPlanGeneratorVisible] = useState(false);
   const formScrollRef = useRef(null);
 
   const clearFormError = useCallback((field) => {
@@ -250,6 +252,21 @@ export default function PlannerScreen() {
     },
     [ownerUid, updateSession, showToast],
   );
+
+  const handleSaveSuggestedSessions = useCallback(async (suggestedSessions) => {
+    if (!user?.uid) throw new Error('Sign in to save your study plan.');
+    const savedSessions = [];
+    for (const session of suggestedSessions) {
+      await addSession({ ownerUid: user.uid, session });
+      savedSessions.push(session);
+    }
+    if (savedSessions[0]?.date) selectDate(savedSessions[0].date);
+    showToast({
+      tone: 'success',
+      title: 'Study plan saved',
+      message: `${savedSessions.length} editable sessions were added to your planner.`,
+    });
+  }, [user, addSession, selectDate, showToast]);
 
   const handleSelectDay = useCallback(
     (key) => {
@@ -625,6 +642,12 @@ export default function PlannerScreen() {
         )}
 
         <Button label="Add Study Session" icon="add-circle-outline" onPress={openAddModal} />
+        <Button
+          label="Build a Study Plan with AI"
+          icon="sparkles"
+          variant="secondary"
+          onPress={() => setPlanGeneratorVisible(true)}
+        />
 
         <Card style={[styles.rec, { backgroundColor: colors.primarySoft }]}>
           <View style={[styles.recIcon, { backgroundColor: colors.primary }]}>
@@ -642,6 +665,11 @@ export default function PlannerScreen() {
       </ScrollView>
 
       {renderAddModal()}
+      <StudyPlanGeneratorModal
+        visible={planGeneratorVisible}
+        onClose={() => setPlanGeneratorVisible(false)}
+        onSave={handleSaveSuggestedSessions}
+      />
 
       {error && (
         <View style={[styles.errorBanner, { backgroundColor: colors.dangerSoft }]}>
