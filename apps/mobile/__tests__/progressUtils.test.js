@@ -80,6 +80,21 @@ describe('progress utils', () => {
     expect(weekly.bars.at(-1).detail).toContain('1 completed');
   });
 
+  it('charts completed session counts when durations are missing', () => {
+    const sessions = [
+      session({ date: TODAY, done: true, startTime: '', endTime: '' }),
+      session({ date: TODAY, done: true, startTime: '', endTime: '' }),
+    ];
+
+    const weekly = buildWeeklyChart(sessions, TODAY);
+
+    expect(weekly.totalMinutes).toBe(0);
+    expect(weekly.completedCount).toBe(2);
+    expect(weekly.usesMinutes).toBe(false);
+    expect(weekly.sub).toContain('2 sessions completed');
+    expect(weekly.bars.at(-1)).toMatchObject({ hours: '2', value: 1, peak: true });
+  });
+
   it('groups sessions by subject and sorts by completion', () => {
     const sessions = [
       session({ subject: 'Computer Science', done: true }),

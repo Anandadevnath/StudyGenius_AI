@@ -43,24 +43,33 @@ function withTimeout(promise, ms = SESSION_WRITE_TIMEOUT_MS) {
  */
 function mergeSessions(remoteSessions, localSessions, since = 0) {
   const remoteIds = new Set(remoteSessions.map((session) => session.id));
-  const pendingById = new Map(
-    localSessions
-      .filter((session) => session.pendingSync && !deletedSessionIds.has(session.id))
-      .map((session) => [session.id, session]),
-  );
+  const localById = new Map(localSessions.map((session) => [session.id, session]));
   const localOnly = localSessions.filter(
     (session) =>
       !remoteIds.has(session.id) &&
       !deletedSessionIds.has(session.id) &&
-      (session.pendingSync || (since > 0 && toTimestampMillis(session.createdAt) >= since)),
+      (session.pendingSync ||
+        (since > 0 &&
+          (toTimestampMillis(session.createdAt) >= since ||
+            toTimestampMillis(session.updatedAt) >= since))),
   );
 
   return [
     ...localOnly,
     ...remoteSessions
       .filter((session) => !deletedSessionIds.has(session.id))
-      // A pending local edit is newer than the copy the server returned.
-      .map((session) => pendingById.get(session.id) ?? { ...session, pendingSync: false }),
+      .map((session) => {
+        const local = localById.get(session.id);
+        // Prefer a local edit that is still pending or happened after this
+        // request started, so a slow refresh cannot undo it.
+        if (
+          local &&
+          (local.pendingSync || (since > 0 && toTimestampMillis(local.updatedAt) >= since))
+        ) {
+          return local;
+        }
+        return { ...session, pendingSync: false };
+      }),
   ];
 }
 
@@ -359,6 +368,7 @@ export const usePlannerStore = create((set, get) => ({
 
     const id = session.id ?? makeSessionId();
     const date = String(session.date).trim();
+    const now = new Date().toISOString();
     const localSession = {
       id,
       sessionId: id,
@@ -371,7 +381,8 @@ export const usePlannerStore = create((set, get) => ({
       endTime: session.endTime || '',
       done: false,
       remind: Boolean(session.remind),
-      createdAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
       pendingSync: true,
     };
 
@@ -396,7 +407,10 @@ export const usePlannerStore = create((set, get) => ({
     if (!session) return;
 
     const done = !session.done;
-    const next = previous.map((s) => (s.id === sessionId ? { ...s, done } : s));
+    const updatedAt = new Date().toISOString();
+    const next = previous.map((s) =>
+      s.id === sessionId ? { ...s, done, updatedAt, pendingSync: true } : s,
+    );
     set({ sessions: next });
     safeCache(ownerUid, next);
 
@@ -408,12 +422,7 @@ export const usePlannerStore = create((set, get) => ({
       markSessionSynced(ownerUid, sessionId, set, get);
       return { ...session, done, pendingSync: false };
     } catch (_error) {
-      // Keep the completion visible and retry it on the next load.
-      const pending = get().sessions.map((s) =>
-        s.id === sessionId ? { ...s, pendingSync: true } : s,
-      );
-      set({ sessions: pending });
-      safeCache(ownerUid, pending);
+      // The completion is already saved locally; retry it on the next load.
       return { ...session, done, pendingSync: true };
     }
   },
@@ -424,7 +433,11 @@ export const usePlannerStore = create((set, get) => ({
     const session = previous.find((s) => s.id === sessionId);
     if (!session) return;
 
-    const next = previous.map((s) => (s.id === sessionId ? { ...s, ...updates } : s));
+    const next = previous.map((s) =>
+      s.id === sessionId
+        ? { ...s, ...updates, updatedAt: new Date().toISOString(), pendingSync: true }
+        : s,
+    );
     set({ sessions: next });
     safeCache(ownerUid, next);
 
@@ -435,11 +448,6 @@ export const usePlannerStore = create((set, get) => ({
       markSessionSynced(ownerUid, sessionId, set, get);
       return { ...session, ...updates, pendingSync: false };
     } catch (_error) {
-      const pending = get().sessions.map((s) =>
-        s.id === sessionId ? { ...s, pendingSync: true } : s,
-      );
-      set({ sessions: pending });
-      safeCache(ownerUid, pending);
       return { ...session, ...updates, pendingSync: true };
     }
   },

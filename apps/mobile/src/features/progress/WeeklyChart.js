@@ -52,15 +52,17 @@ export function WeeklyChart({ data }) {
               >
                 {bar.hours}
               </Text>
-              <View
-                style={[
-                  styles.bar,
-                  {
-                    height: Math.max(4, 90 * bar.value),
-                    backgroundColor: barColor,
-                  },
-                ]}
-              />
+              <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
+                <View
+                  style={[
+                    styles.bar,
+                    {
+                      height: bar.value > 0 ? Math.max(6, 90 * bar.value) : 0,
+                      backgroundColor: barColor,
+                    },
+                  ]}
+                />
+              </View>
               <Text variant="labelSm" color={isSelected ? colors.primary : colors.textMuted}>
                 {bar.day}
               </Text>
@@ -81,7 +83,11 @@ export function WeeklyChart({ data }) {
           style={styles.detailText}
           numberOfLines={2}
         >
-          {selected ? selected.detail : 'Tap a bar to see that day’s sessions.'}
+          {selected
+            ? selected.detail
+            : data.completedCount > 0
+              ? 'Tap a bar to see that day’s sessions.'
+              : 'No completed sessions in the last 7 days yet.'}
         </Text>
       </View>
     </Card>
@@ -101,10 +107,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
-    height: 130,
+    height: 140,
   },
   barCol: { alignItems: 'center', gap: 6, flex: 1, justifyContent: 'flex-end', height: '100%' },
-  bar: { width: 18, borderRadius: 6 },
+  barTrack: {
+    width: 18,
+    height: 90,
+    borderRadius: 6,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  bar: { width: '100%', borderRadius: 6 },
   detail: {
     flexDirection: 'row',
     alignItems: 'center',

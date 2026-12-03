@@ -88,14 +88,20 @@ export function buildWeeklyChart(sessions = [], today = todayKey()) {
   const totalMinutes = entries.reduce((total, entry) => total + entry.minutes, 0);
   const peakMinutes = Math.max(...entries.map((entry) => entry.minutes), 0);
   const completedCount = entries.reduce((total, entry) => total + entry.completed, 0);
+  const peakCompleted = Math.max(...entries.map((entry) => entry.completed), 0);
+  // Older sessions may not have start/end times. Fall back to completed-session
+  // counts so the chart still reflects real activity.
+  const usesMinutes = totalMinutes > 0;
+  const peak = usesMinutes ? peakMinutes : peakCompleted;
 
   return {
     title: 'Last 7 days',
-    sub:
-      totalMinutes > 0
-        ? `${formatDuration(totalMinutes)} completed across ${completedCount} session${
-            completedCount === 1 ? '' : 's'
-          }`
+    sub: usesMinutes
+      ? `${formatDuration(totalMinutes)} completed across ${completedCount} session${
+          completedCount === 1 ? '' : 's'
+        }`
+      : completedCount > 0
+        ? `${completedCount} session${completedCount === 1 ? '' : 's'} completed in the last 7 days`
         : 'Complete a planner session to build your study rhythm',
     badge: streak
       ? `${streak}-day streak`
@@ -103,15 +109,27 @@ export function buildWeeklyChart(sessions = [], today = todayKey()) {
         ? `Best: ${bestStreak} days`
         : 'No streak yet',
     totalMinutes,
+    completedCount,
+    usesMinutes,
     bars: entries.map((entry) => ({
       key: entry.date,
       day: entry.day,
-      hours: formatCompactDuration(entry.minutes),
-      value: peakMinutes > 0 ? entry.minutes / peakMinutes : 0,
-      peak: peakMinutes > 0 && entry.minutes === peakMinutes,
+      hours: usesMinutes
+        ? formatCompactDuration(entry.minutes)
+        : entry.completed > 0
+          ? String(entry.completed)
+          : '0',
+      value: peak > 0 ? (usesMinutes ? entry.minutes : entry.completed) / peak : 0,
+      peak: peak > 0 && (usesMinutes ? entry.minutes : entry.completed) === peak,
       detail: `${formatDateShort(entry.date)} · ${entry.completed} completed${
         entry.total > entry.completed ? ` of ${entry.total}` : ''
-      } · ${formatDuration(entry.minutes)}`,
+      } · ${
+        entry.minutes > 0
+          ? formatDuration(entry.minutes)
+          : entry.completed > 0
+            ? 'duration not set'
+            : '0m'
+      }`,
     })),
   };
 }
@@ -209,7 +227,12 @@ export function buildProgressData({
         key: 'time',
         label: 'STUDY TIME',
         value: formatCompactDuration(studyMinutes),
-        sub: weekMinutes > 0 ? `${formatDuration(weekMinutes)} this week` : 'No completed time yet',
+        sub:
+          weekMinutes > 0
+            ? `${formatDuration(weekMinutes)} this week`
+            : completedSessions > 0
+              ? `${completedSessions} session${completedSessions === 1 ? '' : 's'} completed`
+              : 'No completed time yet',
         icon: 'time',
         tone: 'primary',
       },

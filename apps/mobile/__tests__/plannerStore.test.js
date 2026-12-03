@@ -227,6 +227,61 @@ describe('plannerStore', () => {
     expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(false);
   });
 
+  it('load cannot overwrite a completion that is still being saved', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
+    let resolveUpdate;
+    updatePlannerSession.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpdate = resolve;
+      }),
+    );
+    listPlannerSessions.mockResolvedValue([{ ...baseSession, done: false }]);
+    createPlannerSession.mockRejectedValue(new Error('offline'));
+
+    const toggle = usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' });
+    expect(usePlannerStore.getState().sessions[0]).toMatchObject({
+      done: true,
+      pendingSync: true,
+    });
+
+    await usePlannerStore.getState().load('uid-1');
+    expect(usePlannerStore.getState().sessions[0].done).toBe(true);
+
+    resolveUpdate({});
+    await toggle;
+    expect(usePlannerStore.getState().sessions[0]).toMatchObject({
+      done: true,
+      pendingSync: false,
+    });
+  });
+
+  it('load keeps a local completion even if the server responds after it saved', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
+    let resolveLoad;
+    let resolveUpdate;
+    listPlannerSessions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+    updatePlannerSession.mockReturnValue(
+      new Promise((resolve) => {
+        resolveUpdate = resolve;
+      }),
+    );
+
+    const loadPromise = usePlannerStore.getState().load('uid-1');
+    const toggle = usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' });
+    resolveUpdate({});
+    await toggle;
+    expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(false);
+
+    resolveLoad([{ ...baseSession, done: false }]);
+    await loadPromise;
+
+    expect(usePlannerStore.getState().sessions[0].done).toBe(true);
+  });
+
   it('removeSession removes optimistically and rolls back on failure', async () => {
     usePlannerStore.setState({ sessions: [baseSession] });
     deletePlannerSession.mockRejectedValue(new Error('Delete failed.'));
