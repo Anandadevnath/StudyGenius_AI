@@ -3,16 +3,180 @@ import { toDate } from '../../utils/datetime';
 
 let dbPromise = null;
 
+/** Natural key of each cache table (matches the SQLite PRIMARY KEY). */
+const TABLE_KEYS = {
+  cached_notes: 'noteId',
+  cached_planner_sessions: 'sessionId',
+  pending_uploads: 'noteId',
+  planner_deletions: 'sessionId',
+  note_deletions: 'noteId',
+  summary_deletions: 'summaryId',
+};
+
+const CACHE_STORAGE_PREFIX = 'studygenius-cache/';
+
+/**
+ * Evaluates this file's closed set of WHERE clauses against a row. Binds `?`
+ * parameters positionally and fails loudly on any statement shape it does not
+ * know, so a schema change can never silently skip rows.
+ */
+function evaluateWhere(whereSql, params, row) {
+  if (!whereSql) {
+    return true;
+  }
+  let index = 0;
+  return whereSql.split(' AND ').every((clause) => {
+    const trimmed = clause.trim();
+    if (trimmed === 'COALESCE(pendingSync, 0) = 0') {
+      return Number(row.pendingSync ?? 0) === 0;
+    }
+    const match = /^(\w+) = \?$/.exec(trimmed);
+    if (!match) {
+      throw new Error(`Unsupported cache predicate: ${clause}`);
+    }
+    return row[match[1]] === params[index++];
+  });
+}
+
+/** Client-side ORDER BY for the two orderings cache.js requests. */
+function sortRows(list, orderBy) {
+  if (!orderBy) {
+    return list;
+  }
+  const keys = orderBy.split(',').map((part) => {
+    const [column, direction] = part.trim().split(/\s+/);
+    return { column, desc: (direction ?? 'ASC').toUpperCase() === 'DESC' };
+  });
+  return [...list].sort((left, right) => {
+    for (const { column, desc } of keys) {
+      const a = left[column] ?? '';
+      const b = right[column] ?? '';
+      if (a === b) continue;
+      return desc ? (a < b ? 1 : -1) : a < b ? -1 : 1;
+    }
+    return 0;
+  });
+}
+
+/**
+ * Fallback driver used when the SQLite native module is unavailable (Expo Go
+ * since SDK 53). It interprets exactly the statement shapes this file issues
+ * and persists every table through AsyncStorage, so upload drafts and
+ * deletion intents survive restarts and sign-outs even without SQLite.
+ */
+function createAsyncStorageDb() {
+  const { createAsyncStorage } = require('@react-native-async-storage/async-storage');
+  const storage = createAsyncStorage('studygenius-cache');
+
+  const tables = new Map();
+  const loaded = new Map();
+
+  const loadTable = (name) => {
+    if (!loaded.has(name)) {
+      loaded.set(
+        name,
+        Promise.resolve(storage.getItem(CACHE_STORAGE_PREFIX + name))
+          .then((raw) => tables.set(name, raw ? JSON.parse(raw) : []))
+          .catch(() => tables.set(name, [])),
+      );
+    }
+    return loaded.get(name);
+  };
+
+  const persistTable = (name) => {
+    storage
+      .setItem(CACHE_STORAGE_PREFIX + name, JSON.stringify(tables.get(name) ?? []))
+      .catch(() => {
+        // Persistence is best-effort; the in-memory copy stays authoritative.
+      });
+  };
+
+  const insertOrReplace = (name, columns, params) => {
+    const keyColumn = TABLE_KEYS[name];
+    if (!keyColumn) {
+      throw new Error(`Unknown cache table: ${name}`);
+    }
+    const row = {};
+    columns.forEach((column, index) => {
+      row[column] = params[index] ?? null;
+    });
+    const list = tables.get(name) ?? [];
+    const keyIndex = list.findIndex((existing) => existing[keyColumn] === row[keyColumn]);
+    if (keyIndex >= 0) {
+      list[keyIndex] = row;
+    } else {
+      list.push(row);
+    }
+    tables.set(name, list);
+    persistTable(name);
+  };
+
+  return {
+    execAsync: async () => {},
+    withTransactionAsync: async (fn) => fn(),
+    runAsync: async (sql, params = []) => {
+      const statement = sql.replace(/\s+/g, ' ').trim();
+      const insert = /^INSERT OR REPLACE INTO (\w+) \(([^)]+)\) VALUES \((?:\?)(?:, \?)*\)$/.exec(
+        statement,
+      );
+      if (insert) {
+        const [, name, columnList] = insert;
+        await loadTable(name);
+        insertOrReplace(name, columnList.split(',').map((column) => column.trim()), params);
+        return;
+      }
+      const del = /^DELETE FROM (\w+)(?: WHERE (.+))?$/.exec(statement);
+      if (del) {
+        const [, name, whereSql = ''] = del;
+        await loadTable(name);
+        tables.set(
+          name,
+          (tables.get(name) ?? []).filter((row) => !evaluateWhere(whereSql, params, row)),
+        );
+        persistTable(name);
+        return;
+      }
+      throw new Error(`Unsupported cache statement: ${sql}`);
+    },
+    getAllAsync: async (sql, params = []) => {
+      const statement = sql.replace(/\s+/g, ' ').trim();
+      const select = /^SELECT (\*|\w+) FROM (\w+)(?: WHERE (.+?))?(?: ORDER BY (.+))?$/.exec(
+        statement,
+      );
+      if (!select) {
+        throw new Error(`Unsupported cache query: ${sql}`);
+      }
+      const [, projection, name, whereSql = '', orderBy = ''] = select;
+      await loadTable(name);
+      const filtered = (tables.get(name) ?? []).filter((row) =>
+        evaluateWhere(whereSql, params, row),
+      );
+      const sorted = sortRows(filtered, orderBy);
+      if (projection === '*') {
+        return sorted.map((row) => ({ ...row }));
+      }
+      return sorted.map((row) => ({ [projection]: row[projection] }));
+    },
+  };
+}
+
 export function getCacheDb() {
   if (!dbPromise) {
     dbPromise = (async () => {
-      const SQLite = require('expo-sqlite');
-      const db = await SQLite.openDatabaseAsync('studygenius-cache.db');
-      for (const statement of SCHEMA_STATEMENTS) {
-        await db.execAsync(statement);
+      try {
+        const SQLite = require('expo-sqlite');
+        const db = await SQLite.openDatabaseAsync('studygenius-cache.db');
+        for (const statement of SCHEMA_STATEMENTS) {
+          await db.execAsync(statement);
+        }
+        await migrateSchema(db);
+        return db;
+      } catch (_error) {
+        // Expo Go no longer bundles the SQLite native module (SDK 53+). The
+        // AsyncStorage fallback keeps the cache working with real persistence;
+        // a development build restores the SQLite driver automatically.
+        return createAsyncStorageDb();
       }
-      await migrateSchema(db);
-      return db;
     })();
   }
   return dbPromise;

@@ -9,6 +9,8 @@ import {
   addNoteDeletion,
   getNoteDeletions,
   removeNoteDeletion,
+  getPendingUploads,
+  removePendingUpload,
   clearUserCache,
 } from '../services/database/cache';
 import { toTimestampMillis } from '../utils/datetime';
@@ -38,6 +40,10 @@ function belongsTo(note, ownerUid) {
 // load. The set is rehydrated from SQLite on every load so it also covers
 // deletions made in an earlier run or before a sign-out.
 const deletedNoteIds = new Set();
+
+// Renames whose remote write is not confirmed yet. Protects a new title from
+// being clobbered by an in-flight load's older response (maps noteId → time).
+const editedNoteTitles = new Map();
 
 /** Loads persisted note deletion intents into memory. */
 async function hydrateDeletionIntents(ownerUid) {
@@ -82,8 +88,11 @@ async function reconcileDeletions(ownerUid, remoteNotes, hasMore) {
  * Keeps local notes that are not in the remote result yet:
  * - notes that have not finished syncing, and
  * - notes uploaded after the current load request started.
+ * Remote rows whose title was edited locally while the load was in flight
+ * keep the edited title so a rename can never be clobbered by the response.
  */
 function mergePending(remoteNotes, localNotes, since = 0) {
+  const localByKey = new Map(localNotes.map((note) => [noteKey(note), note]));
   const remoteKeys = new Set(remoteNotes.map(noteKey));
   const pending = localNotes.filter((note) => {
     const key = noteKey(note);
@@ -91,7 +100,20 @@ function mergePending(remoteNotes, localNotes, since = 0) {
     if (note.pendingSync) return true;
     return since > 0 && toTimestampMillis(note.createdAt) >= since;
   });
-  return [...pending, ...remoteNotes.filter((note) => !deletedNoteIds.has(noteKey(note)))];
+  const remote = remoteNotes
+    .filter((note) => !deletedNoteIds.has(noteKey(note)))
+    .map((note) => {
+      const local = localByKey.get(noteKey(note));
+      const editedAt = editedNoteTitles.get(noteKey(note));
+      if (local?.pendingSync) {
+        return { ...note, ...local };
+      }
+      if (local && editedAt != null) {
+        return { ...note, title: local.title };
+      }
+      return note;
+    });
+  return [...pending, ...remote];
 }
 
 /** Appends a page without duplicating notes that are already loaded. */
@@ -122,8 +144,73 @@ async function syncPendingNotes(ownerUid, set, get) {
           noteKey(item) === noteKey(note) ? { ...item, pendingSync: false } : item,
         ),
       }));
+      // Keep the guard through this load: its Firestore read may have started
+      // before the write completed and can still return the older title.
+      editedNoteTitles.set(noteKey(note), Date.now());
     } catch (_error) {
       // Keep it pending; the next load or upload will retry.
+    }
+  }
+  safeCache(ownerUid, get().notes);
+}
+
+/** Retries uploads whose earlier attempt failed after the file was picked. */
+async function resumePendingUploads(ownerUid, set, get) {
+  let drafts = [];
+  try {
+    drafts = (await Promise.resolve(getPendingUploads(ownerUid))) ?? [];
+  } catch (_error) {
+    return;
+  }
+
+  for (const draft of drafts) {
+    if (!draft?.noteId || !draft?.localUri) continue;
+    try {
+      const { storagePath, downloadUrl } = await uploadNoteFile({
+        file: {
+          uri: draft.localUri,
+          name: draft.title ?? 'upload',
+          mimeType: draft.mimeType,
+          size: draft.size,
+        },
+        ownerUid,
+        noteId: draft.noteId,
+      });
+      await createNote({
+        noteId: draft.noteId,
+        ownerUid,
+        title: draft.title,
+        storagePath,
+        fileType: draft.mimeType,
+        size: draft.size,
+        downloadUrl,
+      });
+      await removePendingUpload(draft.noteId);
+      set((state) => {
+        const uploaded = {
+          id: draft.noteId,
+          noteId: draft.noteId,
+          ownerUid,
+          title: draft.title ?? 'Untitled',
+          filePath: storagePath,
+          downloadUrl,
+          fileType: draft.mimeType,
+          size: draft.size,
+          status: 'ready',
+          createdAt: draft.createdAt ?? new Date().toISOString(),
+          pendingSync: false,
+        };
+        const exists = state.notes.some((note) => noteKey(note) === draft.noteId);
+        return {
+          notes: exists
+            ? state.notes.map((note) =>
+                noteKey(note) === draft.noteId ? { ...note, ...uploaded } : note,
+              )
+            : [uploaded, ...state.notes],
+        };
+      });
+    } catch (_error) {
+      // Keep the draft and retry on the next successful load.
     }
   }
   safeCache(ownerUid, get().notes);
@@ -193,12 +280,27 @@ export const useNotesStore = create((set, get) => ({
         loadError: null,
       });
 
+      // This response began after the edit, so it can now confirm and replace
+      // the temporary local-title guard.
+      for (const [noteId, editedAt] of editedNoteTitles) {
+        if (editedAt < startedAt) editedNoteTitles.delete(noteId);
+      }
+
       // Caching is best-effort: a cache failure must never hide fresh notes.
       safeCache(ownerUid, merged);
+      // Retry after merging so a successful sync cannot make a local note
+      // disappear from the result of this same load.
+      await syncPendingNotes(ownerUid, set, get);
+      await resumePendingUploads(ownerUid, set, get);
+      if (requestId !== loadRequestId) return;
       // Retry deletes that Firestore has not confirmed yet.
       reconcileDeletions(ownerUid, notes, Boolean(cursor)).catch(() => {});
-      syncPendingNotes(ownerUid, set, get);
     } catch (_error) {
+      if (requestId !== loadRequestId) return;
+      // The network read failed, but local drafts and metadata can still be
+      // retried (and remain visible if the remote service is unavailable).
+      await syncPendingNotes(ownerUid, set, get);
+      await resumePendingUploads(ownerUid, set, get);
       if (requestId !== loadRequestId) return;
       set({
         loadStatus: 'error',
@@ -355,6 +457,7 @@ export const useNotesStore = create((set, get) => ({
     const updated = previous.map((note) =>
       noteKey(note) === noteId ? { ...note, title: trimmed } : note,
     );
+    editedNoteTitles.set(noteId, Date.now());
     set({ notes: updated });
     safeCache(ownerUid, updated);
 
@@ -364,23 +467,32 @@ export const useNotesStore = create((set, get) => ({
       return Promise.resolve();
     }
 
-    return updateNote({ noteId, ownerUid, title: trimmed }).catch((error) => {
-      const current = get().notes;
-      const rolledBack = current.map((note) =>
-        noteKey(note) === noteId && note.title === trimmed && original
-          ? { ...note, title: original.title }
-          : note,
-      );
-      set({ notes: rolledBack });
-      safeCache(ownerUid, rolledBack);
-      throw error;
-    });
+    return updateNote({ noteId, ownerUid, title: trimmed })
+      .then((result) => {
+        // Keep the guard until a subsequent Firestore read started after this
+        // write, since an older in-flight read can still return stale data.
+        editedNoteTitles.set(noteId, Date.now());
+        return result;
+      })
+      .catch((error) => {
+        // Keep the user's title across refreshes and sign-outs. A later load
+        // retries this metadata write through syncPendingNotes.
+        const current = get().notes;
+        const pending = current.map((note) =>
+          noteKey(note) === noteId ? { ...note, pendingSync: true } : note,
+        );
+        editedNoteTitles.set(noteId, Date.now());
+        set({ notes: pending });
+        safeCache(ownerUid, pending);
+        throw error;
+      });
   },
 
   /** Clears cached notes for a user on sign-out. */
   clear: async (ownerUid) => {
     loadRequestId += 1;
     deletedNoteIds.clear();
+    editedNoteTitles.clear();
     if (ownerUid) {
       await Promise.resolve(clearUserCache(ownerUid)).catch(() => {});
     }

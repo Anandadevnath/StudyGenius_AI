@@ -70,12 +70,12 @@ const styles = StyleSheet.create({
   grid: { gap: 12 },
   row: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   cell: { flex: 1 },
-  // 16 matches the design system's large spacing step; the fixed text block
-  // heights keep every tile the same size when a label wraps to one line.
-  tile: { flex: 1, minHeight: 166, padding: 16, gap: 8 },
+  // The icon and its label form one group at the top; the sub-line drops to
+  // the bottom so a wrapped neighbour never leaves a gap under the label.
+  tile: { flex: 1, minHeight: 144, padding: 16, gap: 6 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  label: { minHeight: 44, marginTop: 2 },
-  sub: { minHeight: 32 },
+  label: { marginTop: 6 },
+  sub: { marginTop: 'auto' },
 });
 
 export default QuickActions;

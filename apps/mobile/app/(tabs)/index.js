@@ -16,7 +16,7 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useAiStore } from '../../src/stores/aiStore';
-import { formatBytes } from '../../src/utils/format';
+import { formatBytes, pluralize } from '../../src/utils/format';
 import { toDate } from '../../src/utils/datetime';
 
 const GOAL_NOTES = 10;
@@ -78,7 +78,9 @@ export default function HomeScreen() {
   const done = Math.min(notes.length, GOAL_NOTES);
   const percent = GOAL_NOTES ? done / GOAL_NOTES : 0;
   const remaining =
-    notes.length >= GOAL_NOTES ? 'Daily target met' : `${GOAL_NOTES - notes.length} notes left`;
+    notes.length >= GOAL_NOTES
+      ? 'Daily target met'
+      : `${pluralize(GOAL_NOTES - notes.length, 'note')} left`;
   const streakDays = computeStreakDays(notes);
 
   const materials = notes.map((n) => {

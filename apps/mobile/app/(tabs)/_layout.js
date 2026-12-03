@@ -1,10 +1,16 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../src/theme/ThemeProvider';
 
+const TAB_BAR_HEIGHT = 64;
+
 export default function TabsLayout() {
   const theme = useTheme();
+  // Android draws edge-to-edge, so a fixed height leaves the labels under the
+  // system gesture bar. The bar has to grow by the bottom inset itself.
+  const { bottom } = useSafeAreaInsets();
 
   const icon = (name, focused) => (
     <Ionicons
@@ -23,9 +29,9 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.border,
-          height: 64,
+          height: TAB_BAR_HEIGHT + bottom,
           paddingTop: 6,
-          paddingBottom: 8,
+          paddingBottom: 8 + bottom,
         },
         tabBarLabelStyle: { fontFamily: theme.fontFamilies.labelMedium, fontSize: 12 },
       }}

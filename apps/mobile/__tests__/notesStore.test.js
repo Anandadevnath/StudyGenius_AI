@@ -17,6 +17,8 @@ import {
   addNoteDeletion,
   getNoteDeletions,
   removeNoteDeletion,
+  getPendingUploads,
+  removePendingUpload,
 } from '../src/services/database/cache';
 import { useNotesStore } from '../src/stores/notesStore';
 
@@ -40,6 +42,8 @@ jest.mock('../src/services/database/cache', () => ({
   addNoteDeletion: jest.fn().mockResolvedValue(),
   getNoteDeletions: jest.fn().mockResolvedValue([]),
   removeNoteDeletion: jest.fn().mockResolvedValue(),
+  getPendingUploads: jest.fn().mockResolvedValue([]),
+  removePendingUpload: jest.fn().mockResolvedValue(),
   clearUserCache: jest.fn(),
 }));
 
@@ -48,6 +52,7 @@ const file = { uri: 'file://a.pdf', name: 'a.pdf', mimeType: 'application/pdf', 
 describe('notesStore', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    getCachedNotes.mockResolvedValue([]);
     getNoteDeletions.mockResolvedValue([]);
     useNotesStore.setState({
       notes: [],
@@ -284,17 +289,96 @@ describe('notesStore', () => {
     }
   });
 
-  it('keeps the existing title on failure and rejects empty titles', async () => {
+  it('keeps a failed rename locally for retry and rejects empty titles', async () => {
     useNotesStore.setState({ notes: [{ noteId: 'x', title: 'Old', ownerUid: 'uid-1' }] });
     updateNote.mockRejectedValue(new Error('Update failed.'));
 
     await expect(
       useNotesStore.getState().renameNote({ noteId: 'x', ownerUid: 'uid-1', title: 'Renamed' }),
     ).rejects.toThrow('Update failed.');
-    expect(useNotesStore.getState().notes[0].title).toBe('Old');
+    expect(useNotesStore.getState().notes[0]).toMatchObject({ title: 'Renamed', pendingSync: true });
 
     expect(() =>
       useNotesStore.getState().renameNote({ noteId: 'x', ownerUid: 'uid-1', title: '   ' }),
     ).toThrow('Note name cannot be empty.');
+  });
+
+  it('keeps a rename that was made while a load was in flight', async () => {
+    updateNote.mockResolvedValue({});
+    listNotes.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(
+            () =>
+              resolve({
+                notes: [{ id: 'n1', noteId: 'n1', ownerUid: 'uid-1', title: 'Old' }],
+                cursor: null,
+              }),
+            10,
+          );
+        }),
+    );
+    useNotesStore.setState({
+      notes: [{ id: 'n1', noteId: 'n1', ownerUid: 'uid-1', title: 'Old' }],
+    });
+
+    const loadPromise = useNotesStore.getState().load('uid-1');
+    await Promise.resolve(); // let the load reach its listNotes await
+    await useNotesStore.getState().renameNote({ noteId: 'n1', ownerUid: 'uid-1', title: 'New' });
+    await loadPromise;
+
+    expect(useNotesStore.getState().notes.map((note) => note.title)).toEqual(['New']);
+  });
+
+  it('resumes a saved draft upload after a successful load', async () => {
+    listNotes.mockResolvedValue({ notes: [], cursor: null });
+    getPendingUploads.mockResolvedValue([
+      {
+        noteId: 'draft-1',
+        ownerUid: 'uid-1',
+        title: 'Draft',
+        localUri: 'file://draft.pdf',
+        mimeType: 'application/pdf',
+        size: 123,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    uploadNoteFile.mockResolvedValue({
+      storagePath: 'notes/uid-1/draft-1.pdf',
+      downloadUrl: 'https://files/draft-1',
+    });
+    createNote.mockResolvedValue({});
+
+    await useNotesStore.getState().load('uid-1');
+    await new Promise((resolve) => setImmediate(resolve)); // let the resume finish
+
+    expect(getPendingUploads).toHaveBeenCalledWith('uid-1');
+    expect(uploadNoteFile).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerUid: 'uid-1', noteId: 'draft-1' }),
+    );
+    expect(createNote).toHaveBeenCalledWith(
+      expect.objectContaining({ noteId: 'draft-1', title: 'Draft' }),
+    );
+    expect(removePendingUpload).toHaveBeenCalledWith('draft-1');
+    expect(useNotesStore.getState().notes).toHaveLength(1);
+    expect(useNotesStore.getState().notes[0]).toMatchObject({
+      noteId: 'draft-1',
+      title: 'Draft',
+      pendingSync: false,
+    });
+  });
+
+  it('keeps the draft when the resumed upload fails again', async () => {
+    listNotes.mockResolvedValue({ notes: [], cursor: null });
+    getPendingUploads.mockResolvedValue([
+      { noteId: 'draft-1', ownerUid: 'uid-1', localUri: 'file://draft.pdf', size: 1 },
+    ]);
+    uploadNoteFile.mockRejectedValue(new Error('network down'));
+
+    await useNotesStore.getState().load('uid-1');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(removePendingUpload).not.toHaveBeenCalled();
+    expect(useNotesStore.getState().notes).toEqual([]);
   });
 });

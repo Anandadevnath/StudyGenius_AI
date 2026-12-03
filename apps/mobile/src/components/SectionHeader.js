@@ -19,11 +19,21 @@ export function SectionHeader({ title, action, onPressAction, eyebrow, style }) 
         </Text>
       </View>
       {action ? (
-        <Pressable onPress={onPressAction} accessibilityRole="button">
-          <Text variant="label" color={theme.colors.primary}>
+        onPressAction ? (
+          <Pressable
+            onPress={onPressAction}
+            accessibilityRole="button"
+            hitSlop={10}
+          >
+            <Text variant="label" color={theme.colors.primary}>
+              {action}
+            </Text>
+          </Pressable>
+        ) : (
+          <Text variant="label" color={theme.colors.textMuted} style={styles.caption}>
             {action}
           </Text>
-        </Pressable>
+        )
       ) : null}
     </View>
   );
@@ -37,6 +47,7 @@ const styles = StyleSheet.create({
   },
   left: { flex: 1 },
   eyebrow: { textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 2 },
+  caption: { textTransform: 'uppercase', letterSpacing: 0.8 },
 });
 
 export default SectionHeader;

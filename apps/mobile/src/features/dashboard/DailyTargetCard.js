@@ -5,6 +5,7 @@ import { Badge } from '../../components/Badge';
 import { ProgressRing } from '../../components/ProgressRing';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
+import { pluralize } from '../../utils/format';
 
 export function DailyTargetCard({ target, streakDays }) {
   const theme = useTheme();
@@ -20,15 +21,14 @@ export function DailyTargetCard({ target, streakDays }) {
           <Text variant="headlineSm" color={theme.colors.primary}>
             {target.done}
           </Text>
-          {' /'}
-          {target.goal}
+          {` / ${target.goal}`}
         </Text>
         <Text variant="labelSm" color={theme.colors.textMuted}>
           {target.remaining}
         </Text>
       </View>
       <View style={styles.right}>
-        <Badge label={`🔥 ${streakDays} Days`} tone="warning" />
+        <Badge label={`🔥 ${pluralize(streakDays, 'Day')}`} tone="warning" />
         <Text variant="labelSm" color={theme.colors.textMuted} style={styles.keep}>
           Keep it rolling!
         </Text>

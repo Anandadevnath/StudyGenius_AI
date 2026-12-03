@@ -1,5 +1,12 @@
+import { Platform } from 'react-native';
+import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  getReactNativePersistence,
+  initializeAuth,
+} from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
@@ -49,8 +56,31 @@ export function getFirebaseApp() {
   return initializeApp(getFirebaseClientConfig());
 }
 
+let authInstance = null;
+
+/**
+ * Returns the shared Auth instance bound to persistent storage. Auth keeps its
+ * state in memory unless initializeAuth is given a persistence store, which
+ * would sign the user out on every app reload.
+ */
 export function getFirebaseAuth() {
-  return getAuth(getFirebaseApp());
+  if (authInstance) {
+    return authInstance;
+  }
+  const app = getFirebaseApp();
+  try {
+    authInstance = initializeAuth(app, {
+      persistence:
+        Platform.OS === 'web'
+          ? browserLocalPersistence
+          : getReactNativePersistence(createAsyncStorage('studygenius-ai')),
+    });
+  } catch (_error) {
+    // initializeAuth throws when the app already has auth attached (e.g. after
+    // Fast Refresh re-evaluated this module); reuse that instance instead.
+    authInstance = getAuth(app);
+  }
+  return authInstance;
 }
 
 export function getFirebaseFirestore() {

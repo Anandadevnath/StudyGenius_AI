@@ -4,6 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
 import { Badge } from '../../components/Badge';
 import { useTheme } from '../../theme/ThemeProvider';
+import { palettes } from '../../theme/colors';
+
+// The ask bar stays white in both schemes, so its content is paired with the
+// light scheme's muted text; the dark scheme's is too faint on white.
+const ASK_BAR_BG = '#FFFFFF';
+const ASK_BAR_FG = palettes.light.textMuted;
 
 export function CopilotCard({ prompt, onTryPress, onAskPress }) {
   const theme = useTheme();
@@ -24,19 +30,29 @@ export function CopilotCard({ prompt, onTryPress, onAskPress }) {
         <Text variant="labelSm" color="rgba(255,255,255,0.75)">
           Try:
         </Text>
-        <Pressable style={styles.tryPill} onPress={onTryPress} accessibilityLabel="Try suggested prompt">
-          <Text variant="labelSm" color="#FFFFFF">
+        <Pressable
+          style={styles.tryPill}
+          onPress={onTryPress}
+          accessibilityRole="button"
+          accessibilityLabel="Try suggested prompt"
+        >
+          <Text variant="labelSm" color="#FFFFFF" style={styles.tryPrompt} numberOfLines={1}>
             {prompt}
           </Text>
           <Ionicons name="arrow-forward" size={12} color="#FFFFFF" />
         </Pressable>
       </View>
-      <View style={styles.askBar} onPress={onAskPress} accessibilityRole="button" accessibilityLabel="Ask AI from uploaded materials">
-        <Ionicons name="sparkles" size={16} color={theme.colors.textMuted} />
-        <Text variant="bodySm" color={theme.colors.textMuted} style={styles.askPlaceholder}>
+      <Pressable
+        style={styles.askBar}
+        onPress={onAskPress}
+        accessibilityRole="button"
+        accessibilityLabel="Ask AI from uploaded materials"
+      >
+        <Ionicons name="sparkles" size={16} color={ASK_BAR_FG} />
+        <Text variant="bodySm" color={ASK_BAR_FG} style={styles.askPlaceholder}>
           Ask AI from uploaded materials...
         </Text>
-      </View>
+      </Pressable>
     </View>
   );
 }
@@ -48,7 +64,10 @@ const styles = StyleSheet.create({
   liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#67E8F9' },
   title: { marginTop: 4 },
   tryRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  // The prompt can be as long as a note title, so the pill shrinks and the
+  // text truncates instead of spilling past the card edge.
   tryPill: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -57,11 +76,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
   },
+  tryPrompt: { flexShrink: 1 },
   askBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: ASK_BAR_BG,
     borderRadius: 14,
     paddingHorizontal: 14,
     height: 48,

@@ -8,4 +8,9 @@ export function formatBytes(bytes) {
   return `${parseFloat(value.toFixed(2))} ${SIZE_UNITS[exponent] ?? 'B'}`;
 }
 
-export default { formatBytes };
+/** Nouns a count with the right form ("1 note", "3 notes"). */
+export function pluralize(count, singular, plural = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+export default { formatBytes, pluralize };

@@ -19,6 +19,7 @@ import { Input } from '../../src/components/Input';
 import { Button } from '../../src/components/Button';
 import { Screen } from '../../src/components/Screen';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { Card } from '../../src/components/Card';
 import { Chip } from '../../src/components/Chip';
 import { NoteCard } from '../../src/features/library/NoteCard';
 import {
@@ -37,7 +38,7 @@ import {
   MAX_FILE_SIZE_BYTES,
   resolveMimeType,
 } from '../../src/services/firebase/fileValidation';
-import { formatBytes } from '../../src/utils/format';
+import { formatBytes, pluralize } from '../../src/utils/format';
 import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
 
 const SORT_OPTIONS = [
@@ -136,6 +137,9 @@ export default function LibraryScreen() {
   const isInitialLoading = loadStatus === 'loading' && storeNotes.length === 0;
   const loadErrorVisible = Boolean(loadError);
   const selectedSort = SORT_OPTIONS.find((option) => option.key === sortBy) || SORT_OPTIONS[0];
+  // Only the note list scrolls with the formats hint; the loading, error and
+  // empty states fill the free space instead so they sit centered.
+  const showingList = !isInitialLoading && !loadErrorVisible && visibleNotes.length > 0;
 
   const handleUpload = useCallback(
     async (rawFile) => {
@@ -584,13 +588,20 @@ export default function LibraryScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.content, !showingList && styles.contentGrow]}
+        showsVerticalScrollIndicator={false}
+      >
         {loadErrorVisible && storeNotes.length > 0 ? (
           <View style={[styles.errorMessage, { backgroundColor: colors.dangerSoft }]}>
             <Text variant="labelSm" color={colors.danger}>
               {loadError}
             </Text>
-            <Pressable onPress={() => load(ownerUid)} accessibilityRole="button">
+            <Pressable
+              onPress={() => load(ownerUid)}
+              accessibilityRole="button"
+              style={styles.textAction}
+            >
               <Text variant="labelSm" color={colors.primary}>
                 Retry
               </Text>
@@ -599,7 +610,7 @@ export default function LibraryScreen() {
         ) : null}
         {isInitialLoading ? (
           <View style={styles.emptyWrap}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator size="large" color={colors.primary} />
             <Text variant="body" color={colors.textMuted}>
               Loading your library...
             </Text>
@@ -613,7 +624,11 @@ export default function LibraryScreen() {
             <Text variant="body" color={colors.textMuted} style={styles.emptySub}>
               {loadError}
             </Text>
-            <Pressable onPress={() => load(ownerUid)} accessibilityRole="button">
+            <Pressable
+              onPress={() => load(ownerUid)}
+              accessibilityRole="button"
+              style={styles.textAction}
+            >
               <Text variant="labelSm" color={colors.primary}>
                 Retry
               </Text>
@@ -622,7 +637,7 @@ export default function LibraryScreen() {
         ) : visibleNotes.length > 0 ? (
           <>
             <Text variant="labelSm" color={colors.textMuted}>
-              {visibleNotes.length} {visibleNotes.length === 1 ? 'material' : 'materials'}
+              {pluralize(visibleNotes.length, 'material')}
             </Text>
             <View style={viewMode === 'grid' ? styles.grid : styles.list}>
               {visibleNotes.map((note) => (
@@ -676,6 +691,7 @@ export default function LibraryScreen() {
                 setActiveCategory('all');
               }}
               accessibilityRole="button"
+              style={styles.textAction}
             >
               <Text variant="labelSm" color={colors.primary}>
                 Clear filters
@@ -699,17 +715,40 @@ export default function LibraryScreen() {
         </View>
       </ScrollView>
 
-      <View style={styles.fabWrap} pointerEvents="box-none">
-        <Pressable
-          style={[styles.fab, { backgroundColor: colors.primary }]}
-          onPress={openActionSheet}
-        >
-          <Ionicons name="add-circle" size={22} color="#fff" />
-          <Text variant="title" color="#fff">
-            Upload Note
-          </Text>
-        </Pressable>
-      </View>
+      {/* Uploads run one at a time, so the progress card takes the button's place. */}
+      {uploadStatus === 'uploading' ? (
+        <Card style={styles.progressBanner}>
+          <View style={styles.progressHeader}>
+            <Text variant="label" color={colors.textHeading}>
+              Uploading...
+            </Text>
+            <Text variant="label" color={colors.textMuted} style={styles.progressPercent}>
+              {uploadProgress}%
+            </Text>
+          </View>
+          <View style={[styles.progressBar, { backgroundColor: colors.surfaceAlt }]}>
+            <View
+              style={[
+                styles.progressFill,
+                { backgroundColor: colors.primary, width: `${uploadProgress}%` },
+              ]}
+            />
+          </View>
+        </Card>
+      ) : (
+        <View style={styles.fabWrap} pointerEvents="box-none">
+          <Pressable
+            style={[styles.fab, { backgroundColor: colors.primary }, theme.shadows.primary]}
+            onPress={openActionSheet}
+            accessibilityRole="button"
+          >
+            <Ionicons name="add-circle" size={22} color="#fff" />
+            <Text variant="title" color="#fff">
+              Upload Note
+            </Text>
+          </Pressable>
+        </View>
+      )}
 
       {renderActionSheet()}
 
@@ -789,26 +828,6 @@ export default function LibraryScreen() {
           </Pressable>
         </Pressable>
       </Modal>
-
-      {/* Upload progress banner */}
-      {uploadStatus === 'uploading' && (
-        <View
-          style={[styles.progressBanner, { backgroundColor: colors.primarySoft }]}
-          pointerEvents="none"
-        >
-          <View style={styles.progressBar}>
-            <View
-              style={[
-                styles.progressFill,
-                { backgroundColor: colors.primary, width: `${uploadProgress}%` },
-              ]}
-            />
-          </View>
-          <Text variant="labelSm" color={colors.primary}>
-            Uploading... {uploadProgress}%
-          </Text>
-        </View>
-      )}
     </Screen>
   );
 }
@@ -828,7 +847,7 @@ const styles = StyleSheet.create({
   filters: { gap: 8, paddingRight: 8 },
   sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sortButton: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -837,8 +856,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   viewToggle: { flexDirection: 'row', gap: 4 },
-  viewButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 140, gap: 12 },
+  viewButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 12 },
+  contentGrow: { flexGrow: 1 },
   list: { gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   errorMessage: {
@@ -849,7 +869,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 10,
   },
-  emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 60 },
+  emptyWrap: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
   emptyIcon: {
     width: 80,
     height: 80,
@@ -859,6 +879,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { marginTop: 8 },
   emptySub: { textAlign: 'center', paddingHorizontal: 40 },
+  textAction: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
   supported: { alignItems: 'center', gap: 4, padding: 16 },
   loadMore: {
     minHeight: 44,
@@ -876,7 +897,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  fabWrap: { position: 'absolute', bottom: 76, left: 0, right: 0, alignItems: 'center' },
+  fabWrap: { position: 'absolute', bottom: 16, left: 0, right: 0, alignItems: 'center' },
   fab: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -940,15 +961,9 @@ const styles = StyleSheet.create({
   renameTitle: { textAlign: 'center', marginBottom: 4 },
   renameActions: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 4 },
   renameAction: { flex: 1 },
-  progressBanner: {
-    position: 'absolute',
-    bottom: 80,
-    left: 16,
-    right: 16,
-    padding: 12,
-    borderRadius: 12,
-    gap: 6,
-  },
-  progressBar: { height: 4, borderRadius: 2, backgroundColor: '#E5E9F2', overflow: 'hidden' },
-  progressFill: { height: '100%' },
+  progressBanner: { position: 'absolute', bottom: 16, left: 16, right: 16, gap: 10 },
+  progressHeader: { flexDirection: 'row', justifyContent: 'space-between' },
+  progressPercent: { fontVariant: ['tabular-nums'] },
+  progressBar: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 3 },
 });

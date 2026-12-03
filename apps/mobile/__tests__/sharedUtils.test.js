@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react-native';
 
 import { useAutoDismiss } from '../src/hooks/useAutoDismiss';
 import { toDate, toTimestampMillis } from '../src/utils/datetime';
-import { formatBytes } from '../src/utils/format';
+import { formatBytes, pluralize } from '../src/utils/format';
 
 describe('formatBytes', () => {
   it('formats bytes using binary units', () => {
@@ -11,6 +11,18 @@ describe('formatBytes', () => {
     expect(formatBytes(1024)).toBe('1 KB');
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(10 * 1024 * 1024)).toBe('10 MB');
+  });
+});
+
+describe('pluralize', () => {
+  it('uses the singular form only for a count of one', () => {
+    expect(pluralize(1, 'note')).toBe('1 note');
+    expect(pluralize(9, 'note')).toBe('9 notes');
+    expect(pluralize(0, 'Day')).toBe('0 Days');
+  });
+
+  it('accepts an irregular plural', () => {
+    expect(pluralize(2, 'quiz', 'quizzes')).toBe('2 quizzes');
   });
 });
 
