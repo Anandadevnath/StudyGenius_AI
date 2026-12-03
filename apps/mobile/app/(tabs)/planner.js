@@ -1,5 +1,13 @@
-import { useState, useCallback, useEffect } from 'react';
-import { ScrollView, StyleSheet, View, Pressable, Modal } from 'react-native';
+import { useState, useCallback, useEffect, useMemo } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../src/components/Text';
@@ -10,14 +18,22 @@ import { Screen } from '../../src/components/Screen';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { SectionHeader } from '../../src/components/SectionHeader';
 import { Badge } from '../../src/components/Badge';
+import { ProgressBar } from '../../src/components/ProgressBar';
 import { WeekStrip } from '../../src/features/planner/WeekStrip';
 import { SessionCard } from '../../src/features/planner/SessionCard';
+import { TimeField } from '../../src/features/planner/TimeField';
 import {
   usePlannerStore,
   selectFocus,
   selectLoad,
   selectRecommendation,
+  selectDayStats,
   getWeekDays,
+  todayKey,
+  addDaysToKey,
+  formatDateLong,
+  isValidDateKey,
+  validateSessionDraft,
 } from '../../src/stores/plannerStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
@@ -39,13 +55,25 @@ export default function PlannerScreen() {
   const updateSession = usePlannerStore((state) => state.updateSession);
 
   const ownerUid = user?.uid ?? 'demo-user';
+  const today = todayKey();
 
   const focus = selectFocus({ sessions, selectedDate });
   const loadInfo = selectLoad({ sessions, selectedDate });
   const recommendation = selectRecommendation({ sessions, selectedDate });
-  const daySessions = sessions.filter((s) => s.date === selectedDate);
+  const day = selectDayStats({ sessions, selectedDate });
 
   const week = getWeekDays(selectedDate);
+
+  const sessionCounts = useMemo(
+    () =>
+      sessions.reduce((counts, session) => {
+        if (session.date) {
+          counts[session.date] = (counts[session.date] ?? 0) + 1;
+        }
+        return counts;
+      }, {}),
+    [sessions],
+  );
 
   useEffect(() => {
     if (ownerUid) {
@@ -60,38 +88,91 @@ export default function PlannerScreen() {
   const [formTopic, setFormTopic] = useState('');
   const [formDate, setFormDate] = useState(selectedDate);
   const [formStart, setFormStart] = useState('');
+  const [formStartPeriod, setFormStartPeriod] = useState('AM');
   const [formEnd, setFormEnd] = useState('');
+  const [formEndPeriod, setFormEndPeriod] = useState('AM');
   const [formRemind, setFormRemind] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+
+  const clearFormError = useCallback((field) => {
+    setFormErrors((previous) => {
+      if (!previous[field]) return previous;
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  }, []);
+
+  const resetForm = useCallback(
+    (date = selectedDate) => {
+      setFormTitle('');
+      setFormSubject('');
+      setFormTopic('');
+      setFormDate(date);
+      setFormStart('');
+      setFormStartPeriod('AM');
+      setFormEnd('');
+      setFormEndPeriod('AM');
+      setFormRemind(false);
+      setFormErrors({});
+    },
+    [selectedDate],
+  );
+
+  const openAddModal = useCallback(() => {
+    resetForm(selectedDate);
+    setAddModalVisible(true);
+  }, [resetForm, selectedDate]);
+
+  const closeAddModal = useCallback(() => {
+    setAddModalVisible(false);
+  }, []);
 
   const handleAddSession = async () => {
-    if (!formTitle.trim()) {
-      showToast({ tone: 'error', title: 'Invalid', message: 'Session title is required.' });
+    const title = formTitle.trim();
+    const validation = validateSessionDraft({
+      title,
+      date: formDate,
+      start: formStart,
+      startPeriod: formStartPeriod,
+      end: formEnd,
+      endPeriod: formEndPeriod,
+      today,
+    });
+
+    if (!validation.isValid) {
+      setFormErrors(validation.errors);
+      const firstError = Object.values(validation.errors)[0];
+      showToast({ tone: 'error', title: 'Check your session', message: firstError });
       return;
     }
+
     try {
       await addSession({
         ownerUid,
         session: {
-          title: formTitle.trim(),
+          title,
           subject: formSubject.trim(),
           topic: formTopic.trim(),
-          date: formDate || selectedDate,
-          startTime: formStart,
-          endTime: formEnd,
+          date: validation.date,
+          startTime: validation.startTime,
+          endTime: validation.endTime,
           remind: formRemind,
         },
       });
       setAddModalVisible(false);
-      setFormTitle('');
-      setFormSubject('');
-      setFormTopic('');
-      setFormDate(selectedDate);
-      setFormStart('');
-      setFormEnd('');
-      setFormRemind(false);
-      showToast({ tone: 'success', title: 'Session added', message: `${formTitle.trim()} scheduled.` });
+      resetForm(selectedDate);
+      showToast({
+        tone: 'success',
+        title: 'Session added',
+        message: `${title} scheduled for ${formatDateLong(validation.date)}.`,
+      });
     } catch (err) {
-      showToast({ tone: 'error', title: 'Add failed', message: err?.message || 'Could not add session.' });
+      showToast({
+        tone: 'error',
+        title: 'Add failed',
+        message: err?.message || 'Could not add session.',
+      });
     }
   };
 
@@ -99,7 +180,11 @@ export default function PlannerScreen() {
     (sessionId) => {
       if (!ownerUid) return;
       toggleSession({ sessionId, ownerUid }).catch((err) =>
-        showToast({ tone: 'error', title: 'Update failed', message: err?.message || 'Could not update session.' }),
+        showToast({
+          tone: 'error',
+          title: 'Update failed',
+          message: err?.message || 'Could not update session.',
+        }),
       );
     },
     [ownerUid, toggleSession, showToast],
@@ -109,7 +194,11 @@ export default function PlannerScreen() {
     (sessionId) => {
       if (!ownerUid) return;
       removeSession({ sessionId, ownerUid }).catch((err) =>
-        showToast({ tone: 'error', title: 'Delete failed', message: err?.message || 'Could not delete session.' }),
+        showToast({
+          tone: 'error',
+          title: 'Delete failed',
+          message: err?.message || 'Could not delete session.',
+        }),
       );
     },
     [ownerUid, removeSession, showToast],
@@ -119,7 +208,11 @@ export default function PlannerScreen() {
     (sessionId, current) => {
       if (!ownerUid) return;
       updateSession({ sessionId, ownerUid, updates: { remind: !current } }).catch((err) =>
-        showToast({ tone: 'error', title: 'Update failed', message: err?.message || 'Could not update reminder.' }),
+        showToast({
+          tone: 'error',
+          title: 'Update failed',
+          message: err?.message || 'Could not update reminder.',
+        }),
       );
     },
     [ownerUid, updateSession, showToast],
@@ -129,98 +222,263 @@ export default function PlannerScreen() {
     (key) => {
       selectDate(key);
       setFormDate(key);
+      clearFormError('date');
     },
-    [selectDate],
+    [selectDate, clearFormError],
   );
+
+  const handleChangeWeek = useCallback(
+    (direction) => {
+      const next = addDaysToKey(selectedDate, direction * 7);
+      selectDate(next);
+      setFormDate(next);
+      clearFormError('date');
+    },
+    [selectedDate, selectDate, clearFormError],
+  );
+
+  const handleSelectToday = useCallback(() => {
+    selectDate(today);
+    setFormDate(today);
+    clearFormError('date');
+  }, [selectDate, today, clearFormError]);
 
   const renderAddModal = () => (
     <Modal
       visible={addModalVisible}
       transparent
       animationType="fade"
-      onRequestClose={() => setAddModalVisible(false)}
+      onRequestClose={closeAddModal}
     >
-      <Pressable style={styles.modalBackdrop} onPress={() => setAddModalVisible(false)}>
-        <Pressable style={[styles.modalCard, { backgroundColor: colors.surface }]} onPress={() => {}}>
-          <Text variant="headlineSm" color={colors.textHeading} style={styles.modalTitle}>
-            Add Study Session
-          </Text>
-
-          <Input
-            label="Session title"
-            value={formTitle}
-            onChangeText={setFormTitle}
-            placeholder="e.g. Raft Review"
-            autoCapitalize="sentences"
-            style={styles.modalInput}
-          />
-
-          <View style={styles.modalRow}>
-            <Input
-              label="Subject"
-              value={formSubject}
-              onChangeText={setFormSubject}
-              placeholder="e.g. CS 401"
-              autoCapitalize="characters"
-              style={styles.modalInputHalf}
-            />
-            <Input
-              label="Topic"
-              value={formTopic}
-              onChangeText={setFormTopic}
-              placeholder="e.g. Consensus"
-              autoCapitalize="sentences"
-              style={styles.modalInputHalf}
-            />
+      <KeyboardAvoidingView
+        style={styles.modalBackdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={closeAddModal}
+          accessibilityLabel="Close add session"
+        />
+        <View style={[styles.modalCard, { backgroundColor: colors.surface }]}>
+          <View style={styles.modalHead}>
+            <View style={styles.modalHeadLeft}>
+              <View style={[styles.modalIcon, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="headlineSm" color={colors.textHeading}>
+                  New Study Session
+                </Text>
+                <Text variant="bodySm" color={colors.textMuted}>
+                  Block time for focused learning.
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              onPress={closeAddModal}
+              hitSlop={10}
+              style={styles.modalClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
+              <Ionicons name="close" size={22} color={colors.textMuted} />
+            </Pressable>
           </View>
 
-          <View style={styles.modalRow}>
+          <ScrollView
+            style={styles.modalScroll}
+            contentContainerStyle={styles.modalBody}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {Object.keys(formErrors).length > 0 ? (
+              <View style={[styles.formErrorBanner, { backgroundColor: colors.dangerSoft }]}>
+                <Ionicons name="alert-circle" size={16} color={colors.danger} />
+                <Text variant="labelSm" color={colors.danger} style={styles.flex}>
+                  Please fix the highlighted fields before saving.
+                </Text>
+              </View>
+            ) : null}
+
             <Input
-              label="Date"
-              value={formDate}
-              onChangeText={setFormDate}
-              placeholder="YYYY-MM-DD"
-              keyboardType="numeric"
-              style={styles.modalInputHalf}
+              label="Session title"
+              value={formTitle}
+              onChangeText={(text) => {
+                setFormTitle(text);
+                clearFormError('title');
+              }}
+              placeholder="e.g. Raft Review"
+              autoCapitalize="sentences"
+              icon="create-outline"
+              error={formErrors.title}
             />
-            <View style={styles.modalRowInner}>
+
+            <View style={styles.modalRow}>
               <Input
-                label="Start"
-                value={formStart}
-                onChangeText={setFormStart}
-                placeholder="HH:MM"
-                keyboardType="numeric"
-                maxLength={5}
+                label="Subject"
+                value={formSubject}
+                onChangeText={setFormSubject}
+                placeholder="e.g. CS 401"
+                autoCapitalize="characters"
                 style={styles.modalInputHalf}
               />
               <Input
-                label="End"
-                value={formEnd}
-                onChangeText={setFormEnd}
-                placeholder="HH:MM"
-                keyboardType="numeric"
-                maxLength={5}
+                label="Topic"
+                value={formTopic}
+                onChangeText={setFormTopic}
+                placeholder="e.g. Consensus"
+                autoCapitalize="sentences"
                 style={styles.modalInputHalf}
               />
             </View>
-          </View>
 
-          <Pressable
-            style={[styles.remindRow, { backgroundColor: formRemind ? colors.primarySoft : colors.surfaceAlt }]}
-            onPress={() => setFormRemind((r) => !r)}
-          >
-            <Ionicons name={formRemind ? 'bell' : 'bell-outline'} size={18} color={colors.primary} />
-            <Text variant="labelSm" color={colors.textHeading} style={styles.remindLabel}>
-              {formRemind ? 'Reminder ON' : 'Reminder OFF'}
+            <Input
+              label="Date"
+              value={formDate}
+              onChangeText={(text) => {
+                setFormDate(text);
+                clearFormError('date');
+              }}
+              placeholder="YYYY-MM-DD"
+              keyboardType="numbers-and-punctuation"
+              icon="calendar-outline"
+              error={formErrors.date}
+              maxLength={10}
+            />
+
+            <View style={styles.dateChips}>
+              {[
+                { label: 'Today', value: today },
+                { label: 'Tomorrow', value: addDaysToKey(today, 1) },
+              ].map((chip) => {
+                const active = formDate === chip.value;
+                return (
+                  <Pressable
+                    key={chip.label}
+                    onPress={() => {
+                      setFormDate(chip.value);
+                      clearFormError('date');
+                    }}
+                    style={[
+                      styles.dateChip,
+                      { backgroundColor: active ? colors.primary : colors.surfaceAlt },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text variant="labelSm" color={active ? '#FFFFFF' : colors.textBody}>
+                      {chip.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+              {isValidDateKey(formDate) ? (
+                <Text variant="labelSm" color={colors.textMuted} style={styles.dateHint}>
+                  {formatDateLong(formDate)}
+                </Text>
+              ) : null}
+            </View>
+
+            <TimeField
+              label="Start time"
+              value={formStart}
+              onChangeText={(text) => {
+                setFormStart(text);
+                clearFormError('start');
+              }}
+              period={formStartPeriod}
+              onChangePeriod={(period) => {
+                setFormStartPeriod(period);
+                clearFormError('start');
+              }}
+              error={formErrors.start}
+            />
+
+            <TimeField
+              label="End time"
+              value={formEnd}
+              onChangeText={(text) => {
+                setFormEnd(text);
+                clearFormError('end');
+              }}
+              period={formEndPeriod}
+              onChangePeriod={(period) => {
+                setFormEndPeriod(period);
+                clearFormError('end');
+              }}
+              error={formErrors.end}
+            />
+
+            <Text variant="labelSm" color={colors.textMuted} style={styles.timeHint}>
+              Use a 12-hour time and choose AM or PM.
             </Text>
-          </Pressable>
+
+            <Pressable
+              style={[
+                styles.remindRow,
+                {
+                  backgroundColor: formRemind ? colors.primarySoft : colors.surfaceAlt,
+                  borderColor: formRemind ? colors.primary : 'transparent',
+                },
+              ]}
+              onPress={() => setFormRemind((current) => !current)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: formRemind }}
+            >
+              <View
+                style={[
+                  styles.remindIcon,
+                  { backgroundColor: formRemind ? colors.primary : colors.surface },
+                ]}
+              >
+                <Ionicons
+                  name={formRemind ? 'notifications' : 'notifications-off-outline'}
+                  size={17}
+                  color={formRemind ? '#FFFFFF' : colors.textMuted}
+                />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="title" color={colors.textHeading}>
+                  Reminder
+                </Text>
+                <Text variant="bodySm" color={colors.textMuted}>
+                  {formRemind
+                    ? 'You’ll get a nudge before this session.'
+                    : 'No reminder for this session.'}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.switchTrack,
+                  {
+                    backgroundColor: formRemind ? colors.primary : colors.border,
+                    justifyContent: formRemind ? 'flex-end' : 'flex-start',
+                  },
+                ]}
+              >
+                <View style={styles.switchKnob} />
+              </View>
+            </Pressable>
+          </ScrollView>
 
           <View style={styles.modalBtnRow}>
-            <Button label="Cancel" variant="outline" fullWidth={false} onPress={() => setAddModalVisible(false)} />
-            <Button label="Save" icon="checkmark-circle" fullWidth={false} onPress={handleAddSession} />
+            <Button
+              label="Cancel"
+              variant="outline"
+              fullWidth={false}
+              onPress={closeAddModal}
+              style={styles.modalBtn}
+            />
+            <Button
+              label="Save Session"
+              icon="checkmark-circle"
+              fullWidth={false}
+              onPress={handleAddSession}
+              style={styles.modalBtn}
+            />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 
@@ -229,51 +487,108 @@ export default function PlannerScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <ScreenHeader title="Study Planner" />
 
-        <WeekStrip days={week} activeKey={selectedDate} onSelectDay={handleSelectDay} />
+        <WeekStrip
+          days={week}
+          activeKey={selectedDate}
+          todayKey={today}
+          sessionCounts={sessionCounts}
+          onSelectDay={handleSelectDay}
+          onSelectToday={handleSelectToday}
+          onChangeWeek={handleChangeWeek}
+        />
 
-        <View style={[styles.focus, { backgroundColor: colors.copilotFrom }]}>
-          <View style={styles.focusHead}>
-            <Text variant="labelSm" color="#FFFFFF" style={styles.focusLabel}>
-              {focus.label}
-            </Text>
-            <Badge label={focus.percentLabel} tone="glass" style={styles.glassBadge} />
+        <View style={[styles.hero, { backgroundColor: colors.copilotFrom }]}>
+          <View style={styles.heroHead}>
+            <View style={styles.heroEyebrow}>
+              <Ionicons name="sparkles" size={14} color="rgba(255,255,255,0.85)" />
+              <Text variant="labelSm" color="rgba(255,255,255,0.85)" style={styles.uppercase}>
+                {focus.label}
+              </Text>
+            </View>
+            <Badge label={focus.percentLabel} tone="glass" />
           </View>
-          <Text variant="headlineMd" color="#FFFFFF">{loadInfo.title}</Text>
-          <Text variant="bodySm" color="rgba(255,255,255,0.85)">{loadInfo.detail}</Text>
-          <View style={styles.loadTrack}>
-            <View style={[styles.loadFill, { width: `${focus.percent}%`, backgroundColor: colors.aiAccent }]} />
-            <View style={styles.loadSegment} />
-            <View style={styles.loadSegment} />
+
+          <Text variant="headlineMd" color="#FFFFFF" style={styles.heroTitle}>
+            {day.total === 0
+              ? 'A clear day to plan'
+              : day.remaining === 0
+                ? 'All sessions complete 🎉'
+                : `${day.remaining} session${day.remaining === 1 ? '' : 's'} left`}
+          </Text>
+          <Text variant="bodySm" color="rgba(255,255,255,0.82)">
+            {day.total === 0 ? 'Add a session and make this day count.' : loadInfo.detail}
+          </Text>
+
+          <ProgressBar
+            progress={focus.percent / 100}
+            color={colors.aiAccent}
+            trackColor="rgba(255,255,255,0.22)"
+            height={7}
+            style={styles.heroProgress}
+          />
+
+          <View style={styles.heroStats}>
+            <View style={styles.heroStat}>
+              <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
+                Planned
+              </Text>
+              <Text variant="title" color="#FFFFFF">
+                {day.total}
+              </Text>
+            </View>
+            <View style={[styles.heroDivider, { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
+            <View style={styles.heroStat}>
+              <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
+                Done
+              </Text>
+              <Text variant="title" color="#FFFFFF">
+                {day.done}
+              </Text>
+            </View>
+            <View style={[styles.heroDivider, { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
+            <View style={styles.heroStat}>
+              <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
+                Study time
+              </Text>
+              <Text variant="title" color="#FFFFFF">
+                {day.durationLabel}
+              </Text>
+            </View>
           </View>
         </View>
 
-        <SectionHeader title="Scheduled Sessions" />
+        <SectionHeader
+          eyebrow={formatDateLong(selectedDate)}
+          title="Scheduled Sessions"
+          action="+ Add"
+          onPressAction={openAddModal}
+        />
 
-        {daySessions.length > 0 ? (
-          daySessions.map((s) => (
+        {day.sessions.length > 0 ? (
+          day.sessions.map((session) => (
             <SessionCard
-              key={s.id}
-              session={s}
-              onToggleDone={() => handleToggleDone(s.id)}
-              onDelete={() => handleDelete(s.id)}
-              onToggleRemind={() => handleToggleRemind(s.id, s.remind)}
+              key={session.id}
+              session={session}
+              onToggleDone={() => handleToggleDone(session.id)}
+              onDelete={() => handleDelete(session.id)}
+              onToggleRemind={() => handleToggleRemind(session.id, session.remind)}
             />
           ))
         ) : (
-          <View style={styles.emptyWrap}>
-            <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
-              <Ionicons name="calendar-outline" size={40} color={colors.textMuted} />
+          <Card padded={false} style={styles.emptyCard}>
+            <View style={[styles.emptyIcon, { backgroundColor: colors.primarySoft }]}>
+              <Ionicons name="calendar-outline" size={34} color={colors.primary} />
             </View>
-            <Text variant="title" color={colors.textHeading} style={styles.emptyTitle}>
-              No sessions scheduled
+            <Text variant="title" color={colors.textHeading}>
+              Nothing scheduled
             </Text>
-            <Text variant="body" color={colors.textMuted} style={styles.emptySub}>
-              Tap + below to add a study session for {new Date(selectedDate + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' })}.
+            <Text variant="bodySm" color={colors.textMuted} style={styles.emptySub}>
+              {formatDateLong(selectedDate)} is open. Add a session to make it count.
             </Text>
-          </View>
+          </Card>
         )}
 
-        <Button label="Add Study Session" icon="add-circle-outline" onPress={() => setAddModalVisible(true)} />
+        <Button label="Add Study Session" icon="add-circle-outline" onPress={openAddModal} />
 
         <Card style={[styles.rec, { backgroundColor: colors.primarySoft }]}>
           <View style={[styles.recIcon, { backgroundColor: colors.primary }]}>
@@ -283,7 +598,9 @@ export default function PlannerScreen() {
             <Text variant="label" color={colors.primary} style={styles.recLabel}>
               ⚡ AI RECOMMENDATION
             </Text>
-            <Text variant="bodySm" color={colors.textBody}>{recommendation}</Text>
+            <Text variant="bodySm" color={colors.textBody}>
+              {recommendation}
+            </Text>
           </View>
         </Card>
       </ScrollView>
@@ -292,7 +609,8 @@ export default function PlannerScreen() {
 
       {error && (
         <View style={[styles.errorBanner, { backgroundColor: colors.dangerSoft }]}>
-          <Text variant="labelSm" color={colors.danger}>
+          <Ionicons name="warning-outline" size={16} color={colors.danger} />
+          <Text variant="labelSm" color={colors.danger} style={styles.errorText}>
             {error}
           </Text>
         </View>
@@ -302,15 +620,29 @@ export default function PlannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
-  flex: { flex: 1, gap: 6 },
-  focus: { borderRadius: 22, padding: 18, gap: 8 },
-  focusHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  focusLabel: { letterSpacing: 0.6 },
-  glassBadge: { backgroundColor: 'rgba(255,255,255,0.18)' },
-  loadTrack: { flexDirection: 'row', gap: 6, marginTop: 6 },
-  loadFill: { height: 6, borderRadius: 3 },
-  loadSegment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
+  content: { paddingHorizontal: 16, paddingBottom: 32, gap: 16 },
+  flex: { flex: 1 },
+  uppercase: { letterSpacing: 0.7, textTransform: 'uppercase' },
+  hero: { borderRadius: 24, padding: 18, gap: 6, overflow: 'hidden' },
+  heroHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  heroEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  heroTitle: { marginTop: 6 },
+  heroProgress: { marginTop: 10 },
+  heroStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 16,
+    paddingVertical: 12,
+    marginTop: 10,
+  },
+  heroStat: { flex: 1, alignItems: 'center', gap: 2 },
+  heroDivider: { width: 1, height: 30 },
   rec: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   recIcon: {
     width: 40,
@@ -319,48 +651,101 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  recLabel: { letterSpacing: 0.6 },
-  recActions: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
-  emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 60 },
-  emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { marginTop: 8 },
-  emptySub: { textAlign: 'center', paddingHorizontal: 40 },
+  recLabel: { letterSpacing: 0.6, marginBottom: 2 },
+  emptyCard: {
+    alignItems: 'center',
+    gap: 10,
+    paddingTop: 28,
+    paddingBottom: 28,
+    paddingHorizontal: 20,
+  },
+  emptyIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptySub: { textAlign: 'center', maxWidth: 260 },
   errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     padding: 12,
     borderRadius: 12,
     marginHorizontal: 16,
   },
+  errorText: { flex: 1 },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: 20,
   },
   modalCard: {
     width: '100%',
-    maxWidth: 340,
-    borderRadius: 22,
-    padding: 22,
-    alignItems: 'stretch',
-    gap: 12,
+    maxWidth: 420,
+    maxHeight: '90%',
+    borderRadius: 24,
+    padding: 20,
+    gap: 14,
   },
-  modalTitle: { textAlign: 'center', marginBottom: 8 },
+  modalHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  modalHeadLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  modalIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalClose: { padding: 4, marginTop: -2 },
+  modalScroll: { flexShrink: 1 },
+  modalBody: { gap: 12, paddingBottom: 2 },
+  formErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderRadius: 10,
+  },
   modalRow: { flexDirection: 'row', gap: 12 },
-  modalRowInner: { flexDirection: 'row', gap: 12, flex: 1 },
-  modalInput: { marginBottom: 4 },
-  modalInputHalf: { flex: 1, marginBottom: 4 },
-  modalBtnRow: { flexDirection: 'row', gap: 12, marginTop: 4 },
+  modalInputHalf: { flex: 1 },
+  dateChips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    marginTop: -4,
+  },
+  dateChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  dateHint: { flex: 1, textAlign: 'right' },
+  timeHint: { marginTop: -4 },
   remindRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    width: '100%',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  remindLabel: { marginLeft: 6 },
-  modalActions: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 4 },
-  modalAction: { flex: 1 },
+  remindIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switchTrack: {
+    width: 46,
+    height: 26,
+    borderRadius: 13,
+    padding: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  switchKnob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF' },
+  modalBtnRow: { flexDirection: 'row', gap: 12 },
+  modalBtn: { flex: 1 },
 });

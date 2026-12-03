@@ -1,5 +1,19 @@
-import { createPlannerSession, listPlannerSessions, updatePlannerSession, deletePlannerSession } from '../src/services/firebase/planner';
-import { usePlannerStore, selectFocus, selectLoad, selectRecommendation, todayKey, getWeekDays, formatTimeRange } from '../src/stores/plannerStore';
+import {
+  createPlannerSession,
+  listPlannerSessions,
+  updatePlannerSession,
+  deletePlannerSession,
+} from '../src/services/firebase/planner';
+import {
+  usePlannerStore,
+  selectFocus,
+  selectLoad,
+  selectRecommendation,
+  todayKey,
+  addDaysToKey,
+  getWeekDays,
+  formatTimeRange,
+} from '../src/stores/plannerStore';
 
 jest.mock('../src/services/firebase/planner', () => ({
   createPlannerSession: jest.fn(),
@@ -50,12 +64,34 @@ describe('plannerStore', () => {
 
     await usePlannerStore.getState().addSession({
       ownerUid: 'uid-1',
-      session: { title: 'Raft Review', subject: 'CS 401', date: todayKey(), startTime: '09:00', endTime: '10:00' },
+      session: {
+        title: 'Raft Review',
+        subject: 'CS 401',
+        date: todayKey(),
+        startTime: '09:00',
+        endTime: '10:00',
+      },
     });
 
     expect(createPlannerSession).toHaveBeenCalled();
     expect(usePlannerStore.getState().sessions[0].id).toBe('s2');
     expect(usePlannerStore.getState().sessions[0].title).toBe('Raft Review');
+  });
+
+  it('addSession rejects a session dated in the past', async () => {
+    await expect(
+      usePlannerStore.getState().addSession({
+        ownerUid: 'uid-1',
+        session: {
+          title: 'Old session',
+          date: addDaysToKey(todayKey(), -1),
+          startTime: '09:00',
+          endTime: '10:00',
+        },
+      }),
+    ).rejects.toThrow(/past/);
+    expect(createPlannerSession).not.toHaveBeenCalled();
+    expect(usePlannerStore.getState().sessions).toEqual([]);
   });
 
   it('toggleSession flips done optimistically and rolls back on failure', async () => {

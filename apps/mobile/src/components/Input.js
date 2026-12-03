@@ -21,6 +21,7 @@ export function Input({
   success = false,
   rightAccessory,
   editable = true,
+  maxLength,
   style,
 }) {
   const theme = useTheme();
@@ -70,6 +71,7 @@ export function Input({
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
           editable={editable}
+          maxLength={maxLength}
           style={[styles.input, { color: colors.textHeading, fontFamily: theme.fontFamilies.body }]}
         />
         {secureTextEntry ? (

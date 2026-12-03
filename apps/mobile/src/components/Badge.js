@@ -14,6 +14,7 @@ export function Badge({ label, tone = 'neutral', icon, style }) {
     danger: { bg: colors.dangerSoft, fg: colors.danger },
     ai: { bg: colors.aiAccentSoft, fg: '#0E7490' },
     highlight: { bg: colors.aiHighlightSoft, fg: colors.aiHighlight },
+    glass: { bg: 'rgba(255,255,255,0.18)', fg: '#FFFFFF' },
     neutral: { bg: colors.surfaceAlt, fg: theme.colors.textBody },
   }[tone] ?? { bg: colors.surfaceAlt, fg: colors.textBody };
 
