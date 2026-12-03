@@ -135,6 +135,10 @@ export default function HomeScreen() {
     router.push('/quiz');
   }, [router]);
 
+  const handleOpenMaterial = useCallback((material) => {
+    router.push({ pathname: '/summary', params: { title: material.title } });
+  }, [router]);
+
   return (
     <Screen edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -208,7 +212,7 @@ export default function HomeScreen() {
           onPressAction={() => router.push('/(tabs)/library')}
         />
         {materials.length > 0 ? (
-          <RecentMaterials materials={materials} />
+          <RecentMaterials materials={materials} onOpen={handleOpenMaterial} />
         ) : (
           <View style={styles.emptyWrap}>
             <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>

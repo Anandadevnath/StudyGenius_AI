@@ -14,6 +14,7 @@ import {
   clearUserCache,
 } from '../services/database/cache';
 import { toTimestampMillis } from '../utils/datetime';
+import { fileNameForTitle } from '../services/firebase/fileValidation';
 
 function makeNoteId() {
   return `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -169,7 +170,7 @@ async function resumePendingUploads(ownerUid, set, get) {
       const { storagePath, downloadUrl } = await uploadNoteFile({
         file: {
           uri: draft.localUri,
-          name: draft.title ?? 'upload',
+          name: fileNameForTitle(draft.title, draft) || 'upload',
           mimeType: draft.mimeType,
           size: draft.size,
         },
@@ -368,8 +369,8 @@ export const useNotesStore = create((set, get) => ({
       set({ notes: updated, status: 'idle', uploadProgress: 100 });
       safeCache(ownerUid, updated);
 
-      try {
-        await createNote({
+      Promise.resolve()
+        .then(() => createNote({
           noteId,
           ownerUid,
           title: noteTitle,
@@ -377,21 +378,20 @@ export const useNotesStore = create((set, get) => ({
           fileType: file.mimeType,
           size: file.size,
           downloadUrl,
+        }))
+        .then(() => {
+          const synced = get().notes.map((note) =>
+            noteKey(note) === noteId ? { ...note, pendingSync: false } : note,
+          );
+          set({ notes: synced });
+          editedNoteTitles.set(noteId, Date.now());
+          safeCache(ownerUid, synced);
+        })
+        .catch(() => {
+          // The file is uploaded. Keep its metadata pending and retry on load.
+          set({ error: 'Upload complete. Library details will sync when the connection returns.' });
         });
-
-        const synced = get().notes.map((note) =>
-          noteKey(note) === noteId ? { ...note, pendingSync: false } : note,
-        );
-        set({ notes: synced });
-        safeCache(ownerUid, synced);
-        return { ...localNote, pendingSync: false };
-      } catch (_syncError) {
-        // The file is safe locally; the metadata write will be retried.
-        set({
-          error: 'Uploaded locally. It will sync to the cloud when the connection returns.',
-        });
-        return localNote;
-      }
+      return localNote;
     } catch (error) {
       // Save a pending draft (offline fallback). The status MUST still flip to
       // 'error' so the UI never hangs on 'uploading'.

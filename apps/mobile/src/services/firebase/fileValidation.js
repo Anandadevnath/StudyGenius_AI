@@ -22,6 +22,12 @@ const MIME_BY_EXTENSION = {
   webp: 'image/webp',
 };
 
+const MIME_ALIASES = {
+  'application/x-pdf': 'application/pdf',
+  'application/acrobat': 'application/pdf',
+  'application/vnd.pdf': 'application/pdf',
+};
+
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export function extensionOf(name) {
@@ -31,8 +37,12 @@ export function extensionOf(name) {
 
 /** Pickers sometimes omit the MIME type; derive it from the file extension. */
 export function resolveMimeType(file) {
-  const mime = file?.mimeType || file?.type || '';
+  const mime = String(file?.mimeType || file?.type || '')
+    .split(';', 1)[0]
+    .trim()
+    .toLowerCase();
   if (ALLOWED_MIME_TYPES[mime]) return mime;
+  if (MIME_ALIASES[mime]) return MIME_ALIASES[mime];
   return MIME_BY_EXTENSION[extensionOf(file?.name)] || mime;
 }
 
@@ -66,6 +76,19 @@ export function extensionForMimeType(mimeType) {
   return ALLOWED_MIME_TYPES[mimeType] ?? null;
 }
 
+/** Builds a safe upload filename while preserving the selected file's format. */
+export function fileNameForTitle(title, file) {
+  const safeTitle = String(title ?? '').trim().replace(/[\\/]/g, '-');
+  if (!safeTitle) return '';
+
+  const extension = extensionOf(file?.name) || extensionForMimeType(resolveMimeType(file));
+  if (!extension) return safeTitle;
+
+  const suffix = `.${extension}`;
+  const base = safeTitle.toLowerCase().endsWith(suffix) ? safeTitle.slice(0, -suffix.length) : safeTitle;
+  return `${base}${suffix}`;
+}
+
 export function buildNoteStoragePath(ownerUid, noteId, mimeType) {
   const ext = extensionForMimeType(mimeType) ?? 'bin';
   return `notes/${ownerUid}/${noteId}.${ext}`;
@@ -80,5 +103,6 @@ export default {
   resolveMimeType,
   validateNoteFile,
   extensionForMimeType,
+  fileNameForTitle,
   buildNoteStoragePath,
 };

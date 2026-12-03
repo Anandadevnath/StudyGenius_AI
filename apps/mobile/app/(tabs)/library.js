@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import {
+  KeyboardAvoidingView,
+  Platform,
   ActivityIndicator,
   ScrollView,
   StyleSheet,
@@ -11,7 +13,6 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { Text } from '../../src/components/Text';
@@ -32,11 +33,10 @@ import { useToast } from '../../src/components/Toast';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useAuthStore } from '../../src/stores/authStore';
 import {
-  ALLOWED_EXTENSIONS,
-  ALLOWED_MIME_TYPE_LIST,
   ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE_BYTES,
   resolveMimeType,
+  fileNameForTitle,
 } from '../../src/services/firebase/fileValidation';
 import { formatBytes, pluralize } from '../../src/utils/format';
 import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
@@ -100,6 +100,10 @@ export default function LibraryScreen() {
   const [viewMode, setViewMode] = useState('list');
   const [sortMenuVisible, setSortMenuVisible] = useState(false);
   const [actionSheetVisible, setActionSheetVisible] = useState(false);
+  const [uploadNameVisible, setUploadNameVisible] = useState(false);
+  const [uploadTitle, setUploadTitle] = useState('');
+  const [selectedUpload, setSelectedUpload] = useState(null);
+  const [uploadSaving, setUploadSaving] = useState(false);
   const [renameModalVisible, setRenameModalVisible] = useState(false);
   const [renameNoteId, setRenameNoteId] = useState(null);
   const [renameTitle, setRenameTitle] = useState('');
@@ -152,7 +156,7 @@ export default function LibraryScreen() {
         return;
       }
 
-      const mime = resolveMimeType(rawFile);
+      let mime = resolveMimeType(rawFile);
       if (!ALLOWED_MIME_TYPES[mime]) {
         showToast({
           tone: 'error',
@@ -189,45 +193,71 @@ export default function LibraryScreen() {
         return;
       }
 
-      // Generate a simple title from filename
-      const title = rawFile.name?.replace(/\.[^/.]+$/, '') || 'Untitled';
-
-      try {
-        const result = await addNote({
-          ownerUid,
-          file: { uri: rawFile.uri, name: rawFile.name, mimeType: mime, size },
-          title,
-        });
-
-        // Make sure the new note is actually visible even if a filter or search
-        // was active when the upload started.
-        setActiveCategory('all');
-        setSearchQuery('');
-        setSortBy('recent');
-
-        if (result?.pendingSync) {
-          showToast({
-            tone: 'info',
-            title: 'Saved on this device',
-            message: `${title} will sync to the cloud when the connection returns.`,
-          });
-        } else {
-          showToast({
-            tone: 'success',
-            title: 'Upload complete',
-            message: `${title} added to your library.`,
-          });
-        }
-      } catch (err) {
-        showToast({
-          tone: 'error',
-          title: 'Upload failed',
-          message: err?.message || 'Could not upload file.',
-        });
-      }
+      setSelectedUpload({
+        uri: rawFile.uri,
+        name: rawFile.name || 'study-material',
+        mimeType: mime,
+        size,
+      });
+      setUploadTitle('');
+      setUploadNameVisible(true);
     },
-    [ownerUid, showToast, addNote],
+    [ownerUid, showToast],
   );
+
+  const closeUploadName = useCallback(() => {
+    if (uploadSaving) return;
+    setUploadNameVisible(false);
+    setSelectedUpload(null);
+    setUploadTitle('');
+  }, [uploadSaving]);
+
+  const saveUpload = useCallback(async () => {
+    const title = uploadTitle.trim();
+    if (!selectedUpload || uploadSaving) return;
+    if (!title) {
+      showToast({ tone: 'error', title: 'Name required', message: 'Enter a name for this file.' });
+      return;
+    }
+    if (!ownerUid) {
+      showToast({ tone: 'error', title: 'Not signed in', message: 'Sign in to upload study material.' });
+      return;
+    }
+
+    setUploadSaving(true);
+    try {
+      const result = await addNote({
+        ownerUid,
+        file: {
+          ...selectedUpload,
+          name: fileNameForTitle(title, selectedUpload),
+        },
+        title,
+      });
+      setUploadNameVisible(false);
+      setSelectedUpload(null);
+      setUploadTitle('');
+      setActiveCategory('all');
+      setSearchQuery('');
+      setSortBy('recent');
+
+      showToast({
+        tone: 'success',
+        title: 'Upload complete',
+        message: result?.pendingSync
+          ? `${title} is uploaded. Library details are syncing in the background.`
+          : `${title} added to your library.`,
+      });
+    } catch (err) {
+      showToast({
+        tone: 'error',
+        title: 'Upload failed',
+        message: err?.message || 'Could not upload file.',
+      });
+    } finally {
+      setUploadSaving(false);
+    }
+  }, [uploadTitle, selectedUpload, uploadSaving, ownerUid, addNote, showToast]);
 
   const handleStudyNote = useCallback(
     async (cardNote) => {
@@ -318,33 +348,6 @@ export default function LibraryScreen() {
     }
   }, [renameNoteId, renameTitle, ownerUid, renameNote, showToast]);
 
-  const pickDocument = useCallback(async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: ALLOWED_MIME_TYPE_LIST,
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (!result.canceled && result.assets?.[0]) {
-        const asset = result.assets[0];
-        await handleUpload({
-          uri: asset.uri,
-          name: asset.name,
-          mimeType: asset.mimeType,
-          size: asset.size,
-        });
-      }
-    } catch (err) {
-      if (err?.code !== 'E_DOCUMENT_PICKER_CANCELLED') {
-        showToast({
-          tone: 'error',
-          title: 'Picker error',
-          message: err?.message || 'Could not pick document.',
-        });
-      }
-    }
-  }, [handleUpload, showToast]);
-
   const pickImage = useCallback(
     async (sourceType) => {
       const { status: permStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -428,82 +431,99 @@ export default function LibraryScreen() {
   }, []);
 
   const renderActionSheet = () => {
-    if (!actionSheetVisible) return null;
-    const sheetBg = theme.scheme === 'dark' ? theme.colors.surface : theme.colors.surfaceAlt;
-    const sheetText = theme.scheme === 'dark' ? theme.colors.textHeading : theme.colors.textHeading;
     return (
-      <View
-        style={[
-          styles.actionSheetOverlay,
-          { backgroundColor: theme.scheme === 'dark' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)' },
-        ]}
-        onTouchStart={closeActionSheet}
+      <Modal
+        visible={actionSheetVisible}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={closeActionSheet}
       >
-        <View
-          style={[styles.actionSheet, { backgroundColor: sheetBg }]}
-          onTouchStart={(e) => e.stopPropagation()}
-        >
-          <Text variant="title" color={sheetText} style={styles.actionSheetTitle}>
-            Add Study Material
-          </Text>
+        <View style={styles.actionSheetOverlay}>
           <Pressable
-            style={styles.actionItem}
-            onPress={() => {
-              closeActionSheet();
-              takePhoto();
-            }}
-          >
-            <Ionicons
-              name="camera-outline"
-              size={22}
-              color={theme.colors.primary}
-              style={styles.actionIcon}
-            />
-            <Text variant="body" color={theme.colors.textHeading}>
-              Take a Photo
-            </Text>
-          </Pressable>
-          <Pressable
-            style={styles.actionItem}
-            onPress={() => {
-              closeActionSheet();
-              pickImage('library');
-            }}
-          >
-            <Ionicons
-              name="image-outline"
-              size={22}
-              color={theme.colors.primary}
-              style={styles.actionIcon}
-            />
-            <Text variant="body" color={theme.colors.textHeading}>
-              Choose from Gallery
-            </Text>
-          </Pressable>
-          <Pressable
-            style={styles.actionItem}
-            onPress={() => {
-              closeActionSheet();
-              pickDocument();
-            }}
-          >
-            <Ionicons
-              name="document-outline"
-              size={22}
-              color={theme.colors.primary}
-              style={styles.actionIcon}
-            />
-            <Text variant="body" color={theme.colors.textHeading}>
-              Choose Document (PDF, DOCX, TXT)
-            </Text>
-          </Pressable>
-          <Pressable style={[styles.actionItem, styles.actionCancel]} onPress={closeActionSheet}>
-            <Text variant="body" color={theme.colors.danger}>
-              Cancel
-            </Text>
-          </Pressable>
+            style={styles.actionSheetDismiss}
+            onPress={closeActionSheet}
+            accessibilityRole="button"
+            accessibilityLabel="Close upload options"
+          />
+          <View style={[styles.actionSheet, { backgroundColor: colors.surface }]}>
+            <View style={styles.actionSheetHandle} />
+            <View style={styles.actionSheetHeading}>
+              <Text variant="headlineSm" color={colors.textHeading}>
+                Add study material
+              </Text>
+              <Text variant="bodySm" color={colors.textMuted}>
+                Capture a page or choose an existing image.
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.actionOption,
+                {
+                  backgroundColor: colors.surfaceAlt,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.75 : 1,
+                },
+              ]}
+              onPress={() => {
+                closeActionSheet();
+                takePhoto();
+              }}
+            >
+              <View style={[styles.actionOptionIcon, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name="camera-outline" size={22} color={colors.primary} />
+              </View>
+              <View style={styles.actionOptionCopy}>
+                <Text variant="title" color={colors.textHeading}>
+                  Take a photo
+                </Text>
+                <Text variant="labelSm" color={colors.textMuted}>
+                  Capture a page with your camera
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.actionOption,
+                {
+                  backgroundColor: colors.surfaceAlt,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.75 : 1,
+                },
+              ]}
+              onPress={() => {
+                closeActionSheet();
+                pickImage('library');
+              }}
+            >
+              <View style={[styles.actionOptionIcon, { backgroundColor: colors.aiHighlightSoft }]}>
+                <Ionicons name="images-outline" size={22} color={colors.aiHighlight} />
+              </View>
+              <View style={styles.actionOptionCopy}>
+                <Text variant="title" color={colors.textHeading}>
+                  Choose from gallery
+                </Text>
+                <Text variant="labelSm" color={colors.textMuted}>
+                  Select an image already on your device
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.actionCancel, { opacity: pressed ? 0.65 : 1 }]}
+              onPress={closeActionSheet}
+              accessibilityRole="button"
+            >
+              <Text variant="title" color={colors.textMuted}>
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
+      </Modal>
     );
   };
 
@@ -709,7 +729,7 @@ export default function LibraryScreen() {
             Supported formats
           </Text>
           <Text variant="labelSm" color={colors.textMuted}>
-            {ALLOWED_EXTENSIONS.map((extension) => extension.toUpperCase()).join(' • ')} · Up to{' '}
+            JPG • PNG • WEBP · Up to{' '}
             {formatBytes(MAX_FILE_SIZE_BYTES)}
           </Text>
         </View>
@@ -751,6 +771,73 @@ export default function LibraryScreen() {
       )}
 
       {renderActionSheet()}
+
+      <Modal
+        visible={uploadNameVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={closeUploadName}
+      >
+        <Pressable style={styles.renameBackdrop} onPress={closeUploadName}>
+          <KeyboardAvoidingView
+            style={styles.renameModalFrame}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <Pressable
+              style={[styles.renameCard, { backgroundColor: colors.surface }]}
+              onPress={() => {}}
+            >
+              <Text variant="title" color={colors.textHeading} style={styles.renameTitle}>
+                Name your study material
+              </Text>
+              <Text variant="bodySm" color={colors.textMuted} style={styles.uploadFileInfo}>
+                Original file: {selectedUpload?.name || 'Selected file'}
+                {selectedUpload?.size ? ` · ${formatBytes(selectedUpload.size)}` : ''}
+              </Text>
+              <Input
+                label="File name"
+                icon="document-text-outline"
+                style={styles.renameInput}
+                value={uploadTitle}
+                onChangeText={setUploadTitle}
+                placeholder="e.g. Biology lecture notes"
+                autoCapitalize="sentences"
+                autoFocus
+                maxLength={100}
+                editable={!uploadSaving}
+                returnKeyType="done"
+                onSubmitEditing={saveUpload}
+              />
+              {uploadSaving ? (
+                <View style={styles.uploadProgressRow}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text variant="bodySm" color={colors.textMuted}>
+                    Uploading… {uploadProgress}%
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.renameActions}>
+                <Button
+                  label="Cancel"
+                  variant="outline"
+                  fullWidth={false}
+                  style={styles.renameAction}
+                  disabled={uploadSaving}
+                  onPress={closeUploadName}
+                />
+                <Button
+                  label="Save & Upload"
+                  fullWidth={false}
+                  style={styles.renameAction}
+                  loading={uploadSaving}
+                  disabled={!uploadTitle.trim() || uploadSaving}
+                  onPress={saveUpload}
+                />
+              </View>
+            </Pressable>
+          </KeyboardAvoidingView>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={sortMenuVisible}
@@ -906,42 +993,31 @@ const styles = StyleSheet.create({
     height: 54,
     borderRadius: 27,
   },
-  actionSheetOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: 'flex-end',
-    zIndex: 100,
-  },
+  actionSheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(8, 15, 30, 0.5)' },
+  actionSheetDismiss: { ...StyleSheet.absoluteFillObject },
   actionSheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    paddingBottom: 30,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 34,
     gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 10,
+    elevation: 16,
   },
-  actionSheetTitle: { textAlign: 'center', marginBottom: 8 },
-  actionItem: {
+  actionSheetHandle: { width: 38, height: 4, borderRadius: 2, backgroundColor: '#9AA4B2', alignSelf: 'center', marginBottom: 4 },
+  actionSheetHeading: { gap: 4, marginBottom: 4 },
+  actionOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    gap: 12,
+    minHeight: 76,
+    padding: 12,
+    borderWidth: 1,
+    borderRadius: 18,
   },
-  actionIcon: { width: 28 },
-  actionCancel: {
-    borderTopWidth: 1,
-    borderTopColor: '#E5E9F2',
-    marginTop: 4,
-    justifyContent: 'center',
-  },
+  actionOptionIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  actionOptionCopy: { flex: 1, gap: 3 },
+  actionCancel: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   renameBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
@@ -949,6 +1025,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
+  renameModalFrame: { width: '100%', alignItems: 'center' },
   renameCard: {
     width: '100%',
     maxWidth: 340,
@@ -959,6 +1036,8 @@ const styles = StyleSheet.create({
   },
   renameInput: { width: '100%' },
   renameTitle: { textAlign: 'center', marginBottom: 4 },
+  uploadFileInfo: { textAlign: 'center', marginBottom: 8 },
+  uploadProgressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   renameActions: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 4 },
   renameAction: { flex: 1 },
   progressBanner: { position: 'absolute', bottom: 16, left: 16, right: 16, gap: 10 },

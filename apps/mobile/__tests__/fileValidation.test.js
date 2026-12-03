@@ -3,8 +3,10 @@
  */
 import {
   validateNoteFile,
+  resolveMimeType,
   extensionForMimeType,
   buildNoteStoragePath,
+  fileNameForTitle,
   MAX_FILE_SIZE_BYTES,
 } from '../src/services/firebase/fileValidation';
 
@@ -37,6 +39,20 @@ describe('validateNoteFile', () => {
   });
 });
 
+describe('resolveMimeType', () => {
+  it('normalizes PDF MIME aliases and parameters', () => {
+    expect(resolveMimeType({ mimeType: 'application/x-pdf' })).toBe('application/pdf');
+    expect(resolveMimeType({ mimeType: 'application/pdf; charset=binary' })).toBe('application/pdf');
+  });
+
+  it('uses the filename extension when the provider reports a generic MIME type', () => {
+    expect(resolveMimeType({ name: 'lecture.pdf', mimeType: 'application/octet-stream' })).toBe(
+      'application/pdf',
+    );
+  });
+});
+
+
 describe('extensionForMimeType', () => {
   it('maps known mime types to extensions', () => {
     expect(extensionForMimeType('image/jpeg')).toBe('jpg');
@@ -58,6 +74,26 @@ describe('buildNoteStoragePath', () => {
   it('falls back to .bin for unknown types', () => {
     expect(buildNoteStoragePath('uid-1', 'note-9', 'application/zip')).toBe(
       'notes/uid-1/note-9.bin',
+    );
+  });
+});
+
+describe('fileNameForTitle', () => {
+  it('uses the chosen title and keeps the source extension', () => {
+    expect(fileNameForTitle('Biology lecture notes', { name: '8173231762361237.pdf' })).toBe(
+      'Biology lecture notes.pdf',
+    );
+  });
+
+  it('does not duplicate the original extension', () => {
+    expect(fileNameForTitle('Biology notes.pdf', { mimeType: 'application/pdf' })).toBe(
+      'Biology notes.pdf',
+    );
+  });
+
+  it('removes path separators from the uploaded filename', () => {
+    expect(fileNameForTitle('../Biology/notes', { name: 'notes.docx' })).toBe(
+      '..-Biology-notes.docx',
     );
   });
 });

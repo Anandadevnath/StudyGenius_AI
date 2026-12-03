@@ -8,7 +8,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 
 const FILE_TONE = { PDF: 'danger', DOCX: 'primary', TXT: 'ai' };
 
-export function RecentMaterials({ materials }) {
+export function RecentMaterials({ materials, onOpen }) {
   const theme = useTheme();
 
   return (
@@ -35,7 +35,13 @@ export function RecentMaterials({ materials }) {
             <Text variant="labelSm" color={theme.colors.textMuted}>
               {m.studided}
             </Text>
-            <IconButton name="play" variant="primarySoft" size={16} label="Open material" />
+            <IconButton
+              name="play"
+              variant="primarySoft"
+              size={16}
+              label={`Open ${m.title}`}
+              onPress={() => onOpen?.(m)}
+            />
           </View>
         </Card>
       ))}

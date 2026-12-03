@@ -166,6 +166,23 @@ describe('notesStore', () => {
     expect(useNotesStore.getState().status).toBe('idle');
   });
 
+  it('returns after upload even when Firestore metadata confirmation is still pending', async () => {
+    uploadNoteFile.mockResolvedValue({
+      storagePath: 'notes/uid-1/x.pdf',
+      downloadUrl: 'https://x',
+    });
+    createNote.mockReturnValue(new Promise(() => {}));
+
+    const result = await Promise.race([
+      useNotesStore.getState().addNote({ ownerUid: 'uid-1', file, title: 'a.pdf' }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Upload flow remained pending')), 250)),
+    ]);
+
+    expect(result.pendingSync).toBe(true);
+    expect(useNotesStore.getState().status).toBe('idle');
+    expect(useNotesStore.getState().notes[0].title).toBe('a.pdf');
+  });
+
   it('clear removes notes and resets load state for the next account', async () => {
     useNotesStore.setState({
       notes: [{ id: 'n1' }],
