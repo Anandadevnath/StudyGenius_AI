@@ -105,6 +105,20 @@ describe('plannerStore', () => {
     expect(usePlannerStore.getState().sessions).toEqual([]);
   });
 
+  it('load prefers a pending local edit over the older remote copy', async () => {
+    usePlannerStore.setState({
+      sessions: [{ ...baseSession, done: true, pendingSync: true }],
+    });
+    listPlannerSessions.mockResolvedValue([{ ...baseSession, done: false }]);
+    createPlannerSession.mockRejectedValue(new Error('offline'));
+
+    await usePlannerStore.getState().load('uid-1');
+
+    const session = usePlannerStore.getState().sessions[0];
+    expect(session.done).toBe(true);
+    expect(session.pendingSync).toBe(true);
+  });
+
   it('addSession creates and prepends the session', async () => {
     const created = { ...baseSession, id: 's2', sessionId: 's2' };
     createPlannerSession.mockResolvedValue(created);
@@ -182,23 +196,35 @@ describe('plannerStore', () => {
     expect(usePlannerStore.getState().sessions).toEqual([]);
   });
 
-  it('toggleSession flips done optimistically and rolls back on failure', async () => {
+  it('toggleSession keeps the completion locally when persistence fails', async () => {
     usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
-    updatePlannerSession.mockRejectedValue(new Error('Update failed.'));
+    updatePlannerSession.mockRejectedValue(new Error('offline'));
 
-    await expect(
-      usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' }),
-    ).rejects.toThrow('Update failed.');
-    expect(usePlannerStore.getState().sessions[0].done).toBe(false);
+    const result = await usePlannerStore.getState().toggleSession({
+      sessionId: 's1',
+      ownerUid: 'uid-1',
+    });
 
+    expect(result.done).toBe(true);
+    expect(result.pendingSync).toBe(true);
+    expect(usePlannerStore.getState().sessions[0].done).toBe(true);
+    expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(true);
+    expect(cachePlannerSessions).toHaveBeenCalled();
+  });
+
+  it('toggleSession flips done and marks the session synced on success', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, done: false }] });
     updatePlannerSession.mockResolvedValue({});
+
     await usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' });
+
     expect(updatePlannerSession).toHaveBeenCalledWith({
       sessionId: 's1',
       ownerUid: 'uid-1',
       updates: { done: true },
     });
     expect(usePlannerStore.getState().sessions[0].done).toBe(true);
+    expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(false);
   });
 
   it('removeSession removes optimistically and rolls back on failure', async () => {

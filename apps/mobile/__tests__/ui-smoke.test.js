@@ -20,7 +20,7 @@ import { SegmentedControl } from '../src/components/SegmentedControl';
 
 import { palettes } from '../src/theme/colors';
 import { fontFamilies, spacing, touchTargets } from '../src/theme/typography';
-import { dashboard, notes, progress } from '../src/data/mockData';
+import { dashboard, notes } from '../src/data/mockData';
 
 describe('shared components', () => {
   it.each([
@@ -56,9 +56,8 @@ describe('theme tokens', () => {
 });
 
 describe('mock data shape', () => {
-  it('provides dashboard, notes, and progress fixtures', () => {
+  it('provides dashboard and notes fixtures', () => {
     expect(dashboard.dailyTarget.percent).toBeGreaterThan(0);
     expect(Array.isArray(notes)).toBe(true);
-    expect(progress.stats.length).toBeGreaterThan(0);
   });
 });

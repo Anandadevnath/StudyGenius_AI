@@ -43,6 +43,11 @@ function withTimeout(promise, ms = SESSION_WRITE_TIMEOUT_MS) {
  */
 function mergeSessions(remoteSessions, localSessions, since = 0) {
   const remoteIds = new Set(remoteSessions.map((session) => session.id));
+  const pendingById = new Map(
+    localSessions
+      .filter((session) => session.pendingSync && !deletedSessionIds.has(session.id))
+      .map((session) => [session.id, session]),
+  );
   const localOnly = localSessions.filter(
     (session) =>
       !remoteIds.has(session.id) &&
@@ -54,7 +59,8 @@ function mergeSessions(remoteSessions, localSessions, since = 0) {
     ...localOnly,
     ...remoteSessions
       .filter((session) => !deletedSessionIds.has(session.id))
-      .map((session) => ({ ...session, pendingSync: false })),
+      // A pending local edit is newer than the copy the server returned.
+      .map((session) => pendingById.get(session.id) ?? { ...session, pendingSync: false }),
   ];
 }
 
@@ -383,7 +389,7 @@ export const usePlannerStore = create((set, get) => ({
     return localSession;
   },
 
-  /** Toggles done on a session, optimistically, then persists. Rolls back on failure. */
+  /** Toggles done locally, then syncs. Failed writes stay pending for retry. */
   toggleSession: async ({ sessionId, ownerUid }) => {
     const previous = get().sessions;
     const session = previous.find((s) => s.id === sessionId);
@@ -395,18 +401,24 @@ export const usePlannerStore = create((set, get) => ({
     safeCache(ownerUid, next);
 
     // A pending session will include this state when its create is retried.
-    if (session.pendingSync) return;
+    if (session.pendingSync) return { ...session, done, pendingSync: true };
 
     try {
       await withTimeout(updatePlannerSession({ sessionId, ownerUid, updates: { done } }));
-    } catch (error) {
-      set({ sessions: previous });
-      safeCache(ownerUid, previous);
-      throw error;
+      markSessionSynced(ownerUid, sessionId, set, get);
+      return { ...session, done, pendingSync: false };
+    } catch (_error) {
+      // Keep the completion visible and retry it on the next load.
+      const pending = get().sessions.map((s) =>
+        s.id === sessionId ? { ...s, pendingSync: true } : s,
+      );
+      set({ sessions: pending });
+      safeCache(ownerUid, pending);
+      return { ...session, done, pendingSync: true };
     }
   },
 
-  /** Updates a session's fields. */
+  /** Updates a session locally, then syncs. Failed writes stay pending for retry. */
   updateSession: async ({ sessionId, ownerUid, updates }) => {
     const previous = get().sessions;
     const session = previous.find((s) => s.id === sessionId);
@@ -416,14 +428,19 @@ export const usePlannerStore = create((set, get) => ({
     set({ sessions: next });
     safeCache(ownerUid, next);
 
-    if (session.pendingSync) return;
+    if (session.pendingSync) return { ...session, ...updates, pendingSync: true };
 
     try {
       await withTimeout(updatePlannerSession({ sessionId, ownerUid, updates }));
-    } catch (error) {
-      set({ sessions: previous });
-      safeCache(ownerUid, previous);
-      throw error;
+      markSessionSynced(ownerUid, sessionId, set, get);
+      return { ...session, ...updates, pendingSync: false };
+    } catch (_error) {
+      const pending = get().sessions.map((s) =>
+        s.id === sessionId ? { ...s, pendingSync: true } : s,
+      );
+      set({ sessions: pending });
+      safeCache(ownerUid, pending);
+      return { ...session, ...updates, pendingSync: true };
     }
   },
 

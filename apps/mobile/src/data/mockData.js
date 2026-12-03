@@ -193,81 +193,6 @@ export const planner = {
     'Schedule a 15-min recap tomorrow morning for Raft protocols to reach 95% retention before your Friday quiz.',
 };
 
-export const progress = {
-  name: 'Ananda Dev Nath',
-  stats: [
-    {
-      key: 'time',
-      label: 'STUDY TIME',
-      value: '48.5h',
-      sub: '↗ +12% this week',
-      icon: 'time',
-      tone: 'primary',
-    },
-    {
-      key: 'docs',
-      label: 'DOCS READ',
-      value: '38',
-      sub: '4 pending sync',
-      icon: 'document',
-      tone: 'ai',
-    },
-    {
-      key: 'quiz',
-      label: 'QUIZZES',
-      value: '52',
-      sub: '100% evaluated',
-      icon: 'help',
-      tone: 'highlight',
-    },
-    {
-      key: 'mastery',
-      label: 'AVG MASTERY',
-      value: '89.4%',
-      sub: 'Top 5% Cohort',
-      icon: 'stats',
-      tone: 'highlight',
-    },
-  ],
-  weekly: {
-    title: 'Weekly Study Rhythm',
-    sub: 'Hours logged by active session',
-    badge: '14-Day Streak',
-    bars: [
-      { day: 'M', hours: '1.8h', value: 0.35 },
-      { day: 'T', hours: '2.4h', value: 0.48 },
-      { day: 'W', hours: '3.1h', value: 0.62 },
-      { day: 'Th', hours: 'Peak', value: 0.95, peak: true },
-      { day: 'F', hours: '2.0h', value: 0.4 },
-      { day: 'Sa', hours: '3.8h', value: 0.8 },
-      { day: 'Su', hours: '1.5h', value: 0.3 },
-    ],
-    legend: [
-      { label: 'Deep Work (82%)', tone: 'primary' },
-      { label: 'Quiz Recall (18%)', tone: 'ai' },
-    ],
-  },
-  mastery: [
-    { subject: 'Computer Science 401', level: 'Advanced', percent: 0.94, icon: 'code-slash' },
-    { subject: 'Database Systems 330', level: 'Proficient', percent: 0.88, icon: 'server' },
-    { subject: 'Algorithms 302', level: 'Proficient', percent: 0.82, icon: 'git-network' },
-  ],
-  prefs: [
-    {
-      key: 'reminders',
-      label: 'Study Notification Reminders',
-      sub: 'Daily spaced repetition intervals',
-    },
-    {
-      key: 'offline',
-      label: 'Offline Document Cache',
-      sub: '340 MB stored locally for fast study',
-      action: 'Manage',
-    },
-  ],
-  footer: { title: 'AI Study Companion v2.4', sub: 'Token balance: 420,000 / 500,000' },
-};
-
 export default {
   dashboard,
   quickActions,
@@ -275,5 +200,4 @@ export default {
   notes,
   summary,
   planner,
-  progress,
 };

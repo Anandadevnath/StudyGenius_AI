@@ -7,12 +7,17 @@ import { useTheme } from '../../theme/ThemeProvider';
 
 const TONE = { primary: 'primary', ai: 'aiAccent', highlight: 'aiHighlight' };
 
-export function StatTile({ stat }) {
+export function StatTile({ stat, onPress }) {
   const theme = useTheme();
   const color = theme.colors[TONE[stat.tone]] ?? theme.colors.primary;
 
   return (
-    <Card style={styles.base}>
+    <Card
+      style={styles.base}
+      onPress={onPress}
+      containerStyle={styles.container}
+      accessibilityLabel={`${stat.label}: ${stat.value}. ${stat.sub}`}
+    >
       <View style={styles.head}>
         <Text variant="labelSm" color={theme.colors.textMuted} style={styles.label}>
           {stat.label}
@@ -22,7 +27,7 @@ export function StatTile({ stat }) {
       <Text variant="headlineMd" color={color}>
         {stat.value}
       </Text>
-      <Text variant="labelSm" color={theme.colors.textMuted}>
+      <Text variant="labelSm" color={theme.colors.textMuted} numberOfLines={2}>
         {stat.sub}
       </Text>
     </Card>
@@ -30,7 +35,8 @@ export function StatTile({ stat }) {
 }
 
 const styles = StyleSheet.create({
-  base: { flexGrow: 1, flexBasis: '47%', gap: 6, padding: 14 },
+  container: { flexGrow: 1, flexBasis: '47%' },
+  base: { gap: 6, padding: 14, minHeight: 118, justifyContent: 'space-between' },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   label: { letterSpacing: 0.4 },
 });

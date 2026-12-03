@@ -10,6 +10,8 @@ export function Card({
   padded = true,
   variant = 'surface',
   radius = 'card',
+  accessibilityLabel,
+  accessibilityHint,
 }) {
   const theme = useTheme();
   const bg = variant === 'alt' ? theme.colors.surfaceAlt : theme.colors.surface;
@@ -41,6 +43,8 @@ export function Card({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       style={({ pressed }) => [containerStyle, pressed ? styles.pressed : null]}
     >
       {content}
