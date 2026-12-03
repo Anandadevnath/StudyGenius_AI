@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { isRunningInExpoGo } from 'expo';
 
 const CHANNEL_ID = 'study-reminders';
 let notificationsModule = null;
@@ -8,22 +9,29 @@ async function getNotifications() {
     // Import only local-notification APIs. The package barrel also imports
     // Android push-topic support, whose native module is intentionally absent
     // from Expo Go and can otherwise crash the whole profile screen.
-    const [permissions, channel, getScheduled, schedule, cancel, channelTypes] = await Promise.all([
+    const [permissions, getScheduled, schedule, cancel] = await Promise.all([
       import('expo-notifications/build/NotificationPermissions'),
-      import('expo-notifications/build/setNotificationChannelAsync'),
       import('expo-notifications/build/getAllScheduledNotificationsAsync'),
       import('expo-notifications/build/scheduleNotificationAsync'),
       import('expo-notifications/build/cancelScheduledNotificationAsync'),
-      import('expo-notifications/build/NotificationChannelManager.types'),
     ]);
     notificationsModule = {
       ...permissions,
-      ...channel,
       ...getScheduled,
       ...schedule,
       ...cancel,
-      ...channelTypes,
     };
+
+    // Expo Go does not provide a reliable channel manager across SDK releases.
+    // Local reminders work on its default channel; custom builds get a named
+    // channel and can request it explicitly in the trigger.
+    if (Platform.OS === 'android' && !isRunningInExpoGo()) {
+      const [channel, channelTypes] = await Promise.all([
+        import('expo-notifications/build/setNotificationChannelAsync'),
+        import('expo-notifications/build/NotificationChannelManager.types'),
+      ]);
+      notificationsModule = { ...notificationsModule, ...channel, ...channelTypes };
+    }
   }
   return notificationsModule;
 }
@@ -34,7 +42,8 @@ export async function enableStudyReminder() {
   }
 
   const Notifications = await getNotifications();
-  if (Platform.OS === 'android') {
+  const hasCustomChannel = Platform.OS === 'android' && !isRunningInExpoGo();
+  if (hasCustomChannel) {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Study reminders',
       importance: Notifications.AndroidImportance.DEFAULT,
@@ -66,7 +75,7 @@ export async function enableStudyReminder() {
       type: 'daily',
       hour: 18,
       minute: 0,
-      ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : {}),
+      ...(hasCustomChannel ? { channelId: CHANNEL_ID } : {}),
     },
   });
 }
