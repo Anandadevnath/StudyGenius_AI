@@ -8,6 +8,10 @@ const { quizResponseSchema } = require('../validators/quiz');
 const { loadQuizFiles } = require('./fileContent');
 const logger = require('../utils/logger');
 
+const MAX_TRANSIENT_RETRIES = 2;
+const RETRY_BASE_DELAY_MS = 300;
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+
 class AiServiceError extends Error {
   constructor(message, status, code) {
     super(message);
@@ -32,6 +36,24 @@ function mapGeminiError(error) {
       'The AI service rejected this request. Please try different content.',
       400,
       'AI_REQUEST_REJECTED',
+    );
+  }
+
+  if (status === 401 || status === 403) {
+    logger.error({ status }, 'Gemini credentials or project permissions were rejected');
+    return new AiServiceError(
+      'The AI service is not configured correctly. Please contact support.',
+      503,
+      'AI_CONFIGURATION_ERROR',
+    );
+  }
+
+  if (status === 503) {
+    logger.warn({ status }, 'Gemini is temporarily overloaded');
+    return new AiServiceError(
+      'The AI service is temporarily busy. Please try again shortly.',
+      503,
+      'AI_TEMPORARILY_BUSY',
     );
   }
 
@@ -89,23 +111,44 @@ function parseQuizResponse(text) {
 async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048) {
   const { model } = getGeminiConfig();
   const client = getGeminiClient();
+  const models = model === FALLBACK_MODEL ? [model] : [model, FALLBACK_MODEL];
 
-  let response;
-  try {
-    response = await client.models.generateContent({
-      model,
-      contents: [{ role: 'user', parts }],
-      config: {
-        responseMimeType: 'application/json',
-        temperature,
-        maxOutputTokens,
-      },
-    });
-  } catch (error) {
-    throw mapGeminiError(error);
+  for (const candidateModel of models) {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const response = await client.models.generateContent({
+          model: candidateModel,
+          contents: [{ role: 'user', parts }],
+          config: {
+            responseMimeType: 'application/json',
+            temperature,
+            maxOutputTokens,
+          },
+        });
+        return response && response.text ? response.text : '';
+      } catch (error) {
+        const status = Number(error && (error.status ?? error.code)) || 0;
+        const isTransient = [500, 502, 503, 504].includes(status);
+        if (status === 503 && candidateModel !== models[models.length - 1]) {
+          logger.warn({ model: candidateModel, fallbackModel: FALLBACK_MODEL }, 'Switching to backup Gemini model');
+          break;
+        }
+        if (isTransient && attempt < MAX_TRANSIENT_RETRIES) {
+          const delayMs = RETRY_BASE_DELAY_MS * 2 ** attempt;
+          logger.warn({ status, attempt: attempt + 1, delayMs }, 'Retrying temporary Gemini failure');
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          continue;
+        }
+        throw mapGeminiError(error);
+      }
+    }
   }
 
-  return response && response.text ? response.text : '';
+  throw new AiServiceError(
+    'The AI service is temporarily busy. Please try again shortly.',
+    503,
+    'AI_TEMPORARILY_BUSY',
+  );
 }
 
 async function generateSummary({ content, title, style }) {

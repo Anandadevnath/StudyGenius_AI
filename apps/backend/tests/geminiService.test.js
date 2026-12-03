@@ -108,6 +108,18 @@ describe('geminiService.generateSummary', () => {
     });
   });
 
+  it('switches to the backup model after a temporary 503 and succeeds', async () => {
+    mockGenerateContent
+      .mockRejectedValueOnce(Object.assign(new Error('temporarily busy'), { status: 503 }))
+      .mockResolvedValueOnce({ text: JSON.stringify(validResponse) });
+
+    const result = await generateSummary({ content: 'Test study content.' });
+
+    expect(result).toEqual(validResponse);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+    expect(mockGenerateContent.mock.calls[1][0].model).toBe('gemini-3.5-flash-lite');
+  });
+
   it('maps other errors to AI_UNAVAILABLE', async () => {
     const error = new Error('network failure');
     mockGenerateContent.mockRejectedValue(error);
