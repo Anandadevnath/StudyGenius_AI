@@ -38,6 +38,7 @@ import {
 import { useAuthStore } from '../../src/stores/authStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
+import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
 
 export default function PlannerScreen() {
   const theme = useTheme();
@@ -93,9 +94,9 @@ export default function PlannerScreen() {
       lastErrorRef.current = error;
       showToast({ tone: 'error', title: 'Planner unavailable', message: error });
     }
-    const timer = setTimeout(clearError, 5000);
-    return () => clearTimeout(timer);
-  }, [error, clearError, showToast]);
+    return undefined;
+  }, [error, showToast]);
+  useAutoDismiss(error, clearError, 5000);
 
   // Add session form state
   const [addModalVisible, setAddModalVisible] = useState(false);
@@ -109,6 +110,8 @@ export default function PlannerScreen() {
   const [formEndPeriod, setFormEndPeriod] = useState('AM');
   const [formRemind, setFormRemind] = useState(false);
   const [formErrors, setFormErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const formScrollRef = useRef(null);
 
   const clearFormError = useCallback((field) => {
     setFormErrors((previous) => {
@@ -145,6 +148,8 @@ export default function PlannerScreen() {
   }, []);
 
   const handleAddSession = async () => {
+    if (saving) return;
+
     const title = formTitle.trim();
     const validation = validateSessionDraft({
       title,
@@ -158,11 +163,14 @@ export default function PlannerScreen() {
 
     if (!validation.isValid) {
       setFormErrors(validation.errors);
+      // Bring the highlighted fields back into view when the form is scrolled.
+      formScrollRef.current?.scrollTo({ y: 0, animated: true });
       const firstError = Object.values(validation.errors)[0];
       showToast({ tone: 'error', title: 'Check your session', message: firstError });
       return;
     }
 
+    setSaving(true);
     try {
       await addSession({
         ownerUid,
@@ -176,12 +184,15 @@ export default function PlannerScreen() {
           remind: formRemind,
         },
       });
+      // Show the day the session was saved to, even if it differs from the
+      // currently selected day.
+      selectDate(validation.date);
       setAddModalVisible(false);
-      resetForm(selectedDate);
+      resetForm(validation.date);
       showToast({
         tone: 'success',
         title: 'Session added',
-        message: `${title} scheduled for ${formatDateLong(validation.date)}.`,
+        message: `${title} saved for ${formatDateLong(validation.date)}.`,
       });
     } catch (err) {
       showToast({
@@ -189,6 +200,8 @@ export default function PlannerScreen() {
         title: 'Add failed',
         message: err?.message || 'Could not add session.',
       });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -302,6 +315,7 @@ export default function PlannerScreen() {
           </View>
 
           <ScrollView
+            ref={formScrollRef}
             style={styles.modalScroll}
             contentContainerStyle={styles.modalBody}
             showsVerticalScrollIndicator={false}
@@ -489,6 +503,8 @@ export default function PlannerScreen() {
               label="Save Session"
               icon="checkmark-circle"
               fullWidth={false}
+              loading={saving}
+              disabled={saving}
               onPress={handleAddSession}
               style={styles.modalBtn}
             />

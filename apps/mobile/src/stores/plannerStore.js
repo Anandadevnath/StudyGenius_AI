@@ -7,8 +7,83 @@ import {
   deletePlannerSession,
   makeSessionId,
 } from '../services/firebase/planner';
+import { cachePlannerSessions, getCachedPlannerSessions } from '../services/database/cache';
+import { toTimestampMillis } from '../utils/datetime';
 
 const pad2 = (value) => String(value).padStart(2, '0');
+
+const SESSION_WRITE_TIMEOUT_MS = 6000;
+const syncingOwners = new Set();
+
+// Sessions deleted during this session must not be resurrected by a load that
+// was already in flight when the deletion happened.
+const deletedSessionIds = new Set();
+
+/** Caches without letting a cache failure break the caller. */
+function safeCache(ownerUid, sessions) {
+  try {
+    Promise.resolve(cachePlannerSessions(ownerUid, sessions)).catch(() => {});
+  } catch (_error) {
+    // Best effort only.
+  }
+}
+
+/** Rejects if a Firestore write never acknowledges, so the UI cannot hang. */
+function withTimeout(promise, ms = SESSION_WRITE_TIMEOUT_MS) {
+  let timer;
+  const timeout = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('The save is taking too long.')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Keeps local sessions that a remote result may not include yet: sessions
+ * waiting to sync, and sessions added after the current load started.
+ */
+function mergeSessions(remoteSessions, localSessions, since = 0) {
+  const remoteIds = new Set(remoteSessions.map((session) => session.id));
+  const localOnly = localSessions.filter(
+    (session) =>
+      !remoteIds.has(session.id) &&
+      !deletedSessionIds.has(session.id) &&
+      (session.pendingSync || (since > 0 && toTimestampMillis(session.createdAt) >= since)),
+  );
+
+  return [
+    ...localOnly,
+    ...remoteSessions
+      .filter((session) => !deletedSessionIds.has(session.id))
+      .map((session) => ({ ...session, pendingSync: false })),
+  ];
+}
+
+function markSessionSynced(ownerUid, sessionId, set, get) {
+  const sessions = get().sessions.map((session) =>
+    session.id === sessionId ? { ...session, pendingSync: false } : session,
+  );
+  set({ sessions });
+  safeCache(ownerUid, sessions);
+}
+
+async function syncPendingSessions(ownerUid, set, get) {
+  if (syncingOwners.has(ownerUid)) return;
+  syncingOwners.add(ownerUid);
+  try {
+    const pending = get().sessions.filter((session) => session.pendingSync);
+    for (const session of pending) {
+      try {
+        await withTimeout(createPlannerSession({ ownerUid, session }));
+        markSessionSynced(ownerUid, session.id, set, get);
+      } catch (_error) {
+        // Still offline; the next load will retry.
+        break;
+      }
+    }
+  } finally {
+    syncingOwners.delete(ownerUid);
+  }
+}
 
 export function formatDateKey(date) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
@@ -227,12 +302,34 @@ export const usePlannerStore = create((set, get) => ({
   error: null,
 
   load: async (ownerUid) => {
+    const startedAt = Date.now();
     set({ status: 'loading', error: null });
+
     try {
-      const sessions = await listPlannerSessions(ownerUid);
-      set({ sessions, status: 'idle', selectedDate: get().selectedDate || todayKey() });
-    } catch (error) {
-      set({ error: error.message, status: 'idle' });
+      // Show cached sessions first so the planner works offline.
+      const cached = await Promise.resolve(getCachedPlannerSessions(ownerUid)).catch(() => []);
+      if (cached.length > 0) {
+        set((state) => ({
+          sessions: mergeSessions(cached, state.sessions, startedAt),
+        }));
+      }
+
+      const remoteSessions = await listPlannerSessions(ownerUid);
+      const merged = mergeSessions(remoteSessions, get().sessions, startedAt);
+      set({
+        sessions: merged,
+        status: 'idle',
+        selectedDate: get().selectedDate || todayKey(),
+      });
+      safeCache(ownerUid, merged);
+      syncPendingSessions(ownerUid, set, get);
+    } catch (_error) {
+      set((state) => ({
+        status: 'idle',
+        error: state.sessions.length
+          ? 'Could not refresh sessions. Showing saved copies.'
+          : 'Could not load sessions. Check your connection.',
+      }));
     }
   },
 
@@ -242,8 +339,7 @@ export const usePlannerStore = create((set, get) => ({
     return get().sessions.filter((s) => s.date === key);
   },
 
-  /** Creates a session, optimistically adds it to local state, then persists
-   *  in the background. The UI never blocks on the network write. */
+  /** Saves locally first, then syncs to Firestore in the background. */
   addSession: async ({ ownerUid, session }) => {
     const title = String(session.title ?? '').trim();
     if (!title) {
@@ -269,19 +365,20 @@ export const usePlannerStore = create((set, get) => ({
       endTime: session.endTime || '',
       done: false,
       remind: Boolean(session.remind),
+      createdAt: new Date().toISOString(),
+      pendingSync: true,
     };
 
     const previous = get().sessions;
-    set({ sessions: [localSession, ...previous] });
+    const updated = [localSession, ...previous.filter((s) => s.id !== id)];
+    set({ sessions: updated });
+    safeCache(ownerUid, updated);
 
-    try {
-      await createPlannerSession({ ownerUid, session: { ...session, id, title, date } });
-    } catch (error) {
-      // Roll back so a session that never reached Firestore cannot vanish on
-      // the next load. The caller shows the error toast.
-      set({ sessions: previous });
-      throw error;
-    }
+    // Sync in the background so saving never blocks on the network. The session
+    // is already safe in local state/cache and retries on the next load.
+    withTimeout(createPlannerSession({ ownerUid, session: { ...session, id, title, date } }))
+      .then(() => markSessionSynced(ownerUid, id, set, get))
+      .catch(() => {});
 
     return localSession;
   },
@@ -289,17 +386,22 @@ export const usePlannerStore = create((set, get) => ({
   /** Toggles done on a session, optimistically, then persists. Rolls back on failure. */
   toggleSession: async ({ sessionId, ownerUid }) => {
     const previous = get().sessions;
-    const next = previous.map((s) => (s.id === sessionId ? { ...s, done: !s.done } : s));
+    const session = previous.find((s) => s.id === sessionId);
+    if (!session) return;
+
+    const done = !session.done;
+    const next = previous.map((s) => (s.id === sessionId ? { ...s, done } : s));
     set({ sessions: next });
+    safeCache(ownerUid, next);
+
+    // A pending session will include this state when its create is retried.
+    if (session.pendingSync) return;
+
     try {
-      const session = previous.find((s) => s.id === sessionId);
-      await updatePlannerSession({
-        sessionId,
-        ownerUid,
-        updates: { done: !session.done },
-      });
+      await withTimeout(updatePlannerSession({ sessionId, ownerUid, updates: { done } }));
     } catch (error) {
       set({ sessions: previous });
+      safeCache(ownerUid, previous);
       throw error;
     }
   },
@@ -307,12 +409,20 @@ export const usePlannerStore = create((set, get) => ({
   /** Updates a session's fields. */
   updateSession: async ({ sessionId, ownerUid, updates }) => {
     const previous = get().sessions;
+    const session = previous.find((s) => s.id === sessionId);
+    if (!session) return;
+
     const next = previous.map((s) => (s.id === sessionId ? { ...s, ...updates } : s));
     set({ sessions: next });
+    safeCache(ownerUid, next);
+
+    if (session.pendingSync) return;
+
     try {
-      await updatePlannerSession({ sessionId, ownerUid, updates });
+      await withTimeout(updatePlannerSession({ sessionId, ownerUid, updates }));
     } catch (error) {
       set({ sessions: previous });
+      safeCache(ownerUid, previous);
       throw error;
     }
   },
@@ -320,11 +430,21 @@ export const usePlannerStore = create((set, get) => ({
   /** Deletes a session, optimistically, then persists. Rolls back on failure. */
   removeSession: async ({ sessionId, ownerUid }) => {
     const previous = get().sessions;
-    set({ sessions: previous.filter((s) => s.id !== sessionId) });
+    const session = previous.find((s) => s.id === sessionId);
+    deletedSessionIds.add(sessionId);
+    const remaining = previous.filter((s) => s.id !== sessionId);
+    set({ sessions: remaining });
+    safeCache(ownerUid, remaining);
+
+    // A pending session has no confirmed Firestore document to delete yet.
+    if (session?.pendingSync) return;
+
     try {
-      await deletePlannerSession(sessionId);
+      await withTimeout(deletePlannerSession(sessionId));
     } catch (error) {
+      deletedSessionIds.delete(sessionId);
       set({ sessions: previous });
+      safeCache(ownerUid, previous);
       throw error;
     }
   },
@@ -332,7 +452,10 @@ export const usePlannerStore = create((set, get) => ({
   clearError: () => set({ error: null }),
 
   /** Clears sessions from memory when the user signs out. */
-  reset: () => set({ sessions: [], selectedDate: todayKey(), status: 'idle', error: null }),
+  reset: () => {
+    deletedSessionIds.clear();
+    set({ sessions: [], selectedDate: todayKey(), status: 'idle', error: null });
+  },
 }));
 
 export function selectDayStats(state) {

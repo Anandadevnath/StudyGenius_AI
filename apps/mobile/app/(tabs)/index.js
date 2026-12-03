@@ -16,30 +16,10 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useAiStore } from '../../src/stores/aiStore';
+import { formatBytes } from '../../src/utils/format';
+import { toDate } from '../../src/utils/datetime';
 
 const GOAL_NOTES = 10;
-
-function parseCreatedAt(ts) {
-  if (!ts) return null;
-  if (typeof ts === 'object') {
-    if (typeof ts.toDate === 'function') return ts.toDate();
-    if (typeof ts.seconds === 'number') return new Date(ts.seconds * 1000);
-    return null;
-  }
-  if (typeof ts === 'string') {
-    const d = new Date(ts);
-    return isNaN(d.getTime()) ? null : d;
-  }
-  return null;
-}
-
-function formatBytes(bytes) {
-  if (!bytes || bytes < 1024) return `${bytes ?? 0} B`;
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-}
 
 function computeStreakDays(notes) {
   const now = new Date();
@@ -47,7 +27,7 @@ function computeStreakDays(notes) {
   start.setDate(now.getDate() - 7);
   const days = new Set();
   for (const n of notes) {
-    const d = parseCreatedAt(n.createdAt);
+    const d = toDate(n.createdAt);
     if (!d || d < start) continue;
     days.add(d.toISOString().slice(0, 10));
   }
@@ -55,7 +35,7 @@ function computeStreakDays(notes) {
 }
 
 function relativeTime(ts) {
-  const d = parseCreatedAt(ts);
+  const d = toDate(ts);
   if (!d) return 'Just now';
   const now = new Date();
   const diffMs = now - d;
@@ -98,9 +78,7 @@ export default function HomeScreen() {
   const done = Math.min(notes.length, GOAL_NOTES);
   const percent = GOAL_NOTES ? done / GOAL_NOTES : 0;
   const remaining =
-    notes.length >= GOAL_NOTES
-      ? 'Daily target met'
-      : `${GOAL_NOTES - notes.length} notes left`;
+    notes.length >= GOAL_NOTES ? 'Daily target met' : `${GOAL_NOTES - notes.length} notes left`;
   const streakDays = computeStreakDays(notes);
 
   const materials = notes.map((n) => {
@@ -148,7 +126,9 @@ export default function HomeScreen() {
           <Text variant="headlineMd" color={colors.textHeading}>
             Hi, {firstName} 👋
           </Text>
-          <Text variant="bodySm" color={colors.textMuted}>{today}</Text>
+          <Text variant="bodySm" color={colors.textMuted}>
+            {today}
+          </Text>
         </View>
 
         <CopilotCard
@@ -189,7 +169,9 @@ export default function HomeScreen() {
               {latestNote ? `Review "${latestNote.title}"` : 'Upload your first note'}
             </Text>
             <Text variant="labelSm" color={colors.textMuted}>
-              {latestNote ? `Tap to open ${latestNote.title}` : 'Upload a PDF, TXT, or image to begin.'}
+              {latestNote
+                ? `Tap to open ${latestNote.title}`
+                : 'Upload a PDF, TXT, or image to begin.'}
             </Text>
           </View>
           <View style={[styles.toggleOn, { backgroundColor: colors.primary }]}>
@@ -246,7 +228,13 @@ const styles = StyleSheet.create({
   },
   toggleKnob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
   emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 60 },
-  emptyIcon: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyTitle: { marginTop: 8 },
   emptySub: { textAlign: 'center', paddingHorizontal: 40 },
 });

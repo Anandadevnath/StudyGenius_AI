@@ -13,42 +13,11 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
+import { isMissingIndexError, listAllOwned, mapDocs } from './firestoreUtils';
 
 const PLANNER_SESSIONS = 'planner_sessions';
 
 let orderedQueryUnavailable = false;
-
-function isMissingIndexError(error) {
-  const message = String(error?.message ?? '');
-  return (
-    error?.code === 'failed-precondition' &&
-    (message.includes('index') || message.includes('Index'))
-  );
-}
-
-function timestampMillis(value) {
-  if (!value) return 0;
-  if (typeof value.toMillis === 'function') return value.toMillis();
-  if (typeof value.toDate === 'function') return value.toDate().getTime();
-  if (typeof value.seconds === 'number') return value.seconds * 1000;
-  if (typeof value === 'number') return value;
-  const parsed = new Date(value).getTime();
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-function mapDocs(snapshot) {
-  return snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
-}
-
-async function listAllPlannerSessions(ownerUid) {
-  const db = getFirebaseFirestore();
-  const snapshot = await getDocs(
-    query(collection(db, PLANNER_SESSIONS), where('ownerUid', '==', ownerUid)),
-  );
-  return mapDocs(snapshot).sort(
-    (left, right) => timestampMillis(right.createdAt) - timestampMillis(left.createdAt),
-  );
-}
 
 export function makeSessionId() {
   return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -67,7 +36,7 @@ export async function createPlannerSession({ ownerUid, session }) {
     date: session.date || '',
     startTime: session.startTime || '',
     endTime: session.endTime || '',
-    done: false,
+    done: Boolean(session.done),
     remind: Boolean(session.remind),
     createdAt: serverTimestamp(),
   };
@@ -77,7 +46,7 @@ export async function createPlannerSession({ ownerUid, session }) {
 
 export async function listPlannerSessions(ownerUid) {
   if (orderedQueryUnavailable) {
-    return listAllPlannerSessions(ownerUid);
+    return listAllOwned(PLANNER_SESSIONS, ownerUid);
   }
 
   const db = getFirebaseFirestore();
@@ -95,7 +64,7 @@ export async function listPlannerSessions(ownerUid) {
       throw error;
     }
     orderedQueryUnavailable = true;
-    return listAllPlannerSessions(ownerUid);
+    return listAllOwned(PLANNER_SESSIONS, ownerUid);
   }
 }
 

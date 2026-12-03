@@ -7,6 +7,8 @@ import {
   _resetCacheDb,
   cacheNotes,
   getCachedNotes,
+  cachePlannerSessions,
+  getCachedPlannerSessions,
   addPendingUpload,
   removePendingUpload,
   clearUserCache,
@@ -65,6 +67,46 @@ describe('cache service', () => {
     ]);
   });
 
+  it('cachePlannerSessions clears then inserts each session for the owner', async () => {
+    await cachePlannerSessions('uid-1', [
+      {
+        id: 's1',
+        title: 'Raft Review',
+        date: '2026-12-03',
+        startTime: '09:00',
+        endTime: '10:00',
+        pendingSync: true,
+      },
+    ]);
+
+    expect(db.runAsync).toHaveBeenCalledWith(
+      'DELETE FROM cached_planner_sessions WHERE ownerUid = ?',
+      ['uid-1'],
+    );
+    const insert = db.runAsync.mock.calls.find((call) =>
+      String(call[0]).includes('INSERT OR REPLACE INTO cached_planner_sessions'),
+    );
+    expect(insert[1]).toEqual(
+      expect.arrayContaining(['s1', 'uid-1', 'Raft Review', '2026-12-03', '09:00', '10:00', 1]),
+    );
+  });
+
+  it('getCachedPlannerSessions restores ids and boolean flags', async () => {
+    db.getAllAsync.mockResolvedValue([{ sessionId: 's1', done: 1, remind: 0, pendingSync: 1 }]);
+
+    const sessions = await getCachedPlannerSessions('uid-1');
+
+    expect(sessions[0]).toMatchObject({
+      id: 's1',
+      done: true,
+      remind: false,
+      pendingSync: true,
+    });
+    expect(db.getAllAsync).toHaveBeenCalledWith(expect.stringContaining('WHERE ownerUid = ?'), [
+      'uid-1',
+    ]);
+  });
+
   it('addPendingUpload stores a draft row', async () => {
     await addPendingUpload({ noteId: 'p1', ownerUid: 'uid-1', localUri: 'file://a', size: 5 });
     expect(db.runAsync).toHaveBeenCalledWith(
@@ -80,7 +122,7 @@ describe('cache service', () => {
     ]);
   });
 
-  it('clearUserCache clears both tables for the owner', async () => {
+  it('clearUserCache clears notes, uploads, and planner sessions for the owner', async () => {
     await clearUserCache('uid-1');
     expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM cached_notes WHERE ownerUid = ?', [
       'uid-1',
@@ -88,5 +130,9 @@ describe('cache service', () => {
     expect(db.runAsync).toHaveBeenCalledWith('DELETE FROM pending_uploads WHERE ownerUid = ?', [
       'uid-1',
     ]);
+    expect(db.runAsync).toHaveBeenCalledWith(
+      'DELETE FROM cached_planner_sessions WHERE ownerUid = ?',
+      ['uid-1'],
+    );
   });
 });

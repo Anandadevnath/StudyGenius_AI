@@ -1,4 +1,5 @@
 import { SCHEMA_STATEMENTS } from '../../database/schema';
+import { toDate } from '../../utils/datetime';
 
 let dbPromise = null;
 
@@ -50,13 +51,8 @@ export function _resetCacheDb() {
 
 /** Converts Firestore timestamps, Date objects, and strings into an ISO string. */
 export function toIsoString(value, fallback = new Date().toISOString()) {
-  if (!value) return fallback;
   if (typeof value === 'string') return value;
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value.toDate === 'function') return value.toDate().toISOString();
-  if (typeof value.seconds === 'number') return new Date(value.seconds * 1000).toISOString();
-  if (typeof value === 'number') return new Date(value).toISOString();
-  return fallback;
+  return toDate(value)?.toISOString() ?? fallback;
 }
 
 function toText(value) {
@@ -108,6 +104,55 @@ export async function getCachedNotes(ownerUid) {
   return rows.map((row) => ({ ...row, pendingSync: Boolean(row.pendingSync) }));
 }
 
+export async function cachePlannerSessions(ownerUid, sessions) {
+  const db = await getCacheDb();
+  const now = new Date().toISOString();
+
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM cached_planner_sessions WHERE ownerUid = ?', [ownerUid]);
+    for (const session of sessions) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO cached_planner_sessions
+           (sessionId, ownerUid, title, subject, topic, date, startTime, endTime,
+            done, remind, pendingSync, createdAt, cachedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          session.sessionId ?? session.id,
+          ownerUid,
+          toText(session.title),
+          toText(session.subject),
+          toText(session.topic),
+          toText(session.date),
+          toText(session.startTime),
+          toText(session.endTime),
+          session.done ? 1 : 0,
+          session.remind ? 1 : 0,
+          session.pendingSync ? 1 : 0,
+          toIsoString(session.createdAt, now),
+          now,
+        ],
+      );
+    }
+  });
+}
+
+export async function getCachedPlannerSessions(ownerUid) {
+  const db = await getCacheDb();
+  const rows = await db.getAllAsync(
+    `SELECT * FROM cached_planner_sessions
+      WHERE ownerUid = ?
+      ORDER BY date ASC, startTime ASC`,
+    [ownerUid],
+  );
+  return rows.map((row) => ({
+    ...row,
+    id: row.sessionId,
+    done: Boolean(row.done),
+    remind: Boolean(row.remind),
+    pendingSync: Boolean(row.pendingSync),
+  }));
+}
+
 export async function addPendingUpload(draft) {
   const db = await getCacheDb();
   await db.runAsync(
@@ -141,6 +186,7 @@ export async function clearUserCache(ownerUid) {
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM cached_notes WHERE ownerUid = ?', [ownerUid]);
     await db.runAsync('DELETE FROM pending_uploads WHERE ownerUid = ?', [ownerUid]);
+    await db.runAsync('DELETE FROM cached_planner_sessions WHERE ownerUid = ?', [ownerUid]);
   });
 }
 
@@ -149,6 +195,7 @@ export async function clearAllCache() {
   await db.withTransactionAsync(async () => {
     await db.runAsync('DELETE FROM cached_notes');
     await db.runAsync('DELETE FROM pending_uploads');
+    await db.runAsync('DELETE FROM cached_planner_sessions');
   });
 }
 
@@ -156,6 +203,8 @@ export default {
   getCacheDb,
   cacheNotes,
   getCachedNotes,
+  cachePlannerSessions,
+  getCachedPlannerSessions,
   addPendingUpload,
   getPendingUploads,
   removePendingUpload,

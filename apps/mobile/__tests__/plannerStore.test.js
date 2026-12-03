@@ -4,6 +4,7 @@ import {
   updatePlannerSession,
   deletePlannerSession,
 } from '../src/services/firebase/planner';
+import { cachePlannerSessions, getCachedPlannerSessions } from '../src/services/database/cache';
 import {
   usePlannerStore,
   selectFocus,
@@ -23,6 +24,11 @@ jest.mock('../src/services/firebase/planner', () => ({
   makeSessionId: jest.fn(() => 's2'),
 }));
 
+jest.mock('../src/services/database/cache', () => ({
+  cachePlannerSessions: jest.fn().mockResolvedValue(),
+  getCachedPlannerSessions: jest.fn().mockResolvedValue([]),
+}));
+
 const baseSession = {
   id: 's1',
   sessionId: 's1',
@@ -39,12 +45,8 @@ const baseSession = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  usePlannerStore.setState({
-    sessions: [],
-    selectedDate: todayKey(),
-    status: 'idle',
-    error: null,
-  });
+  getCachedPlannerSessions.mockResolvedValue([]);
+  usePlannerStore.getState().reset();
 });
 
 describe('plannerStore', () => {
@@ -54,8 +56,53 @@ describe('plannerStore', () => {
     await usePlannerStore.getState().load('uid-1');
 
     expect(listPlannerSessions).toHaveBeenCalledWith('uid-1');
-    expect(usePlannerStore.getState().sessions).toEqual([baseSession]);
+    expect(usePlannerStore.getState().sessions).toEqual([{ ...baseSession, pendingSync: false }]);
     expect(usePlannerStore.getState().status).toBe('idle');
+  });
+
+  it('load keeps sessions added while the request was in flight', async () => {
+    let resolveLoad;
+    listPlannerSessions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+    createPlannerSession.mockResolvedValue({});
+
+    const loadPromise = usePlannerStore.getState().load('uid-1');
+    await usePlannerStore.getState().addSession({
+      ownerUid: 'uid-1',
+      session: {
+        title: 'Raft Review',
+        date: todayKey(),
+        startTime: '09:00',
+        endTime: '10:00',
+      },
+    });
+
+    resolveLoad([baseSession]);
+    await loadPromise;
+
+    expect(usePlannerStore.getState().sessions.map((s) => s.id)).toEqual(['s2', 's1']);
+  });
+
+  it('load does not restore a session deleted while the request was in flight', async () => {
+    usePlannerStore.setState({ sessions: [baseSession] });
+    let resolveLoad;
+    listPlannerSessions.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLoad = resolve;
+      }),
+    );
+    deletePlannerSession.mockResolvedValue();
+
+    const loadPromise = usePlannerStore.getState().load('uid-1');
+    await usePlannerStore.getState().removeSession({ sessionId: 's1', ownerUid: 'uid-1' });
+
+    resolveLoad([baseSession]);
+    await loadPromise;
+
+    expect(usePlannerStore.getState().sessions).toEqual([]);
   });
 
   it('addSession creates and prepends the session', async () => {
@@ -78,11 +125,31 @@ describe('plannerStore', () => {
     expect(usePlannerStore.getState().sessions[0].title).toBe('Raft Review');
   });
 
-  it('addSession rolls back when persistence fails', async () => {
+  it('addSession keeps the session locally when persistence fails', async () => {
     createPlannerSession.mockRejectedValue(new Error('offline'));
 
-    await expect(
-      usePlannerStore.getState().addSession({
+    const result = await usePlannerStore.getState().addSession({
+      ownerUid: 'uid-1',
+      session: {
+        title: 'Raft Review',
+        date: todayKey(),
+        startTime: '09:00',
+        endTime: '10:00',
+      },
+    });
+
+    expect(result.pendingSync).toBe(true);
+    expect(usePlannerStore.getState().sessions).toHaveLength(1);
+    expect(usePlannerStore.getState().sessions[0].pendingSync).toBe(true);
+    expect(cachePlannerSessions).toHaveBeenCalled();
+  });
+
+  it('addSession returns immediately while Firestore is still pending', async () => {
+    jest.useFakeTimers();
+    createPlannerSession.mockReturnValue(new Promise(() => {}));
+
+    try {
+      const result = await usePlannerStore.getState().addSession({
         ownerUid: 'uid-1',
         session: {
           title: 'Raft Review',
@@ -90,10 +157,13 @@ describe('plannerStore', () => {
           startTime: '09:00',
           endTime: '10:00',
         },
-      }),
-    ).rejects.toThrow('offline');
+      });
 
-    expect(usePlannerStore.getState().sessions).toEqual([]);
+      expect(result.pendingSync).toBe(true);
+      expect(usePlannerStore.getState().sessions).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('addSession rejects a session dated in the past', async () => {

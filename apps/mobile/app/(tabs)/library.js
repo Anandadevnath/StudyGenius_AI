@@ -30,52 +30,27 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useAuthStore } from '../../src/stores/authStore';
-import { MAX_FILE_SIZE_BYTES } from '../../src/services/firebase/fileValidation';
+import {
+  ALLOWED_EXTENSIONS,
+  ALLOWED_MIME_TYPE_LIST,
+  ALLOWED_MIME_TYPES,
+  MAX_FILE_SIZE_BYTES,
+  resolveMimeType,
+} from '../../src/services/firebase/fileValidation';
+import { formatBytes } from '../../src/utils/format';
+import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
 
-const SUPPORTED_DOC_TYPES = [
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'text/plain',
-  'image/jpeg',
-  'image/jpg',
-  'image/png',
-  'image/webp',
-];
-const SUPPORTED_DOC_EXTS = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp'];
-const MIME_BY_EXTENSION = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  txt: 'text/plain',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-};
-const MAX_FILE_SIZE = MAX_FILE_SIZE_BYTES; // keep UI validation in sync with uploads
 const SORT_OPTIONS = [
   { key: 'recent', label: 'Recently added' },
   { key: 'title', label: 'Name' },
   { key: 'size', label: 'File size' },
 ];
 
-function extensionOf(name) {
-  const match = /\.([a-z0-9]+)$/i.exec(name ?? '');
-  return match ? match[1].toLowerCase() : '';
-}
-
-/** Pickers sometimes omit the MIME type; derive it from the file extension. */
-function resolveMimeType(file) {
-  const mime = file.mimeType || file.type || '';
-  if (SUPPORTED_DOC_TYPES.includes(mime)) return mime;
-  return MIME_BY_EXTENSION[extensionOf(file.name)] || mime;
-}
-
-function formatBytes(bytes) {
-  if (!bytes || bytes < 1024) return `${bytes ?? 0} B`;
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+function getNoteStatus(note) {
+  if (note.pendingSync) return { label: 'Syncing', tone: 'ai' };
+  if (note.status === 'processing') return { label: 'Processing', tone: 'ai' };
+  if (note.status === 'error') return { label: 'Needs attention', tone: 'danger' };
+  return { label: 'Uploaded', tone: 'success' };
 }
 
 /**
@@ -84,29 +59,14 @@ function formatBytes(bytes) {
  */
 function toNoteCardShape(note) {
   const fileType = getNoteFileType(note);
-  const statusLabel = note.pendingSync
-    ? 'Syncing'
-    : note.status === 'processing'
-      ? 'Processing'
-      : note.status === 'error'
-        ? 'Needs attention'
-        : 'Uploaded';
+  const status = getNoteStatus(note);
   return {
     id: note.noteId ?? note.id,
     title: note.title || 'Untitled',
     course: note.subject || note.course || 'Study material',
     meta: `${fileType}${note.size ? ` • ${formatBytes(note.size)}` : ''}`,
     fileType: note.fileType,
-    badge: {
-      label: statusLabel,
-      tone: note.pendingSync
-        ? 'ai'
-        : note.status === 'error'
-          ? 'danger'
-          : note.status === 'processing'
-            ? 'ai'
-            : 'success',
-    },
+    badge: status,
     actions: [{ label: 'Study', icon: 'book' }],
   };
 }
@@ -151,15 +111,10 @@ export default function LibraryScreen() {
     if (ownerUid) load(ownerUid);
   }, [load, ownerUid]);
 
-  // Upload errors are also shown as a toast; clear the stored error so a stale
-  // banner never sits on screen after the toast has gone.
-  useEffect(() => {
-    if (!uploadError) return undefined;
-    const timer = setTimeout(clearError, 5000);
-    return () => clearTimeout(timer);
-  }, [uploadError, clearError]);
+  // Upload errors are cleared from the store once their toast has gone.
+  useAutoDismiss(uploadError, clearError, 5000);
 
-  // Show a refresh failure once, then dismiss it automatically.
+  // Show a refresh failure once; the hook clears it afterwards.
   useEffect(() => {
     if (!loadError) {
       lastLoadErrorRef.current = null;
@@ -169,9 +124,9 @@ export default function LibraryScreen() {
       lastLoadErrorRef.current = loadError;
       showToast({ tone: 'error', title: 'Library not refreshed', message: loadError });
     }
-    const timer = setTimeout(clearLoadError, 6000);
-    return () => clearTimeout(timer);
-  }, [loadError, clearLoadError, showToast]);
+    return undefined;
+  }, [loadError, showToast]);
+  useAutoDismiss(loadError, clearLoadError);
 
   // Render real stored notes, falling back to a welcome empty state.
   const filters = getLibraryFilters(storeNotes);
@@ -194,8 +149,7 @@ export default function LibraryScreen() {
       }
 
       const mime = resolveMimeType(rawFile);
-      const extension = extensionOf(rawFile.name);
-      if (!SUPPORTED_DOC_TYPES.includes(mime) && !SUPPORTED_DOC_EXTS.includes(extension)) {
+      if (!ALLOWED_MIME_TYPES[mime]) {
         showToast({
           tone: 'error',
           title: 'Unsupported format',
@@ -222,11 +176,11 @@ export default function LibraryScreen() {
         });
         return;
       }
-      if (size > MAX_FILE_SIZE) {
+      if (size > MAX_FILE_SIZE_BYTES) {
         showToast({
           tone: 'error',
           title: 'File too large',
-          message: `Maximum file size is ${formatBytes(MAX_FILE_SIZE)}.`,
+          message: `Maximum file size is ${formatBytes(MAX_FILE_SIZE_BYTES)}.`,
         });
         return;
       }
@@ -363,7 +317,7 @@ export default function LibraryScreen() {
   const pickDocument = useCallback(async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: SUPPORTED_DOC_TYPES,
+        type: ALLOWED_MIME_TYPE_LIST,
         copyToCacheDirectory: true,
         multiple: false,
       });
@@ -739,8 +693,8 @@ export default function LibraryScreen() {
             Supported formats
           </Text>
           <Text variant="labelSm" color={colors.textMuted}>
-            {SUPPORTED_DOC_EXTS.map((extension) => extension.toUpperCase()).join(' • ')} · Up to{' '}
-            {formatBytes(MAX_FILE_SIZE)}
+            {ALLOWED_EXTENSIONS.map((extension) => extension.toUpperCase()).join(' • ')} · Up to{' '}
+            {formatBytes(MAX_FILE_SIZE_BYTES)}
           </Text>
         </View>
       </ScrollView>

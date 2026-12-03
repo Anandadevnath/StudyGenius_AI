@@ -14,43 +14,15 @@ import {
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
+import { isMissingIndexError, listAllOwned, mapDocs } from './firestoreUtils';
 
 const SUMMARIES = 'summaries';
 export const SUMMARIES_PAGE_SIZE = 20;
 
 let orderedQueryUnavailable = false;
 
-function isMissingIndexError(error) {
-  const message = String(error?.message ?? '');
-  return (
-    error?.code === 'failed-precondition' &&
-    (message.includes('index') || message.includes('Index'))
-  );
-}
-
-function timestampMillis(value) {
-  if (!value) return 0;
-  if (typeof value.toMillis === 'function') return value.toMillis();
-  if (typeof value.toDate === 'function') return value.toDate().getTime();
-  if (typeof value.seconds === 'number') return value.seconds * 1000;
-  if (typeof value === 'number') return value;
-  const parsed = new Date(value).getTime();
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-function mapDocs(snapshot) {
-  return snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
-}
-
 async function listAllSummaries(ownerUid) {
-  const db = getFirebaseFirestore();
-  const snapshot = await getDocs(
-    query(collection(db, SUMMARIES), where('ownerUid', '==', ownerUid)),
-  );
-  const summaries = mapDocs(snapshot).sort(
-    (left, right) => timestampMillis(right.createdAt) - timestampMillis(left.createdAt),
-  );
-  return { summaries, cursor: null };
+  return { summaries: await listAllOwned(SUMMARIES, ownerUid), cursor: null };
 }
 
 export async function createSummary({ summaryId, ownerUid, title, summary }) {
@@ -86,11 +58,12 @@ export async function listSummaries(ownerUid, opts = {}) {
 
   try {
     const snapshot = await getDocs(query(collection(db, SUMMARIES), ...constraints));
-    const summaries = mapDocs(snapshot);
     const last = snapshot.docs[snapshot.docs.length - 1] ?? null;
-    const nextCursor = snapshot.docs.length === pageSize ? last : null;
 
-    return { summaries, cursor: nextCursor };
+    return {
+      summaries: mapDocs(snapshot),
+      cursor: snapshot.docs.length === pageSize ? last : null,
+    };
   } catch (error) {
     if (!isMissingIndexError(error)) {
       throw error;

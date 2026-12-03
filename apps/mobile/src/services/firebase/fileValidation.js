@@ -8,7 +8,33 @@ export const ALLOWED_MIME_TYPES = {
   'image/webp': 'webp',
 };
 
+export const ALLOWED_MIME_TYPE_LIST = Object.keys(ALLOWED_MIME_TYPES);
+
+export const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp'];
+
+const MIME_BY_EXTENSION = {
+  pdf: 'application/pdf',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  txt: 'text/plain',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export function extensionOf(name) {
+  const match = /\.([a-z0-9]+)$/i.exec(name ?? '');
+  return match ? match[1].toLowerCase() : '';
+}
+
+/** Pickers sometimes omit the MIME type; derive it from the file extension. */
+export function resolveMimeType(file) {
+  const mime = file?.mimeType || file?.type || '';
+  if (ALLOWED_MIME_TYPES[mime]) return mime;
+  return MIME_BY_EXTENSION[extensionOf(file?.name)] || mime;
+}
 
 export function validateNoteFile(file) {
   if (!file) {
@@ -47,7 +73,11 @@ export function buildNoteStoragePath(ownerUid, noteId, mimeType) {
 
 export default {
   ALLOWED_MIME_TYPES,
+  ALLOWED_MIME_TYPE_LIST,
+  ALLOWED_EXTENSIONS,
   MAX_FILE_SIZE_BYTES,
+  extensionOf,
+  resolveMimeType,
   validateNoteFile,
   extensionForMimeType,
   buildNoteStoragePath,

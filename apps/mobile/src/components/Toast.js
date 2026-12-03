@@ -103,14 +103,12 @@ export function ToastProvider({ children }) {
     setToast({ tone, ...options, id, duration });
   }, []);
 
-  const hideToast = useCallback(() => setToast(null), []);
-
   const handleDone = useCallback((id) => {
     setToast((current) => (current?.id === id ? null : current));
   }, []);
 
   return (
-    <ToastContext.Provider value={{ showToast, hideToast }}>
+    <ToastContext.Provider value={{ showToast }}>
       {children}
       {toast ? (
         <View pointerEvents="box-none" style={[styles.layer, { top: insets.top + 8 }]}>
@@ -125,7 +123,7 @@ export function useToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) {
     // Safe fallback so a component never crashes outside the provider.
-    return { showToast: () => {}, hideToast: () => {} };
+    return { showToast: () => {} };
   }
   return ctx;
 }

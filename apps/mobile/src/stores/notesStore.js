@@ -8,6 +8,7 @@ import {
   addPendingUpload,
   clearUserCache,
 } from '../services/database/cache';
+import { toTimestampMillis } from '../utils/datetime';
 
 function makeNoteId() {
   return `note_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -30,16 +31,6 @@ function belongsTo(note, ownerUid) {
   return !note?.ownerUid || note.ownerUid === ownerUid;
 }
 
-function noteTime(note) {
-  const value = note?.createdAt;
-  if (!value) return 0;
-  if (typeof value.toMillis === 'function') return value.toMillis();
-  if (typeof value.toDate === 'function') return value.toDate().getTime();
-  if (typeof value.seconds === 'number') return value.seconds * 1000;
-  const parsed = new Date(value).getTime();
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
 // Notes deleted during this session must not be resurrected by an in-flight load.
 const deletedNoteIds = new Set();
 
@@ -54,7 +45,7 @@ function mergePending(remoteNotes, localNotes, since = 0) {
     const key = noteKey(note);
     if (remoteKeys.has(key) || deletedNoteIds.has(key)) return false;
     if (note.pendingSync) return true;
-    return since > 0 && noteTime(note) >= since;
+    return since > 0 && toTimestampMillis(note.createdAt) >= since;
   });
   return [...pending, ...remoteNotes.filter((note) => !deletedNoteIds.has(noteKey(note)))];
 }
@@ -119,13 +110,8 @@ export const useNotesStore = create((set, get) => ({
     set({ loadStatus: 'loading', loadError: null });
 
     try {
-      let cached = [];
-      try {
-        cached = await getCachedNotes(ownerUid);
-      } catch (_cacheError) {
-        // A broken cache must not block the network refresh.
-        cached = [];
-      }
+      // A broken cache must not block the network refresh.
+      const cached = await Promise.resolve(getCachedNotes(ownerUid)).catch(() => []);
       if (requestId !== loadRequestId) return;
 
       if (cached.length > 0) {
@@ -348,20 +334,6 @@ export const useNotesStore = create((set, get) => ({
       loadStatus: 'idle',
       loadError: null,
       uploadProgress: 0,
-    });
-  },
-
-  /** Clears all notes from local state + SQLite cache (for manual reset). */
-  clearAllNotes: async (ownerUid) => {
-    await Promise.resolve(clearUserCache(ownerUid)).catch(() => {});
-    set({
-      notes: [],
-      cursor: null,
-      hasMore: false,
-      error: null,
-      status: 'idle',
-      loadStatus: 'idle',
-      loadError: null,
     });
   },
 
