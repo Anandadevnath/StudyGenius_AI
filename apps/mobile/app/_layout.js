@@ -12,6 +12,7 @@ import { useNotesStore } from '../src/stores/notesStore';
 import { usePlannerStore } from '../src/stores/plannerStore';
 import { useAiStore } from '../src/stores/aiStore';
 import { useQuizStore } from '../src/stores/quizStore';
+import { initializeNotificationRuntime } from '../src/services/notifications/studyReminder';
 
 /**
  * Loads the design-system fonts before the first paint so headings render in
@@ -90,6 +91,7 @@ function useClearStoresOnSignOut() {
 
 export default function RootLayout() {
   const fontsReady = useDesignFonts();
+  const router = useRouter();
   useAuthRedirect();
   useClearStoresOnSignOut();
 
@@ -97,6 +99,20 @@ export default function RootLayout() {
     useAuthStore.getState().bootstrap();
     return () => useAuthStore.getState().teardown();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    let cleanup;
+    initializeNotificationRuntime(() => {
+      if (active) router.push('/(tabs)/planner');
+    }).then((removeListener) => {
+      cleanup = removeListener;
+    }).catch(() => {});
+    return () => {
+      active = false;
+      cleanup?.();
+    };
+  }, [router]);
 
   if (!fontsReady) {
     return <View style={{ flex: 1, backgroundColor: '#F7F8FC' }} />;
@@ -113,6 +129,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="summary/index" />
             <Stack.Screen name="quiz/index" />
+            <Stack.Screen name="notifications" />
           </Stack>
         </ToastProvider>
       </ThemeProvider>

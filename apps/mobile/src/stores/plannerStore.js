@@ -15,6 +15,11 @@ import {
   removePlannerDeletion,
 } from '../services/database/cache';
 import { toTimestampMillis } from '../utils/datetime';
+import {
+  cancelPlannerReminder,
+  reconcilePlannerReminders,
+  schedulePlannerReminder,
+} from '../services/notifications/studyReminder';
 
 const pad2 = (value) => String(value).padStart(2, '0');
 
@@ -399,6 +404,7 @@ export const usePlannerStore = create((set, get) => ({
         selectedDate: get().selectedDate || todayKey(),
       });
       safeCache(ownerUid, merged);
+      reconcilePlannerReminders(ownerUid, merged).catch(() => {});
       // Retry unconfirmed deletes in the background; the list above is already
       // filtered by the in-memory intents.
       reconcileDeletions(ownerUid, remoteSessions).catch(() => {});
@@ -411,6 +417,7 @@ export const usePlannerStore = create((set, get) => ({
           ? 'Could not refresh sessions. Showing saved copies.'
           : 'Could not load sessions. Check your connection.',
       }));
+      reconcilePlannerReminders(ownerUid, get().sessions).catch(() => {});
     }
   },
 
@@ -455,6 +462,10 @@ export const usePlannerStore = create((set, get) => ({
       pendingSync: true,
     };
 
+    if (localSession.remind) {
+      await schedulePlannerReminder(localSession, { requestPermission: true });
+    }
+
     const previous = get().sessions;
     const updated = [localSession, ...previous.filter((s) => s.id !== id)];
     set({ sessions: updated });
@@ -476,6 +487,11 @@ export const usePlannerStore = create((set, get) => ({
     if (!session) return;
 
     const done = !session.done;
+    if (done) {
+      await cancelPlannerReminder({ ownerUid, sessionId });
+    } else if (session.remind) {
+      await schedulePlannerReminder({ ...session, done: false }, { requestPermission: true });
+    }
     const updatedAt = new Date().toISOString();
     const next = previous.map((s) =>
       s.id === sessionId ? { ...s, done, updatedAt, pendingSync: true } : s,
@@ -501,6 +517,13 @@ export const usePlannerStore = create((set, get) => ({
     const previous = get().sessions;
     const session = previous.find((s) => s.id === sessionId);
     if (!session) return;
+
+    const nextSession = { ...session, ...updates, ownerUid };
+    const changesReminderDetails = ['remind', 'date', 'startTime', 'title', 'done']
+      .some((key) => Object.prototype.hasOwnProperty.call(updates, key));
+    if (changesReminderDetails) {
+      await schedulePlannerReminder(nextSession, { requestPermission: Boolean(updates.remind && !session.remind) });
+    }
 
     const next = previous.map((s) =>
       s.id === sessionId
@@ -529,6 +552,7 @@ export const usePlannerStore = create((set, get) => ({
   removeSession: async ({ sessionId, ownerUid }) => {
     const previous = get().sessions;
     const session = previous.find((s) => s.id === sessionId);
+    if (session) await cancelPlannerReminder({ ownerUid, sessionId }).catch(() => {});
     deletedSessionIds.add(sessionId);
     const remaining = previous.filter((s) => s.id !== sessionId);
     set({ sessions: remaining });

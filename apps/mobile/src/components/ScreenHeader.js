@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from './Text';
@@ -7,6 +8,7 @@ import { useTheme } from '../theme/ThemeProvider';
 
 export function ScreenHeader({ title, eyebrow = 'STUDYGENIUS AI', showBell = true, style }) {
   const theme = useTheme();
+  const router = useRouter();
 
   return (
     <View style={[styles.base, style]}>
@@ -25,7 +27,15 @@ export function ScreenHeader({ title, eyebrow = 'STUDYGENIUS AI', showBell = tru
       </View>
       <View style={styles.actions}>
         {showBell ? (
-          <Ionicons name="notifications-outline" size={22} color={theme.colors.textHeading} />
+          <Pressable
+            onPress={() => router.push('/notifications')}
+            accessibilityRole="button"
+            accessibilityLabel="View upcoming reminders"
+            hitSlop={10}
+            style={styles.bellButton}
+          >
+            <Ionicons name="notifications-outline" size={22} color={theme.colors.textHeading} />
+          </Pressable>
         ) : null}
         <Avatar icon="person" size={38} />
       </View>
@@ -50,6 +60,7 @@ const styles = StyleSheet.create({
   },
   eyebrow: { letterSpacing: 1, marginBottom: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  bellButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
 });
 
 export default ScreenHeader;

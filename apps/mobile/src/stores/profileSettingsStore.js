@@ -64,20 +64,20 @@ export const useProfileSettingsStore = create((set, get) => ({
     let scheduledId = null;
     set({ saving: true });
     try {
-      scheduledId = enabled ? await enableStudyReminder() : null;
+      scheduledId = enabled ? await enableStudyReminder(ownerUid) : null;
       const next = {
         dailyReminder: enabled,
         summaryStyle: get().summaryStyle,
         reminderId: scheduledId,
       };
       await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(next));
-      if (!enabled) await disableStudyReminder(reminderId);
+      if (!enabled) await disableStudyReminder(reminderId, ownerUid);
       set({ ...next });
     } catch (error) {
-      if (scheduledId) await disableStudyReminder(scheduledId).catch(() => {});
+      if (scheduledId) await disableStudyReminder(scheduledId, ownerUid).catch(() => {});
       if (current.dailyReminder && !enabled) {
         try {
-          const restoredId = await enableStudyReminder();
+          const restoredId = await enableStudyReminder(ownerUid);
           const restored = { ...current, reminderId: restoredId };
           await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(restored));
           set({ dailyReminder: true, reminderId: restoredId });

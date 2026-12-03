@@ -39,6 +39,7 @@ import { useAuthStore } from '../../src/stores/authStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
 import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
+import { ensureNotificationPermission } from '../../src/services/notifications/studyReminder';
 
 export default function PlannerScreen() {
   const theme = useTheme();
@@ -234,15 +235,18 @@ export default function PlannerScreen() {
   );
 
   const handleToggleRemind = useCallback(
-    (sessionId, current) => {
+    async (sessionId, current) => {
       if (!ownerUid) return;
-      updateSession({ sessionId, ownerUid, updates: { remind: !current } }).catch((err) =>
+      try {
+        if (!current) await ensureNotificationPermission();
+        await updateSession({ sessionId, ownerUid, updates: { remind: !current } });
+      } catch (err) {
         showToast({
           tone: 'error',
-          title: 'Update failed',
+          title: 'Reminder not changed',
           message: err?.message || 'Could not update reminder.',
-        }),
-      );
+        });
+      }
     },
     [ownerUid, updateSession, showToast],
   );
