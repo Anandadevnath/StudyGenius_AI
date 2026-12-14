@@ -63,13 +63,8 @@ function buildCredentialOptions() {
     };
   }
 
-  if (process.env.NODE_ENV !== 'production') {
-    // Verifying Firebase ID tokens only needs Google's public certs + projectId.
-    return { projectId };
-  }
-
-  // In production, require explicit credentials.
-  getFirebaseAdminPlan();
+  // Verifying Firebase ID tokens only needs Google's public certs + projectId,
+  // so no service account is required (also on serverless hosts like Vercel).
   return { projectId };
 }
 
