@@ -220,6 +220,17 @@ async function resumePendingUploads(ownerUid, set, get) {
 // Ignores responses from older loads so a slow request cannot overwrite newer data.
 let loadRequestId = 0;
 
+const LOAD_TIMEOUT_MS = 8000;
+
+// Firestore reads can hang forever offline; fail fast so the UI never spins.
+function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export const useNotesStore = create((set, get) => ({
   notes: [],
   status: 'idle', // idle | uploading | error (upload lifecycle)
@@ -265,7 +276,7 @@ export const useNotesStore = create((set, get) => ({
         }));
       }
 
-      const { notes, cursor } = await listNotes(ownerUid);
+      const { notes, cursor } = await withTimeout(listNotes(ownerUid), LOAD_TIMEOUT_MS);
       if (requestId !== loadRequestId) return;
 
       const merged = mergePending(
@@ -305,7 +316,9 @@ export const useNotesStore = create((set, get) => ({
       if (requestId !== loadRequestId) return;
       set({
         loadStatus: 'error',
-        loadError: 'Could not refresh notes. Showing saved copies.',
+        loadError: get().notes.length > 0
+          ? 'Could not refresh notes. Showing saved copies.'
+          : 'Check your connection and try again.',
       });
     }
   },

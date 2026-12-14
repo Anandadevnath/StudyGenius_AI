@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
@@ -8,7 +9,7 @@ import { Input } from '../../components/Input';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
 import { generateStudyPlan } from '../../services/api/studyPlan';
-import { isValidDateKey, todayKey } from '../../stores/plannerStore';
+import { formatDateKey, isValidDateKey, todayKey } from '../../stores/plannerStore';
 
 const MAX_TOPICS = 12;
 const DEFAULT_DAILY_MINUTES = 90;
@@ -30,6 +31,7 @@ export function StudyPlanGeneratorModal({ visible, onClose, onSave }) {
   const { colors } = theme;
   const [topicsText, setTopicsText] = useState('');
   const [examDate, setExamDate] = useState('');
+  const [pickingDate, setPickingDate] = useState(false);
   const [dailyMinutesText, setDailyMinutesText] = useState(String(DEFAULT_DAILY_MINUTES));
   const [startTime, setStartTime] = useState(DEFAULT_START_TIME);
   const [sessions, setSessions] = useState([]);
@@ -47,7 +49,7 @@ export function StudyPlanGeneratorModal({ visible, onClose, onSave }) {
       return;
     }
     if (!isValidDateKey(examDate) || examDate < today) {
-      setError('Enter an exam date today or later in YYYY-MM-DD format.');
+      setError('Select an exam date today or later.');
       return;
     }
     if (!Number.isInteger(dailyMinutes) || dailyMinutes < 15 || dailyMinutes > 480) {
@@ -163,15 +165,31 @@ export function StudyPlanGeneratorModal({ visible, onClose, onSave }) {
               />
               <Text variant="labelSm" color={colors.textMuted}>{topics.length} / {MAX_TOPICS} topics</Text>
             </View>
-            <Input
-              label="Exam date"
-              value={examDate}
-              onChangeText={setExamDate}
-              placeholder="YYYY-MM-DD"
-              keyboardType="numbers-and-punctuation"
-              maxLength={10}
-              icon="calendar-outline"
-            />
+            <Text variant="title" color={colors.textHeading} style={styles.dateLabel}>
+              Exam date
+            </Text>
+            <Pressable
+              onPress={() => setPickingDate(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Choose exam date"
+              style={[styles.dateField, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <Ionicons name="calendar-outline" size={20} color={colors.iconMuted} />
+              <Text variant="body" color={examDate ? colors.textHeading : colors.textMuted}>
+                {examDate || 'Select a date'}
+              </Text>
+            </Pressable>
+            {pickingDate ? (
+              <DateTimePicker
+                value={isValidDateKey(examDate) ? parseDateKey(examDate) : new Date()}
+                mode="date"
+                minimumDate={new Date()}
+                onChange={(event, picked) => {
+                  setPickingDate(Platform.OS === 'ios');
+                  if (event.type !== 'dismissed' && picked) setExamDate(formatDateKey(picked));
+                }}
+              />
+            ) : null}
             <View style={styles.row}>
               <Input
                 label="Available per day (min)"
@@ -263,7 +281,22 @@ export function StudyPlanGeneratorModal({ visible, onClose, onSave }) {
   );
 }
 
+function parseDateKey(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
 const styles = StyleSheet.create({
+  dateLabel: { marginBottom: 8 },
+  dateField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderRadius: 12,
+  },
   backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', justifyContent: 'center', padding: 16 },
   sheet: { maxHeight: '94%', width: '100%', maxWidth: 520, alignSelf: 'center', borderRadius: 24, padding: 20, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },

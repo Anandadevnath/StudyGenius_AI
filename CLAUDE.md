@@ -49,7 +49,8 @@ Mobile (Expo Router, Zustand) ──► Firebase JS SDK directly (Auth, Firestor
 - **Firebase client** (`services/firebase/client.js`) initializes lazily and throws a clear error when env config is missing; `authStore.bootstrap` catches this and falls back to `signedOut` so the UI still renders without `.env`.
 - **Auth errors**: `services/firebase/auth.js` maps Firebase error codes to user-facing messages (`toAuthError`). Stores keep `error` and `actionPending` state and rethrow.
 - **Notes**: `notesStore` is cache-first (SQLite), paginated (`NOTES_PAGE_SIZE`), and saves a pending-upload draft when an upload fails. Storage paths are scoped under the owner UID.
-- **Mock data**: most screens (Home, Library, Planner, Progress, Summary, Quiz) still render from `src/data/mockData.js`. Wiring them to real stores and the AI backend is ongoing work.
+- **AI + planner data**: `aiStore`, `quizStore`, `plannerStore`, `profileSettingsStore` sit beside `authStore`/`notesStore`. `services/api/` (`apiRequest` + per-feature modules: summary, quiz, studyPlan, transcription) calls the backend with the Firebase ID token; `services/firebase/` also has `summaries`, `planner`, `quizAttempts`, `firestoreUtils`. `src/services/notifications/` handles study reminders.
+- **Mock data**: only the Home tab (`quickActions`) and `ui-smoke.test.js` still import `src/data/mockData.js`. Other screens use real stores.
 - **UI**: use the shared components in `src/components/` and theme tokens from `useTheme()` (`src/theme/`, "Cognitive Luminary" design: indigo/cyan, Plus Jakarta Sans + Inter, 8-pt grid, >= 48 dp touch targets). Use `useToast()` for feedback and `ConfirmDialog` for destructive actions. Feature-specific pieces live in `src/features/<feature>/`.
 - **Tests** (`__tests__/`, `jest-expo` preset): Firebase modules and `services/firebase/client` are mocked with `jest.mock`; the SQLite handle is swapped via `_setCacheDb` / `_resetCacheDb` in `cache.js`.
 
@@ -57,7 +58,7 @@ Mobile (Expo Router, Zustand) ──► Firebase JS SDK directly (Auth, Firestor
 
 - `src/app.js` is an app factory (`createApp`); `src/server.js` loads dotenv and binds the port. Tests use `supertest` against `createApp()`.
 - Middleware order: helmet → CORS allowlist (`ALLOWED_ORIGINS`, empty = allow all) → JSON (1 MB) → pino-http → rate limiter → `/api` router → 404 → central `errorHandler` (hides 5xx messages and stacks in production).
-- Routes: `GET /api/health`, `GET /api/auth/me` (behind `requireAuth`). `requireAuth` (`middleware/auth.js`) verifies `Authorization: Bearer <Firebase ID token>` via Firebase Admin and sets `req.user`. AI routes are meant to mount as `router.use('/ai', requireAuth, aiRouter)`.
+- Routes: `GET /api/health`, `GET /api/auth/me`, and `POST /api/ai/{summary,quiz,transcribe,plan}` mounted as `router.use('/ai', requireAuth, aiRouter)`. `requireAuth` (`middleware/auth.js`) verifies `Authorization: Bearer <Firebase ID token>` via Firebase Admin and sets `req.user`. AI flow: `routes/ai.js` (AI rate limiter via `AI_RATE_LIMIT_*`, then `validateBody(zod schema from validators/)`) → `controllers/aiController.js` → `services/geminiService.js` (+ `fileContent.js`). Model set by `GEMINI_MODEL`.
 - Config goes through `config/env.js` (`readEnv` throws a clear message for missing required vars). `config/gemini.js` and `config/firebaseAdmin.js` fail clearly when unconfigured. `tests/setupEnv.js` deliberately leaves Gemini/Firebase creds unset.
 - Error shape: `{ error: { status, message } }`. Validation library: `zod`.
 
