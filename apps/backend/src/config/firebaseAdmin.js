@@ -21,7 +21,7 @@ function getFirebaseAdminPlan() {
   const serviceAccountPath = readEnv('FIREBASE_SERVICE_ACCOUNT_PATH', { fallback: '' });
   const adcPath = readEnv('GOOGLE_APPLICATION_CREDENTIALS', { fallback: '' });
 
-  if (serviceAccountPath) {
+  if (serviceAccountPath || readEnv('FIREBASE_SERVICE_ACCOUNT_JSON', { fallback: '' })) {
     return { projectId, strategy: 'service-account-path' };
   }
   if (adcPath) {
@@ -40,6 +40,12 @@ function buildCredentialOptions() {
   const projectId = readEnv('FIREBASE_PROJECT_ID', { required: true });
   const serviceAccountPath = readEnv('FIREBASE_SERVICE_ACCOUNT_PATH', { fallback: '' });
   const adcPath = readEnv('GOOGLE_APPLICATION_CREDENTIALS', { fallback: '' });
+
+  // Serverless hosts (Vercel) have no key file: accept the JSON as an env var.
+  const serviceAccountJson = readEnv('FIREBASE_SERVICE_ACCOUNT_JSON', { fallback: '' });
+  if (serviceAccountJson) {
+    return { projectId, credential: cert(JSON.parse(serviceAccountJson)) };
+  }
 
   if (serviceAccountPath && fs.existsSync(serviceAccountPath)) {
     const raw = fs.readFileSync(serviceAccountPath, 'utf8');
