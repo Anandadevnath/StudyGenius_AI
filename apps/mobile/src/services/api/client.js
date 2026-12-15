@@ -5,11 +5,6 @@ import { getIdToken } from '../firebase/auth';
 
 const DEFAULT_TIMEOUT_MS = 30000;
 
-/**
- * Resolves the backend base URL. In Expo Go on a physical device, `localhost`
- * refers to the phone itself, so we swap `localhost`/`127.0.0.1` for the
- * Metro bundler's LAN host from `expo-constants`.
- */
 export function resolveApiBaseUrl() {
   const configured = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
   if (!configured || Platform.OS === 'web') {
