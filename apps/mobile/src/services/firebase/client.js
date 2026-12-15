@@ -9,23 +9,26 @@ import {
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
-const requiredPublicEnvKeys = [
-  'EXPO_PUBLIC_FIREBASE_API_KEY',
-  'EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN',
-  'EXPO_PUBLIC_FIREBASE_PROJECT_ID',
-  'EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET',
-  'EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID',
-  'EXPO_PUBLIC_FIREBASE_APP_ID',
-];
+// Expo only inlines EXPO_PUBLIC_* values written out by name, so process.env[key]
+// would be empty in release builds.
+function readPublicConfig() {
+  return {
+    EXPO_PUBLIC_FIREBASE_API_KEY: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+    EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    EXPO_PUBLIC_FIREBASE_PROJECT_ID: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+    EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    EXPO_PUBLIC_FIREBASE_APP_ID: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  };
+}
 
 /**
  * Reads Firebase client config from EXPO_PUBLIC_* env vars.
  * @throws {Error} if any required variable is missing
  */
 export function getFirebaseClientConfig() {
-  const missing = requiredPublicEnvKeys.filter(
-    (key) => !process.env[key] || process.env[key].trim() === '',
-  );
+  const env = readPublicConfig();
+  const missing = Object.keys(env).filter((key) => !env[key] || env[key].trim() === '');
 
   if (missing.length > 0) {
     throw new Error(
@@ -39,12 +42,12 @@ export function getFirebaseClientConfig() {
   }
 
   return {
-    apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
-    authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
-    projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
-    storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-    appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+    apiKey: env.EXPO_PUBLIC_FIREBASE_API_KEY,
+    authDomain: env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: env.EXPO_PUBLIC_FIREBASE_APP_ID,
   };
 }
 
