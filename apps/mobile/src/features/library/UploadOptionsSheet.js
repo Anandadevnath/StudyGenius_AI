@@ -3,6 +3,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
+import { MAX_FILE_SIZE_BYTES } from '../../services/firebase/fileValidation';
+import { formatBytes } from '../../utils/format';
 
 /** Bottom sheet that asks where the new note comes from. */
 export function UploadOptionsSheet({ visible, onClose, onCamera, onGallery }) {
@@ -23,7 +25,7 @@ export function UploadOptionsSheet({ visible, onClose, onCamera, onGallery }) {
               Add study material
             </Text>
             <Text variant="bodySm" color={colors.textMuted}>
-              Capture a page or choose an existing image.
+              JPG, PNG or WEBP, up to {formatBytes(MAX_FILE_SIZE_BYTES)}.
             </Text>
           </View>
           {options.map((option) => (

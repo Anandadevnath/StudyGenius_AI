@@ -18,4 +18,19 @@ export function toDate(value) {
   return millis ? new Date(millis) : null;
 }
 
-export default { toTimestampMillis, toDate };
+/** "Just now", "5 mins ago", "3 hrs ago", "2 days ago", then a short date. */
+export function relativeTime(value) {
+  const d = toDate(value);
+  if (!d) return 'Just now';
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`;
+  const hours = Math.floor(diffMs / 3600000);
+  if (hours < 24) return `${hours} hr${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(diffMs / 86400000);
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export default { toTimestampMillis, toDate, relativeTime };

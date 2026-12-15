@@ -49,4 +49,9 @@ describe('libraryUtils', () => {
     ]);
     expect(filterAndSortNotes(notes, 'image', 'all', 'title')).toEqual([]);
   });
+
+  it('supports reversed sort orders', () => {
+    expect(filterAndSortNotes(notes, '', 'all', 'titleDesc').map((n) => n.id)).toEqual(['txt', 'pdf', 'course'].sort((a, b) => notes.find((n) => n.id === b).title.localeCompare(notes.find((n) => n.id === a).title)));
+    expect(filterAndSortNotes(notes, '', 'all', 'sizeAsc').map((n) => n.id)).toEqual(['txt', 'pdf', 'course']);
+  });
 });

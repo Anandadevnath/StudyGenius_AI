@@ -30,22 +30,8 @@ import { useAuthStore } from '../../src/stores/authStore';
 import { useDisplayName } from '../../src/hooks/useDisplayName';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { formatBytes, pluralize } from '../../src/utils/format';
-import { toDate } from '../../src/utils/datetime';
+import { relativeTime } from '../../src/utils/datetime';
 import { loadQuizAttempts } from '../../src/services/quizAttempts';
-
-function relativeTime(ts) {
-  const d = toDate(ts);
-  if (!d) return 'Just now';
-  const now = new Date();
-  const diffMs = now - d;
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`;
-  const hours = Math.floor(diffMs / 3600000);
-  if (hours < 24) return `${hours} hr${hours === 1 ? '' : 's'} ago`;
-  const days = Math.floor(diffMs / 86400000);
-  return `${days} day${days === 1 ? '' : 's'} ago`;
-}
 
 export default function HomeScreen() {
   const theme = useTheme();

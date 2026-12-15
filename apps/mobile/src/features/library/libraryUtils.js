@@ -56,9 +56,15 @@ export function filterAndSortNotes(notes, searchQuery, activeCategory, sortBy, b
     return categoryMatches && (!query || searchableText.includes(query));
   });
 
-  return filtered.sort((left, right) => {
-    if (sortBy === 'title') return (left.title || '').localeCompare(right.title || '');
-    if (sortBy === 'size') return (right.size || 0) - (left.size || 0);
-    return toTimestampMillis(right.createdAt) - toTimestampMillis(left.createdAt);
-  });
+  const byTitle = (left, right) => (left.title || '').localeCompare(right.title || '');
+  const bySize = (left, right) => (right.size || 0) - (left.size || 0);
+  const byNewest = (left, right) => toTimestampMillis(right.createdAt) - toTimestampMillis(left.createdAt);
+  const order = {
+    title: byTitle,
+    titleDesc: (l, r) => byTitle(r, l),
+    size: bySize,
+    sizeAsc: (l, r) => bySize(r, l),
+    oldest: (l, r) => byNewest(r, l),
+  }[sortBy];
+  return filtered.sort(order ?? byNewest);
 }

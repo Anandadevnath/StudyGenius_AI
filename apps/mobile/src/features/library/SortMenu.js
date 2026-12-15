@@ -24,7 +24,8 @@ export function SortMenu({ visible, options, value, onSelect, onClose }) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <Text variant="body" color={active ? colors.primary : colors.textBody}>
+                <Ionicons name={option.icon} size={18} color={active ? colors.primary : colors.textMuted} />
+                <Text variant="body" color={active ? colors.primary : colors.textBody} style={styles.label}>
                   {option.label}
                 </Text>
                 {active ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
@@ -41,7 +42,8 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   menu: { width: '100%', maxWidth: 360, borderRadius: 14, padding: 16 },
   title: { textAlign: 'center', marginBottom: 4 },
-  option: { minHeight: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  label: { flex: 1 },
 });
 
 export default SortMenu;
