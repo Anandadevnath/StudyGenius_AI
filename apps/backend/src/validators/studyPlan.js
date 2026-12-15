@@ -40,4 +40,4 @@ const studyPlanResponseSchema = z.object({
   sessions: z.array(studyPlanSessionSchema).min(1).max(30),
 });
 
-module.exports = { studyPlanRequestSchema, studyPlanResponseSchema, isCalendarDate };
+module.exports = { studyPlanRequestSchema, studyPlanResponseSchema };

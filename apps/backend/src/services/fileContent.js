@@ -2,9 +2,9 @@
 
 const logger = require('../utils/logger');
 
-const MAX_QUIZ_FILES = 5;
 const MAX_INLINE_FILE_BYTES = 20 * 1024 * 1024;
 const TEXT_MAX_CHARS = 50000;
+const TEXT_MAX_BYTES = 200 * 1024;
 
 const QUIZ_TEXT_TYPES = new Set(['text/plain']);
 const QUIZ_INLINE_TYPES = new Set([
@@ -24,6 +24,17 @@ class FileContentError extends Error {
   }
 }
 
+const ALLOWED_HOSTS = new Set(['firebasestorage.googleapis.com', 'storage.googleapis.com']);
+
+const EXT_TYPES = {
+  pdf: 'application/pdf',
+  txt: 'text/plain',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
 function detectFileType(file) {
   const mime = (file && file.fileType ? file.fileType : '').toLowerCase();
   if (QUIZ_TEXT_TYPES.has(mime)) {
@@ -33,76 +44,43 @@ function detectFileType(file) {
     return mime;
   }
   const ext = (file && file.name ? file.name : '').toLowerCase().split('.').pop();
-  const extMap = {
-    pdf: 'application/pdf',
-    txt: 'text/plain',
-    doc: null,
-    docx: null,
-    md: null,
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-  };
-  const mapped = ext ? extMap[ext] : null;
-  if (mapped) {
-    return mapped;
-  }
-  return mime || null;
+  return EXT_TYPES[ext] || mime || null;
 }
 
-async function fetchText(url) {
-  let res;
+function assertAllowedUrl(url) {
+  let parsed;
   try {
-    res = await fetch(url);
-  } catch (err) {
-    logger.error({ url, message: err && err.message }, 'Quiz file text fetch failed');
-    throw new FileContentError(
-      'Could not download the selected study file.',
-      502,
-      'FILE_FETCH_FAILED',
-    );
+    parsed = new URL(url);
+  } catch {
+    parsed = null;
   }
-  if (!res.ok) {
-    throw new FileContentError(
-      'Could not download the selected study file.',
-      502,
-      'FILE_FETCH_FAILED',
-    );
+  if (!parsed || parsed.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsed.hostname)) {
+    throw new FileContentError('Study files must be stored in Firebase Storage.', 400, 'FILE_INVALID');
   }
-  const text = await res.text();
-  return text;
 }
 
-async function fetchFileBuffer(url) {
+async function fetchBytes(url, maxBytes, tooLargeMessage) {
+  assertAllowedUrl(url);
+  const fetchFailed = () =>
+    new FileContentError('Could not download the selected study file.', 502, 'FILE_FETCH_FAILED');
   let res;
   try {
-    res = await fetch(url);
+    res = await fetch(url, { redirect: 'error' });
   } catch (err) {
-    logger.error({ url, message: err && err.message }, 'Quiz file fetch failed');
-    throw new FileContentError(
-      'Could not download the selected study file.',
-      502,
-      'FILE_FETCH_FAILED',
-    );
+    // The URL carries an access token, so it is never logged.
+    logger.error({ message: err && err.message }, 'Quiz file fetch failed');
+    throw fetchFailed();
   }
   if (!res.ok) {
-    throw new FileContentError(
-      'Could not download the selected study file.',
-      502,
-      'FILE_FETCH_FAILED',
-    );
+    throw fetchFailed();
   }
-  const buffer = Buffer.from(await res.arrayBuffer());
+  const declared = Number(res.headers.get('content-length')) || 0;
+  const buffer = declared > maxBytes ? null : Buffer.from(await res.arrayBuffer());
+  if (!buffer || buffer.length > maxBytes) {
+    throw new FileContentError(tooLargeMessage, 422, 'FILE_TOO_LARGE');
+  }
   if (buffer.length === 0) {
     throw new FileContentError('The selected study file was empty.', 422, 'FILE_EMPTY');
-  }
-  if (buffer.length > MAX_INLINE_FILE_BYTES) {
-    throw new FileContentError(
-      'The selected file is too large for quiz generation (max 20 MB).',
-      422,
-      'FILE_TOO_LARGE',
-    );
   }
   return buffer;
 }
@@ -119,18 +97,14 @@ async function loadQuizFiles(files) {
     const url = file && file.url ? file.url : file && file.downloadUrl;
     const name = (file && file.name) || (file && file.title) || 'Study file';
     const fileType = detectFileType(file);
-    const max = fileType === 'text/plain' ? TEXT_MAX_CHARS : MAX_INLINE_FILE_BYTES;
 
     if (!url) {
       throw new FileContentError('Each selected file needs a download URL.', 400, 'FILE_INVALID');
     }
 
     if (fileType === 'text/plain') {
-      const text = (await fetchText(url)).slice(0, max);
-      if (!text.trim()) {
-        throw new FileContentError('The selected text file was empty.', 422, 'FILE_EMPTY');
-      }
-      parts.push({ text, name });
+      const buffer = await fetchBytes(url, TEXT_MAX_BYTES, 'The selected text file is too large (max 200 KB).');
+      parts.push({ text: buffer.toString('utf8').slice(0, TEXT_MAX_CHARS), name });
       continue;
     }
 
@@ -142,7 +116,11 @@ async function loadQuizFiles(files) {
       );
     }
 
-    const buffer = await fetchFileBuffer(url);
+    const buffer = await fetchBytes(
+      url,
+      MAX_INLINE_FILE_BYTES,
+      'The selected file is too large for quiz generation (max 20 MB).',
+    );
     parts.push({
       inline: { mimeType: fileType, data: buffer.toString('base64') },
       name,
@@ -151,10 +129,4 @@ async function loadQuizFiles(files) {
   return parts;
 }
 
-module.exports = {
-  loadQuizFiles,
-  detectFileType,
-  MAX_QUIZ_FILES,
-  MAX_INLINE_FILE_BYTES,
-  FileContentError,
-};
+module.exports = { loadQuizFiles };

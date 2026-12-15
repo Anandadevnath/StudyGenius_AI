@@ -11,31 +11,6 @@ const {
 
 const { readEnv } = require('./env');
 
-/**
- * Describes the credential-loading strategy without performing I/O.
- * @returns {{projectId: string, strategy: 'service-account-path'|'application-default'}}
- * @throws {Error} if no credential source is configured
- */
-function getFirebaseAdminPlan() {
-  const projectId = readEnv('FIREBASE_PROJECT_ID', { required: true });
-  const serviceAccountPath = readEnv('FIREBASE_SERVICE_ACCOUNT_PATH', { fallback: '' });
-  const adcPath = readEnv('GOOGLE_APPLICATION_CREDENTIALS', { fallback: '' });
-
-  if (serviceAccountPath || readEnv('FIREBASE_SERVICE_ACCOUNT_JSON', { fallback: '' })) {
-    return { projectId, strategy: 'service-account-path' };
-  }
-  if (adcPath) {
-    return { projectId, strategy: 'application-default' };
-  }
-
-  throw new Error(
-    'Firebase Admin credentials are not configured. Set ' +
-      'FIREBASE_SERVICE_ACCOUNT_PATH (preferred) or GOOGLE_APPLICATION_CREDENTIALS ' +
-      'to a service-account JSON file kept OUTSIDE the repository. ' +
-      'See the root README "Firebase Admin (backend)" section.',
-  );
-}
-
 function buildCredentialOptions() {
   const projectId = readEnv('FIREBASE_PROJECT_ID', { required: true });
   const serviceAccountPath = readEnv('FIREBASE_SERVICE_ACCOUNT_PATH', { fallback: '' });
@@ -77,13 +52,10 @@ function getFirebaseAdmin() {
 }
 
 function getAdminAuth() {
+  // Lazy: firebase-admin/auth pulls in ESM-only deps that Jest cannot load at import time.
   const { getAuth } = require('firebase-admin/auth');
   const app = getFirebaseAdmin();
   return getAuth(app);
 }
 
-module.exports = {
-  getFirebaseAdminPlan,
-  getFirebaseAdmin,
-  getAdminAuth,
-};
+module.exports = { getAdminAuth };

@@ -6,12 +6,11 @@ const DIFFICULTY_GUIDANCE = {
   hard: 'Ask challenging questions that require synthesis, analysis, and connecting ideas.',
 };
 
-function buildQuizPrompt({ topic, content, difficulty = 'medium', count = 5 }) {
+function buildQuizPrompt({ topic, difficulty = 'medium', count = 5 }) {
   const guidance = DIFFICULTY_GUIDANCE[difficulty] ?? DIFFICULTY_GUIDANCE.medium;
   const heading = topic ? `Topic: "${topic.trim()}"` : 'Study material';
-  const body = typeof content === 'string' ? content.trim() : '';
 
-  const lines = [
+  return [
     'You are StudyGenius AI, a study assistant that builds active-recall quizzes from student material.',
     `Create a quiz with ${count} multiple-choice questions from the provided study content.`,
     'Respond with ONLY a JSON object in this exact shape:',
@@ -34,11 +33,7 @@ function buildQuizPrompt({ topic, content, difficulty = 'medium', count = 5 }) {
     '- Output valid JSON only. No markdown fences, no commentary, no trailing text.',
     '',
     `${heading}:`,
-  ];
-  if (body) {
-    lines.push(body);
-  }
-  return lines.join('\n');
+  ].join('\n');
 }
 
 module.exports = { buildQuizPrompt };

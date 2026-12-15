@@ -42,10 +42,4 @@ const quizResponseSchema = z.object({
   questions: z.array(questionSchema).min(1).max(QUIZ_MAX_QUESTIONS),
 });
 
-module.exports = {
-  quizRequestSchema,
-  quizResponseSchema,
-  QUIZ_CONTENT_MAX,
-  QUIZ_TOPIC_MAX,
-  QUIZ_MAX_QUESTIONS,
-};
+module.exports = { quizRequestSchema, quizResponseSchema };

@@ -17,4 +17,4 @@ const transcriptionRequestSchema = z.object({
   language: z.string().trim().min(2).max(60).optional(),
 });
 
-module.exports = { transcriptionRequestSchema, TRANSCRIPTION_AUDIO_MAX_BASE64_CHARS };
+module.exports = { transcriptionRequestSchema };

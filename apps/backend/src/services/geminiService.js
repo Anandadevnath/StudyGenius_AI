@@ -23,8 +23,12 @@ class AiServiceError extends Error {
   }
 }
 
+function getStatus(error) {
+  return Number(error && (error.status ?? error.code)) || 0;
+}
+
 function mapGeminiError(error) {
-  const status = Number(error && error.status) || Number(error && error.code) || 0;
+  const status = getStatus(error);
 
   if (status === 429) {
     return new AiServiceError(
@@ -102,14 +106,6 @@ function parseJsonResponse(text, schema, label) {
   return validated.data;
 }
 
-function parseSummaryResponse(text) {
-  return parseJsonResponse(text, summaryResponseSchema, 'summary');
-}
-
-function parseQuizResponse(text) {
-  return parseJsonResponse(text, quizResponseSchema, 'quiz');
-}
-
 async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048, responseMimeType = 'application/json') {
   const { model } = getGeminiConfig();
   const client = getGeminiClient();
@@ -129,7 +125,7 @@ async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048, resp
         });
         return response && response.text ? response.text : '';
       } catch (error) {
-        const status = Number(error && (error.status ?? error.code)) || 0;
+        const status = getStatus(error);
         const isTransient = [500, 502, 503, 504].includes(status);
         if (status === 503 && candidateModel !== models[models.length - 1]) {
           logger.warn({ model: candidateModel, fallbackModel: FALLBACK_MODEL }, 'Switching to backup Gemini model');
@@ -155,7 +151,7 @@ async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048, resp
 
 async function generateSummary({ content, title, style }) {
   const prompt = buildSummaryPrompt({ content, title, style });
-  return parseSummaryResponse(await callGemini([{ text: prompt }]));
+  return parseJsonResponse(await callGemini([{ text: prompt }]), summaryResponseSchema, 'summary');
 }
 
 async function generateQuiz({ content, files, topic, difficulty = 'medium', count = 5 }) {
@@ -178,7 +174,7 @@ async function generateQuiz({ content, files, topic, difficulty = 'medium', coun
     }
   }
 
-  return parseQuizResponse(await callGemini(promptParts, 0.7, 4096));
+  return parseJsonResponse(await callGemini(promptParts, 0.7, 4096), quizResponseSchema, 'quiz');
 }
 
 async function generateTranscription({ audioBase64, mimeType, language }) {

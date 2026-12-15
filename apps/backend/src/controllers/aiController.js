@@ -7,45 +7,14 @@ const {
   generateStudyPlan,
 } = require('../services/geminiService');
 
-async function generateSummaryHandler(req, res, next) {
-  try {
-    const summary = await generateSummary(req.body);
-    return res.status(200).json({ summary });
-  } catch (error) {
-    return next(error);
-  }
-}
-
-async function generateQuizHandler(req, res, next) {
-  try {
-    const quiz = await generateQuiz(req.body);
-    return res.status(200).json({ quiz });
-  } catch (error) {
-    return next(error);
-  }
-}
-
-async function generateTranscriptionHandler(req, res, next) {
-  try {
-    const transcript = await generateTranscription(req.body);
-    return res.status(200).json({ transcript });
-  } catch (error) {
-    return next(error);
-  }
-}
-
-async function generateStudyPlanHandler(req, res, next) {
-  try {
-    const plan = await generateStudyPlan(req.body);
-    return res.status(200).json({ plan });
-  } catch (error) {
-    return next(error);
-  }
-}
+// Express 5 forwards rejected promises to the error handler.
+const respondWith = (generate, key) => async (req, res) => {
+  res.status(200).json({ [key]: await generate(req.body) });
+};
 
 module.exports = {
-  generateSummaryHandler,
-  generateQuizHandler,
-  generateTranscriptionHandler,
-  generateStudyPlanHandler,
+  generateSummaryHandler: respondWith(generateSummary, 'summary'),
+  generateQuizHandler: respondWith(generateQuiz, 'quiz'),
+  generateTranscriptionHandler: respondWith(generateTranscription, 'transcript'),
+  generateStudyPlanHandler: respondWith(generateStudyPlan, 'plan'),
 };

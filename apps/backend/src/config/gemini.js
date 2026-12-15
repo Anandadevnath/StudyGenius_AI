@@ -38,4 +38,4 @@ function getGeminiClient() {
   return client;
 }
 
-module.exports = { getGeminiConfig, getGeminiClient, GEMINI_TIMEOUT_MS };
+module.exports = { getGeminiConfig, getGeminiClient };

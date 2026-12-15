@@ -29,4 +29,4 @@ const summaryResponseSchema = z.object({
   definition: z.object({ term: z.string().min(1), body: z.string().min(1) }).optional(),
 });
 
-module.exports = { summaryRequestSchema, summaryResponseSchema, SUMMARY_CONTENT_MAX };
+module.exports = { summaryRequestSchema, summaryResponseSchema };
