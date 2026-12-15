@@ -1,33 +1,17 @@
 import {
-  collection,
   doc,
   setDoc,
   getDoc,
-  getDocs,
   deleteDoc,
-  query,
-  where,
-  orderBy,
-  limit,
-  startAfter,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
-import { isMissingIndexError, listAllOwned, mapDocs } from './firestoreUtils';
+import { listOwnedNewestFirst } from './firestoreUtils';
 
 const NOTES = 'notes';
 export const NOTES_PAGE_SIZE = 20;
-
-// Set when Firestore reports a missing composite index so we stop retrying the
-// ordered query on every load. The fallback still returns every note.
-let orderedQueryUnavailable = false;
-
-/** Fallback for projects that have not deployed the composite index yet. */
-async function listAllNotes(ownerUid) {
-  return { notes: await listAllOwned(NOTES, ownerUid), cursor: null };
-}
 
 export async function createNote({
   noteId,
@@ -54,38 +38,9 @@ export async function createNote({
   return payload;
 }
 
-export async function listNotes(ownerUid, opts = {}) {
-  if (orderedQueryUnavailable) {
-    return listAllNotes(ownerUid);
-  }
-
-  const { pageSize = NOTES_PAGE_SIZE, cursor = null } = opts;
-  const db = getFirebaseFirestore();
-
-  const constraints = [
-    where('ownerUid', '==', ownerUid),
-    orderBy('createdAt', 'desc'),
-    limit(pageSize),
-  ];
-  if (cursor) {
-    constraints.push(startAfter(cursor));
-  }
-
-  try {
-    const snapshot = await getDocs(query(collection(db, NOTES), ...constraints));
-    const last = snapshot.docs[snapshot.docs.length - 1] ?? null;
-
-    return {
-      notes: mapDocs(snapshot),
-      cursor: snapshot.docs.length === pageSize ? last : null,
-    };
-  } catch (error) {
-    if (!isMissingIndexError(error)) {
-      throw error;
-    }
-    orderedQueryUnavailable = true;
-    return listAllNotes(ownerUid);
-  }
+export async function listNotes(ownerUid, { pageSize = NOTES_PAGE_SIZE, cursor = null } = {}) {
+  const { docs, cursor: next } = await listOwnedNewestFirst(NOTES, ownerUid, { pageSize, cursor });
+  return { notes: docs, cursor: next };
 }
 
 export async function getNote(noteId, ownerUid) {

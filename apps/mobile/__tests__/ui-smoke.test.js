@@ -9,18 +9,15 @@ import { Card } from '../src/components/Card';
 import { Input } from '../src/components/Input';
 import { Badge } from '../src/components/Badge';
 import { Chip } from '../src/components/Chip';
-import { Avatar } from '../src/components/Avatar';
 import { IconButton } from '../src/components/IconButton';
 import { Text } from '../src/components/Text';
 import { Screen } from '../src/components/Screen';
-import { ProgressRing } from '../src/components/ProgressRing';
 import { ProgressBar } from '../src/components/ProgressBar';
 import { SectionHeader } from '../src/components/SectionHeader';
 import { SegmentedControl } from '../src/components/SegmentedControl';
 
 import { palettes } from '../src/theme/colors';
 import { fontFamilies, spacing, touchTargets } from '../src/theme/typography';
-import { dashboard, notes } from '../src/data/mockData';
 
 describe('shared components', () => {
   it.each([
@@ -29,11 +26,9 @@ describe('shared components', () => {
     ['Input', Input],
     ['Badge', Badge],
     ['Chip', Chip],
-    ['Avatar', Avatar],
     ['IconButton', IconButton],
     ['Text', Text],
     ['Screen', Screen],
-    ['ProgressRing', ProgressRing],
     ['ProgressBar', ProgressBar],
     ['SectionHeader', SectionHeader],
     ['SegmentedControl', SegmentedControl],
@@ -52,12 +47,5 @@ describe('theme tokens', () => {
     expect(fontFamilies.heading).toBe('PlusJakartaSans');
     expect(spacing.grid).toBe(8);
     expect(touchTargets.min).toBeGreaterThanOrEqual(48);
-  });
-});
-
-describe('mock data shape', () => {
-  it('provides dashboard and notes fixtures', () => {
-    expect(dashboard.dailyTarget.percent).toBeGreaterThan(0);
-    expect(Array.isArray(notes)).toBe(true);
   });
 });

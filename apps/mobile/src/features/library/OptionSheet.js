@@ -6,7 +6,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 
 /**
  * Bottom sheet with a list of choices.
- * options: [{key, label, sub, icon, tone: 'default'|'danger', disabled, onPress}]
+ * options: [{key, label, sub, icon, tone: 'default'|'danger', fg, bg, disabled, onPress}]
  */
 export function OptionSheet({ visible, title, subtitle, options, onClose }) {
   const { colors } = useTheme();
@@ -29,7 +29,7 @@ export function OptionSheet({ visible, title, subtitle, options, onClose }) {
           </View>
           {options.map((option) => {
             const danger = option.tone === 'danger';
-            const fg = danger ? colors.danger : colors.primary;
+            const fg = option.fg ?? (danger ? colors.danger : colors.primary);
             return (
               <Pressable
                 key={option.key}
@@ -49,7 +49,7 @@ export function OptionSheet({ visible, title, subtitle, options, onClose }) {
                   option.onPress();
                 }}
               >
-                <View style={[styles.icon, { backgroundColor: danger ? colors.dangerSoft : colors.primarySoft }]}>
+                <View style={[styles.icon, { backgroundColor: option.bg ?? (danger ? colors.dangerSoft : colors.primarySoft) }]}>
                   <Ionicons name={option.icon} size={20} color={fg} />
                 </View>
                 <View style={styles.copy}>

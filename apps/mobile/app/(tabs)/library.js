@@ -14,7 +14,7 @@ import { SelectionBar } from '../../src/features/library/SelectionBar';
 import { OptionSheet } from '../../src/features/library/OptionSheet';
 import { PhotoViewer } from '../../src/features/library/PhotoViewer';
 import { UploadFab } from '../../src/features/library/UploadFab';
-import { UploadOptionsSheet } from '../../src/features/library/UploadOptionsSheet';
+import { MAX_FILE_SIZE_BYTES } from '../../src/services/firebase/fileValidation';
 import { UploadNameModal } from '../../src/features/library/UploadNameModal';
 import { UploadProgressBanner } from '../../src/features/library/UploadProgressBanner';
 import { RenameModal } from '../../src/features/library/RenameModal';
@@ -178,6 +178,19 @@ export default function LibraryScreen() {
       ].filter(Boolean)
     : [];
 
+  const uploadOptions = [
+    { key: 'camera', label: 'Take a photo', sub: 'Capture a page with your camera', icon: 'camera-outline', onPress: upload.takePhoto },
+    {
+      key: 'gallery',
+      label: 'Choose from gallery',
+      sub: 'Select an image already on your device',
+      icon: 'images-outline',
+      bg: colors.aiHighlightSoft,
+      fg: colors.aiHighlight,
+      onPress: upload.pickFromGallery,
+    },
+  ];
+
   const renderEmpty = () => {
     if (isInitialLoading) {
       return (
@@ -303,7 +316,13 @@ export default function LibraryScreen() {
         <UploadFab hidden={fabHidden || !hasNotes} onPress={upload.openSheet} />
       )}
 
-      <UploadOptionsSheet visible={upload.sheetVisible} onClose={upload.closeSheet} onCamera={upload.takePhoto} onGallery={upload.pickFromGallery} />
+      <OptionSheet
+        visible={upload.sheetVisible}
+        title="Add study material"
+        subtitle={`JPG, PNG or WEBP, up to ${formatBytes(MAX_FILE_SIZE_BYTES)}.`}
+        options={uploadOptions}
+        onClose={upload.closeSheet}
+      />
       <UploadNameModal
         visible={upload.nameVisible}
         file={upload.file}

@@ -1,23 +1,16 @@
 import {
-  collection,
   doc,
   setDoc,
   getDoc,
-  getDocs,
   deleteDoc,
-  query,
-  where,
-  orderBy,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
-import { isMissingIndexError, listAllOwned, mapDocs } from './firestoreUtils';
+import { listOwnedNewestFirst } from './firestoreUtils';
 
 const PLANNER_SESSIONS = 'planner_sessions';
-
-let orderedQueryUnavailable = false;
 
 export function makeSessionId() {
   return `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -45,27 +38,7 @@ export async function createPlannerSession({ ownerUid, session }) {
 }
 
 export async function listPlannerSessions(ownerUid) {
-  if (orderedQueryUnavailable) {
-    return listAllOwned(PLANNER_SESSIONS, ownerUid);
-  }
-
-  const db = getFirebaseFirestore();
-  try {
-    const snapshot = await getDocs(
-      query(
-        collection(db, PLANNER_SESSIONS),
-        where('ownerUid', '==', ownerUid),
-        orderBy('createdAt', 'desc'),
-      ),
-    );
-    return mapDocs(snapshot);
-  } catch (error) {
-    if (!isMissingIndexError(error)) {
-      throw error;
-    }
-    orderedQueryUnavailable = true;
-    return listAllOwned(PLANNER_SESSIONS, ownerUid);
-  }
+  return (await listOwnedNewestFirst(PLANNER_SESSIONS, ownerUid)).docs;
 }
 
 export async function updatePlannerSession({ sessionId, ownerUid, updates }) {

@@ -1,4 +1,4 @@
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, limit, orderBy, query, startAfter, where } from 'firebase/firestore';
 
 import { getFirebaseFirestore } from './client';
 import { toTimestampMillis } from '../../utils/datetime';
@@ -33,4 +33,34 @@ export async function listAllOwned(collectionName, ownerUid) {
   return sortByCreatedAtDesc(mapDocs(snapshot));
 }
 
-export default { isMissingIndexError, mapDocs, sortByCreatedAtDesc, listAllOwned };
+// Collections whose ordered query failed for a missing index: stop retrying it.
+const unindexedCollections = new Set();
+
+/**
+ * Lists the user's documents newest first. With `pageSize` it returns one page
+ * plus the cursor for the next; without it, every document. Falls back to
+ * listAllOwned (one page, no cursor) while the composite index is missing.
+ */
+export async function listOwnedNewestFirst(collectionName, ownerUid, { pageSize, cursor = null } = {}) {
+  if (!unindexedCollections.has(collectionName)) {
+    const constraints = [where('ownerUid', '==', ownerUid), orderBy('createdAt', 'desc')];
+    if (pageSize) constraints.push(limit(pageSize));
+    if (cursor) constraints.push(startAfter(cursor));
+    try {
+      const snapshot = await getDocs(
+        query(collection(getFirebaseFirestore(), collectionName), ...constraints),
+      );
+      const last = snapshot.docs[snapshot.docs.length - 1] ?? null;
+      return {
+        docs: mapDocs(snapshot),
+        cursor: pageSize && snapshot.docs.length === pageSize ? last : null,
+      };
+    } catch (error) {
+      if (!isMissingIndexError(error)) throw error;
+      unindexedCollections.add(collectionName);
+    }
+  }
+  return { docs: await listAllOwned(collectionName, ownerUid), cursor: null };
+}
+
+export default { isMissingIndexError, mapDocs, sortByCreatedAtDesc, listAllOwned, listOwnedNewestFirst };
