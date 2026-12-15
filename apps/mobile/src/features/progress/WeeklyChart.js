@@ -1,16 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../components/Text';
 import { Card } from '../../components/Card';
-import { Badge } from '../../components/Badge';
 import { useTheme } from '../../theme/ThemeProvider';
 
 export function WeeklyChart({ data }) {
   const theme = useTheme();
   const { colors } = theme;
   const [selectedKey, setSelectedKey] = useState(null);
+  // A bar picked earlier should not stay highlighted once the data changes.
+  useEffect(() => setSelectedKey(null), [data]);
   const selected = data.bars.find((bar) => bar.key === selectedKey) ?? null;
 
   return (
@@ -24,7 +25,6 @@ export function WeeklyChart({ data }) {
             {data.sub}
           </Text>
         </View>
-        <Badge label={data.badge} tone="warning" />
       </View>
 
       <View style={styles.chart}>
@@ -42,7 +42,7 @@ export function WeeklyChart({ data }) {
               onPress={() => setSelectedKey(isSelected ? null : bar.key)}
               style={styles.barCol}
               accessibilityRole="button"
-              accessibilityLabel={`${bar.detail}. ${bar.hours} studied.`}
+              accessibilityLabel={`${bar.detail}. ${bar.label} studied.`}
               accessibilityState={{ selected: isSelected }}
               hitSlop={6}
             >
@@ -50,7 +50,7 @@ export function WeeklyChart({ data }) {
                 variant="labelXs"
                 color={isSelected || bar.peak ? colors.primary : colors.textMuted}
               >
-                {bar.hours}
+                {bar.label}
               </Text>
               <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
                 <View

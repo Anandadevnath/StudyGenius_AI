@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,7 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { usePlannerStore } from '../../src/stores/plannerStore';
+import { useProfileSettingsStore } from '../../src/stores/profileSettingsStore';
 import { loadQuizAttempts } from '../../src/services/quizAttempts';
 
 const STAT_ROUTES = {
@@ -25,9 +26,14 @@ const STAT_ROUTES = {
   sessions: '/(tabs)/planner',
   materials: '/(tabs)/library',
   streak: '/(tabs)/planner',
+  quizzes: '/quiz',
+  best: '/quiz',
 };
 
-const REFRESH_TIMEOUT_MS = 8000;
+const REFRESH_TIMEOUT_MS = 6000;
+// Re-fetching on every tab switch is wasteful; focus refreshes at most this often.
+const FOCUS_REFRESH_MS = 60000;
+const SUBJECT_PREVIEW = 5;
 
 /** Lets pull-to-refresh stop even if a network request never settles. */
 function withRefreshDeadline(promise) {
@@ -46,38 +52,41 @@ export default function ProgressScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [quizAttempts, setQuizAttempts] = useState([]);
   const [quizAttemptsLoading, setQuizAttemptsLoading] = useState(false);
+  const [showAllSubjects, setShowAllSubjects] = useState(false);
+  const lastRefreshRef = useRef(0);
+  const profileName = useProfileSettingsStore((state) => state.profileName);
 
   const notes = useNotesStore((state) => state.notes);
   const loadNotes = useNotesStore((state) => state.load);
   const notesHasMore = useNotesStore((state) => state.hasMore);
   const notesLoadError = useNotesStore((state) => state.loadError);
+  const notesLoadStatus = useNotesStore((state) => state.loadStatus);
   const sessions = usePlannerStore((state) => state.sessions);
   const loadPlanner = usePlannerStore((state) => state.load);
   const plannerError = usePlannerStore((state) => state.error);
 
   const ownerUid = user?.uid;
   const data = useMemo(
-    () => buildProgressData({ sessions, notes, notesHasMore }),
-    [sessions, notes, notesHasMore],
+    () => buildProgressData({ sessions, notes, notesHasMore, quizAttempts }),
+    [sessions, notes, notesHasMore, quizAttempts],
   );
 
   const refresh = useCallback(async () => {
     if (!ownerUid) return;
+    lastRefreshRef.current = Date.now();
     setQuizAttemptsLoading(true);
     const attemptsPromise = loadQuizAttempts(ownerUid)
       .then(setQuizAttempts)
       .catch(() => {})
       .finally(() => setQuizAttemptsLoading(false));
-    await withRefreshDeadline(Promise.all([
-      loadNotes(ownerUid),
-      loadPlanner(ownerUid),
-      attemptsPromise,
-    ])).catch(() => {});
+    await withRefreshDeadline(
+      Promise.all([loadNotes(ownerUid), loadPlanner(ownerUid), attemptsPromise]),
+    ).catch(() => {});
   }, [ownerUid, loadNotes, loadPlanner]);
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
+      if (Date.now() - lastRefreshRef.current > FOCUS_REFRESH_MS) refresh();
     }, [refresh]),
   );
 
@@ -91,18 +100,23 @@ export default function ProgressScreen() {
   }, [refresh]);
 
   const hasLoadError = Boolean(notesLoadError || plannerError);
-  const syncLabel = hasLoadError
-    ? 'Saved data'
-    : data.pendingSync > 0
-      ? `${data.pendingSync} syncing`
-      : 'All synced';
-  const syncTone = hasLoadError || data.pendingSync > 0 ? 'warning' : 'success';
-  const syncColor = hasLoadError || data.pendingSync > 0 ? colors.warning : colors.success;
-  const syncIcon = hasLoadError
-    ? 'cloud-offline-outline'
-    : data.pendingSync > 0
-      ? 'cloud-upload-outline'
-      : 'cloud-done-outline';
+  const syncing = data.pendingSync > 0;
+  const displayName = profileName.trim() || user?.displayName?.trim() || 'Learner';
+  const isEmpty =
+    sessions.length === 0 &&
+    notes.length === 0 &&
+    quizAttempts.length === 0 &&
+    !quizAttemptsLoading &&
+    notesLoadStatus !== 'loading';
+  const visibleSubjects = showAllSubjects ? data.subjects : data.subjects.slice(0, SUBJECT_PREVIEW);
+
+  const practiceAttempt = useCallback(
+    (attempt) => {
+      const topic = attempt.topic || attempt.title;
+      router.push(topic ? { pathname: '/quiz', params: { topic } } : '/quiz');
+    },
+    [router],
+  );
 
   return (
     <Screen edges={['top']}>
@@ -127,25 +141,28 @@ export default function ProgressScreen() {
             </View>
             <View style={styles.flex}>
               <Text variant="title" color={colors.textHeading} numberOfLines={1}>
-                StudyGenius Learner
+                {displayName}
               </Text>
               <Text variant="bodySm" color={colors.textMuted} numberOfLines={1}>
                 {user?.email || 'Signed in to StudyGenius'}
               </Text>
             </View>
-            <Badge label={syncLabel} tone={syncTone} />
+            {hasLoadError ? null : (
+              <Badge
+                label={syncing ? `${data.pendingSync} syncing` : 'All synced'}
+                tone={syncing ? 'warning' : 'success'}
+              />
+            )}
           </View>
 
           <View style={[styles.snapshot, { backgroundColor: colors.surfaceAlt }]}>
-            <View style={styles.snapshotLeft}>
-              <Ionicons name={syncIcon} size={16} color={syncColor} />
-              <Text variant="labelSm" color={colors.textBody}>
-                Your activity
-              </Text>
-            </View>
+            <Text variant="labelSm" color={colors.textBody}>
+              Your activity
+            </Text>
             <Text variant="labelSm" color={colors.textMuted}>
               {sessions.length} session{sessions.length === 1 ? '' : 's'} · {notes.length} material
-              {notes.length === 1 ? '' : 's'}
+              {notes.length === 1 ? '' : 's'} · {quizAttempts.length} quiz
+              {quizAttempts.length === 1 ? '' : 'zes'}
             </Text>
           </View>
         </Card>
@@ -165,65 +182,90 @@ export default function ProgressScreen() {
           </Card>
         ) : null}
 
-        <View style={styles.statsGrid}>
-          {data.stats.map((stat) => (
-            <StatTile
-              key={stat.key}
-              stat={stat}
-              onPress={() => router.push(STAT_ROUTES[stat.key] ?? '/(tabs)/planner')}
-            />
-          ))}
-        </View>
-
-        <QuizHistory attempts={quizAttempts} loading={quizAttemptsLoading} onRetry={onRefresh} />
-
-        <WeeklyChart data={data.weekly} />
-
-        <Card style={styles.mastery}>
-          <View style={styles.masteryHead}>
-            <View style={styles.flex}>
-              <Text variant="headlineSm" color={colors.textHeading}>
-                Subject progress
-              </Text>
-              <Text variant="labelSm" color={colors.textMuted}>
-                Completed sessions grouped by subject
-              </Text>
+        {isEmpty ? (
+          <Card style={styles.onboarding}>
+            <View style={[styles.onboardIcon, { backgroundColor: colors.primarySoft }]}>
+              <Ionicons name="sparkles" size={26} color={colors.primary} />
             </View>
-            <Ionicons name="stats-chart" size={18} color={colors.primary} />
-          </View>
-
-          {data.subjects.length > 0 ? (
-            <View style={styles.masteryList}>
-              {data.subjects.map((item) => (
-                <MasteryRow key={item.subject} item={item} />
+            <Text variant="headlineSm" color={colors.textHeading} style={styles.centerText}>
+              Your progress starts here
+            </Text>
+            <Text variant="bodySm" color={colors.textMuted} style={styles.centerText}>
+              Plan a study session or take a quiz and your stats, streak and charts will appear.
+            </Text>
+            <Button
+              label="Plan a session"
+              icon="calendar-outline"
+              onPress={() => router.push('/(tabs)/planner')}
+            />
+            <Button
+              label="Take a quiz"
+              icon="help-circle-outline"
+              variant="secondary"
+              onPress={() => router.push('/quiz')}
+            />
+          </Card>
+        ) : (
+          <>
+            <View style={styles.statsGrid}>
+              {[...data.stats, ...data.quizStats].map((stat) => (
+                <StatTile
+                  key={stat.key}
+                  stat={stat}
+                  onPress={() => router.push(STAT_ROUTES[stat.key] ?? '/(tabs)/planner')}
+                />
               ))}
             </View>
-          ) : (
-            <View style={styles.empty}>
-              <Ionicons name="bar-chart-outline" size={24} color={colors.textMuted} />
-              <Text variant="bodySm" color={colors.textMuted} style={styles.emptyText}>
-                Add planner sessions with a subject to see completion here.
-              </Text>
-            </View>
-          )}
 
-          <Button
-            label="Open planner"
-            variant="secondary"
-            icon="calendar-outline"
-            size="sm"
-            onPress={() => router.push('/(tabs)/planner')}
-          />
-        </Card>
+            <QuizHistory
+              attempts={quizAttempts}
+              loading={quizAttemptsLoading}
+              onRetry={onRefresh}
+              onOpenAttempt={practiceAttempt}
+            />
 
-        {data.totalSessions === 0 && data.studyMinutes === 0 ? (
-          <View style={styles.emptyHint}>
-            <Ionicons name="sparkles-outline" size={16} color={colors.textMuted} />
-            <Text variant="labelSm" color={colors.textMuted}>
-              Your progress starts with your first planned session.
-            </Text>
-          </View>
-        ) : null}
+            <WeeklyChart data={data.weekly} />
+
+            <Card style={styles.mastery}>
+              <View style={styles.masteryHead}>
+                <View style={styles.flex}>
+                  <Text variant="headlineSm" color={colors.textHeading}>
+                    Subject progress
+                  </Text>
+                  <Text variant="labelSm" color={colors.textMuted}>
+                    Completed sessions grouped by subject
+                  </Text>
+                </View>
+                <Ionicons name="stats-chart" size={18} color={colors.primary} />
+              </View>
+
+              {data.subjects.length > 0 ? (
+                <View style={styles.masteryList}>
+                  {visibleSubjects.map((item) => (
+                    <MasteryRow key={item.subject} item={item} />
+                  ))}
+                  {data.subjects.length > SUBJECT_PREVIEW ? (
+                    <Button
+                      label={
+                        showAllSubjects ? 'Show fewer' : `Show all ${data.subjects.length} subjects`
+                      }
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => setShowAllSubjects((value) => !value)}
+                    />
+                  ) : null}
+                </View>
+              ) : (
+                <View style={styles.empty}>
+                  <Ionicons name="bar-chart-outline" size={24} color={colors.textMuted} />
+                  <Text variant="bodySm" color={colors.textMuted} style={styles.emptyText}>
+                    Add planner sessions with a subject to see completion here.
+                  </Text>
+                </View>
+              )}
+            </Card>
+          </>
+        )}
       </ScrollView>
     </Screen>
   );
@@ -249,7 +291,6 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 14,
   },
-  snapshotLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   mastery: { gap: 12 },
@@ -262,5 +303,14 @@ const styles = StyleSheet.create({
   masteryList: { gap: 16, marginTop: 4 },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 16 },
   emptyText: { textAlign: 'center', maxWidth: 260 },
-  emptyHint: { flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center' },
+  onboarding: { alignItems: 'stretch', gap: 12, paddingVertical: 24 },
+  onboardIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
+  centerText: { textAlign: 'center' },
 });

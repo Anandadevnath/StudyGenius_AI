@@ -8,10 +8,10 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { formatDuration } from '../../stores/plannerStore';
 
 const LEVEL = {
-  'On track': 'success',
+  Complete: 'success',
   'In progress': 'ai',
-  Building: 'primary',
-  'Getting started': 'neutral',
+  'Just started': 'primary',
+  'Not started': 'neutral',
 };
 
 export function MasteryRow({ item }) {

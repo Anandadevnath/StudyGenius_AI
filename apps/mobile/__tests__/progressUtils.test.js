@@ -75,8 +75,7 @@ describe('progress utils', () => {
 
     expect(weekly.bars).toHaveLength(7);
     expect(weekly.totalMinutes).toBe(180);
-    expect(weekly.badge).toBe('3-day streak');
-    expect(weekly.bars.at(-1)).toMatchObject({ key: TODAY, hours: '1.5h', peak: true });
+    expect(weekly.bars.at(-1)).toMatchObject({ key: TODAY, label: '1.5h', peak: true });
     expect(weekly.bars.at(-1).detail).toContain('1 completed');
   });
 
@@ -92,7 +91,7 @@ describe('progress utils', () => {
     expect(weekly.completedCount).toBe(2);
     expect(weekly.usesMinutes).toBe(false);
     expect(weekly.sub).toContain('2 sessions completed');
-    expect(weekly.bars.at(-1)).toMatchObject({ hours: '2', value: 1, peak: true });
+    expect(weekly.bars.at(-1)).toMatchObject({ label: '2', value: 1, peak: true });
   });
 
   it('groups sessions by subject and sorts by completion', () => {
@@ -110,7 +109,7 @@ describe('progress utils', () => {
       completed: 1,
       total: 1,
       percent: 1,
-      level: 'On track',
+      level: 'Complete',
     });
     expect(subjects.find((item) => item.subject === 'Computer Science')).toMatchObject({
       completed: 1,
@@ -119,6 +118,31 @@ describe('progress utils', () => {
       level: 'In progress',
     });
     expect(subjects.some((item) => item.subject === 'General study')).toBe(true);
+  });
+
+  it('groups the same subject written in different letter cases', () => {
+    const subjects = buildSubjectProgress([
+      session({ subject: 'Biology', done: true }),
+      session({ subject: 'BIOLOGY', done: false }),
+      session({ subject: 'biology', done: true }),
+    ]);
+    expect(subjects).toHaveLength(1);
+    expect(subjects[0]).toMatchObject({ subject: 'Biology', total: 3, completed: 2 });
+  });
+
+  it('summarizes quiz attempts for the stat tiles', () => {
+    const data = buildProgressData({
+      sessions: [],
+      notes: [],
+      today: TODAY,
+      quizAttempts: [
+        { score: 3, total: 5, title: 'Cells' },
+        { score: 5, total: 5, title: 'Genetics' },
+      ],
+    });
+    expect(data.quizStats.map((stat) => stat.value)).toEqual(['2', '100%']);
+    expect(data.quizStats[0].sub).toBe('Average 80%');
+    expect(data.quizStats[1].sub).toBe('Genetics');
   });
 
   it('picks a useful icon for common subjects', () => {

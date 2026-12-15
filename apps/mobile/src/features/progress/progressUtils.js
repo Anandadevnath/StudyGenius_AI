@@ -68,8 +68,6 @@ export function getBestStreak(sessions = []) {
 
 /** Builds the last seven days of completed study time for the bar chart. */
 export function buildWeeklyChart(sessions = [], today = todayKey()) {
-  const streak = getDayStreak(sessions, today);
-  const bestStreak = getBestStreak(sessions);
   const entries = Array.from({ length: WEEK_LENGTH }, (_, index) => {
     const date = addDaysToKey(today, index - (WEEK_LENGTH - 1));
     const daySessions = sessions.filter((session) => session?.date === date);
@@ -93,6 +91,8 @@ export function buildWeeklyChart(sessions = [], today = todayKey()) {
   // counts so the chart still reflects real activity.
   const usesMinutes = totalMinutes > 0;
   const peak = usesMinutes ? peakMinutes : peakCompleted;
+  const measure = (entry) => (usesMinutes ? entry.minutes : entry.completed);
+  const allEqual = entries.every((entry) => measure(entry) === measure(entries[0]));
 
   return {
     title: 'Last 7 days',
@@ -103,24 +103,23 @@ export function buildWeeklyChart(sessions = [], today = todayKey()) {
       : completedCount > 0
         ? `${completedCount} session${completedCount === 1 ? '' : 's'} completed in the last 7 days`
         : 'Complete a planner session to build your study rhythm',
-    badge: streak
-      ? `${streak}-day streak`
-      : bestStreak
-        ? `Best: ${bestStreak} days`
-        : 'No streak yet',
     totalMinutes,
     completedCount,
     usesMinutes,
     bars: entries.map((entry) => ({
       key: entry.date,
       day: entry.day,
-      hours: usesMinutes
+      label: usesMinutes
         ? formatCompactDuration(entry.minutes)
         : entry.completed > 0
           ? String(entry.completed)
           : '0',
       value: peak > 0 ? (usesMinutes ? entry.minutes : entry.completed) / peak : 0,
-      peak: peak > 0 && (usesMinutes ? entry.minutes : entry.completed) === peak,
+      // No "best day" when every day looks the same.
+      peak:
+        peak > 0 &&
+        !allEqual &&
+        (usesMinutes ? entry.minutes : entry.completed) === peak,
       detail: `${formatDateShort(entry.date)} · ${entry.completed} completed${
         entry.total > entry.completed ? ` of ${entry.total}` : ''
       } · ${
@@ -135,10 +134,10 @@ export function buildWeeklyChart(sessions = [], today = todayKey()) {
 }
 
 function levelFor(percent) {
-  if (percent >= 0.8) return 'On track';
+  if (percent >= 1) return 'Complete';
   if (percent >= 0.5) return 'In progress';
-  if (percent >= 0.25) return 'Building';
-  return 'Getting started';
+  if (percent > 0) return 'Just started';
+  return 'Not started';
 }
 
 const SUBJECT_ICONS = [
@@ -157,29 +156,38 @@ export function getSubjectIcon(subject) {
   return match?.[1] ?? 'book';
 }
 
-/** Groups planner sessions by subject and measures how many were completed. */
+const isAllCaps = (text) => text.length > 4 && text === text.toUpperCase();
+
+/** Groups planner sessions by subject (ignoring letter case) and measures completion. */
 export function buildSubjectProgress(sessions = []) {
   const groups = new Map();
 
   for (const session of sessions) {
-    const subject = String(session?.subject ?? '').trim() || 'General study';
-    const group = groups.get(subject) ?? { subject, total: 0, completed: 0, minutes: 0 };
+    const spelling = String(session?.subject ?? '').trim() || 'General study';
+    const key = spelling.toLocaleLowerCase();
+    const group = groups.get(key) ?? { total: 0, completed: 0, minutes: 0, spellings: new Map() };
     group.total += 1;
+    group.spellings.set(spelling, (group.spellings.get(spelling) ?? 0) + 1);
     if (session.done) {
       group.completed += 1;
       group.minutes += sessionDurationMinutes(session.startTime, session.endTime);
     }
-    groups.set(subject, group);
+    groups.set(key, group);
   }
 
   return [...groups.values()]
-    .map((group) => {
+    .map(({ spellings, ...group }) => {
+      // Show the most-used spelling; prefer one that is not shouting in ALL CAPS.
+      const [subject] = [...spellings.entries()].sort(
+        (a, b) => b[1] - a[1] || Number(isAllCaps(a[0])) - Number(isAllCaps(b[0])),
+      )[0];
       const percent = group.total > 0 ? group.completed / group.total : 0;
       return {
         ...group,
+        subject,
         percent,
         level: levelFor(percent),
-        icon: getSubjectIcon(group.subject),
+        icon: getSubjectIcon(subject),
       };
     })
     .sort((a, b) => {
@@ -190,11 +198,29 @@ export function buildSubjectProgress(sessions = []) {
     });
 }
 
+/** Count, average and best score across saved quiz attempts. */
+export function buildQuizStats(attempts = []) {
+  const scored = (Array.isArray(attempts) ? attempts : [])
+    .map((attempt) => {
+      const total = Number(attempt?.total) || 0;
+      const score = Number(attempt?.score) || 0;
+      return total > 0
+        ? { percent: Math.round((score / total) * 100), title: attempt.title || attempt.topic }
+        : null;
+    })
+    .filter(Boolean);
+  const count = scored.length;
+  const average = count ? Math.round(scored.reduce((sum, item) => sum + item.percent, 0) / count) : null;
+  const best = count ? scored.reduce((top, item) => (item.percent > top.percent ? item : top)) : null;
+  return { count, average, best };
+}
+
 /** Creates every value rendered by the Progress screen from real app data. */
 export function buildProgressData({
   sessions = [],
   notes = [],
   notesHasMore = false,
+  quizAttempts = [],
   today = todayKey(),
 } = {}) {
   const safeSessions = Array.isArray(sessions) ? sessions : [];
@@ -222,10 +248,31 @@ export function buildProgressData({
     streak,
     bestStreak,
     pendingSync: pendingSessions + pendingNotes,
+    quizStats: (() => {
+      const quiz = buildQuizStats(quizAttempts);
+      return [
+        {
+          key: 'quizzes',
+          label: 'Quizzes taken',
+          value: String(quiz.count),
+          sub: quiz.count ? `Average ${quiz.average}%` : 'Take your first quiz',
+          icon: 'help-circle',
+          tone: 'highlight',
+        },
+        {
+          key: 'best',
+          label: 'Best quiz score',
+          value: quiz.best ? `${quiz.best.percent}%` : '--',
+          sub: quiz.best ? quiz.best.title || 'Your top result' : 'No scores yet',
+          icon: 'trophy',
+          tone: 'ai',
+        },
+      ];
+    })(),
     stats: [
       {
         key: 'time',
-        label: 'STUDY TIME',
+        label: 'Study time',
         value: formatCompactDuration(studyMinutes),
         sub:
           weekMinutes > 0
@@ -238,7 +285,7 @@ export function buildProgressData({
       },
       {
         key: 'sessions',
-        label: 'SESSIONS DONE',
+        label: 'Sessions done',
         value: totalSessions > 0 ? `${completedSessions}/${totalSessions}` : '0',
         sub:
           totalSessions > 0
@@ -249,7 +296,7 @@ export function buildProgressData({
       },
       {
         key: 'materials',
-        label: 'MATERIALS',
+        label: 'Materials',
         value: materialsValue,
         sub: pendingNotes
           ? `${pendingNotes} syncing to the cloud`
@@ -263,7 +310,7 @@ export function buildProgressData({
       },
       {
         key: 'streak',
-        label: 'DAY STREAK',
+        label: 'Day streak',
         value: String(streak),
         sub:
           bestStreak > 0
