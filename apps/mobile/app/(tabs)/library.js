@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -33,6 +34,7 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { useAuthStore } from '../../src/stores/authStore';
+import { useBookmarksStore } from '../../src/stores/bookmarksStore';
 import {
   ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE_BYTES,
@@ -68,6 +70,7 @@ function toNoteCardShape(note) {
     course: note.subject || note.course || 'Study material',
     meta: `${fileType}${note.size ? ` • ${formatBytes(note.size)}` : ''}`,
     fileType: note.fileType,
+    thumbnailUrl: String(note.fileType || '').startsWith('image/') ? note.downloadUrl : undefined,
     badge: status,
     actions: [{ label: 'Study', icon: 'book' }],
   };
@@ -108,6 +111,10 @@ export default function LibraryScreen() {
   const [renameNoteId, setRenameNoteId] = useState(null);
   const [renameTitle, setRenameTitle] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const bookmarkIds = useBookmarksStore((state) => state.ids);
+  const loadBookmarks = useBookmarksStore((state) => state.load);
+  const toggleBookmark = useBookmarksStore((state) => state.toggle);
   const lastLoadErrorRef = useRef(null);
 
   const ownerUid = user?.uid;
@@ -115,7 +122,8 @@ export default function LibraryScreen() {
   // Load notes from cache + Firestore on mount.
   useEffect(() => {
     if (ownerUid) load(ownerUid);
-  }, [load, ownerUid]);
+    loadBookmarks(ownerUid);
+  }, [load, loadBookmarks, ownerUid]);
 
   // Upload errors are cleared from the store once their toast has gone.
   useAutoDismiss(uploadError, clearError, 5000);
@@ -134,16 +142,35 @@ export default function LibraryScreen() {
   }, [loadError, showToast]);
 
   // Render real stored notes, falling back to a welcome empty state.
-  const filters = getLibraryFilters(storeNotes);
-  const visibleNotes = filterAndSortNotes(storeNotes, searchQuery, activeCategory, sortBy).map(
-    toNoteCardShape,
-  );
+  const filters = getLibraryFilters(storeNotes, bookmarkIds);
+  const visibleNotes = filterAndSortNotes(
+    storeNotes,
+    searchQuery,
+    activeCategory,
+    sortBy,
+    bookmarkIds,
+  ).map(toNoteCardShape);
   const isInitialLoading = loadStatus === 'loading' && storeNotes.length === 0;
   const loadErrorVisible = Boolean(loadError);
   const selectedSort = SORT_OPTIONS.find((option) => option.key === sortBy) || SORT_OPTIONS[0];
   // Only the note list scrolls with the formats hint; the loading, error and
   // empty states fill the free space instead so they sit centered.
   const showingList = !isInitialLoading && !loadErrorVisible && visibleNotes.length > 0;
+
+  // A chip can disappear (e.g. after deleting the last note of that type).
+  useEffect(() => {
+    if (!filters.some((filter) => filter.key === activeCategory)) setActiveCategory('all');
+  }, [filters, activeCategory]);
+
+  const handleRefresh = useCallback(async () => {
+    if (!ownerUid) return;
+    setRefreshing(true);
+    try {
+      await load(ownerUid);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load, ownerUid]);
 
   const handleUpload = useCallback(
     async (rawFile) => {
@@ -604,6 +631,14 @@ export default function LibraryScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, !showingList && styles.contentGrow]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
         {loadErrorVisible && storeNotes.length > 0 ? (
           <View style={[styles.errorMessage, { backgroundColor: colors.dangerSoft }]}>
@@ -661,8 +696,14 @@ export default function LibraryScreen() {
                   onDelete={setDeleteTarget}
                   onRename={handleOpenRename}
                   onAction={handleStudyNote}
+                  bookmarked={bookmarkIds.includes(note.id)}
+                  onToggleBookmark={(card) => toggleBookmark(card.id)}
                 />
               ))}
+              {/* Keeps a lone last card at column width instead of stretching. */}
+              {viewMode === 'grid' && visibleNotes.length % 2 === 1 ? (
+                <View style={styles.gridSpacer} />
+              ) : null}
             </View>
             {hasMore ? (
               <Pressable
@@ -952,6 +993,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 12 },
   contentGrow: { flexGrow: 1 },
   list: { gap: 12 },
+  gridSpacer: { width: '48%' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   errorMessage: {
     flexDirection: 'row',

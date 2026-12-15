@@ -16,8 +16,9 @@ describe('libraryUtils', () => {
     expect(getNoteFileType(notes[0])).toBe('PDF');
     expect(getNoteFileType(notes[1])).toBe('TXT');
     expect(getNoteCategory(notes[2])).toBe('Biology');
-    expect(getLibraryFilters(notes)).toEqual([
+    expect(getLibraryFilters(notes, ['pdf'])).toEqual([
       { key: 'all', label: 'All', count: 3 },
+      { key: 'saved', label: 'Saved', count: 1 },
       { key: 'biology', label: 'Biology', count: 1 },
       { key: 'pdf', label: 'PDF', count: 1 },
       { key: 'txt', label: 'TXT', count: 1 },
@@ -32,5 +33,20 @@ describe('libraryUtils', () => {
       'pdf',
       'txt',
     ]);
+  });
+
+  it('hides category chips when every note shares one category', () => {
+    const photos = [
+      { id: 'a', title: 'A', fileType: 'image/jpeg' },
+      { id: 'b', title: 'B', fileType: 'image/jpeg' },
+    ];
+    expect(getLibraryFilters(photos).map((filter) => filter.key)).toEqual(['all', 'saved']);
+  });
+
+  it('filters saved notes and does not search by raw file type', () => {
+    expect(filterAndSortNotes(notes, '', 'saved', 'title', ['txt']).map((n) => n.id)).toEqual([
+      'txt',
+    ]);
+    expect(filterAndSortNotes(notes, 'image', 'all', 'title')).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../components/Text';
@@ -6,9 +7,18 @@ import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-export function NoteCard({ note, onDelete, onAction, onRename, compact = false }) {
+export function NoteCard({
+  note,
+  onDelete,
+  onAction,
+  onRename,
+  onToggleBookmark,
+  bookmarked = false,
+  compact = false,
+}) {
   const theme = useTheme();
   const { colors } = theme;
+  const [thumbFailed, setThumbFailed] = useState(false);
 
   const titleBlock = (
     <View style={styles.titleBlock}>
@@ -25,7 +35,17 @@ export function NoteCard({ note, onDelete, onAction, onRename, compact = false }
     <Card style={[styles.base, compact && styles.compactBase]}>
       <View style={[styles.head, compact && styles.compactHead]}>
         <View style={[styles.fileIcon, { backgroundColor: colors.surfaceAlt }]}>
-          <Ionicons name="document-text" size={20} color={colors.primary} />
+          {note.thumbnailUrl && !thumbFailed ? (
+            <Image
+              source={{ uri: note.thumbnailUrl }}
+              style={styles.thumb}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+              onError={() => setThumbFailed(true)}
+            />
+          ) : (
+            <Ionicons name="document-text" size={20} color={colors.primary} />
+          )}
         </View>
         {compact ? null : <View style={styles.flexTitle}>{titleBlock}</View>}
         <View style={[styles.headerActions, compact && styles.compactActions]}>
@@ -68,9 +88,23 @@ export function NoteCard({ note, onDelete, onAction, onRename, compact = false }
               </Text>
             </Pressable>
           ))}
-          <View style={[styles.bookmark, { backgroundColor: colors.surfaceAlt }]}>
-            <Ionicons name="bookmark-outline" size={14} color={colors.textBody} />
-          </View>
+          <Pressable
+            onPress={onToggleBookmark ? () => onToggleBookmark(note) : undefined}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={bookmarked ? `Remove ${note.title} from saved` : `Save ${note.title}`}
+            accessibilityState={{ selected: bookmarked }}
+            style={[
+              styles.bookmark,
+              { backgroundColor: bookmarked ? colors.primarySoft : colors.surfaceAlt },
+            ]}
+          >
+            <Ionicons
+              name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+              size={14}
+              color={bookmarked ? colors.primary : colors.textBody}
+            />
+          </Pressable>
         </View>
       </View>
     </Card>
@@ -92,7 +126,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  thumb: { width: 44, height: 44 },
   actions: { gap: 10 },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   actionPill: {
