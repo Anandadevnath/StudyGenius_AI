@@ -86,7 +86,7 @@ export default function SummaryScreen() {
         return `${existing}${existing ? '\n\n' : ''}${transcript}`.slice(0, SUMMARY_CONTENT_MAX);
       });
     },
-    [showToast],
+    [],
   );
   const onVoiceError = useCallback(
     ({ title: errorTitle, message }) => showToast({ tone: 'error', title: errorTitle, message, duration: 6000 }),

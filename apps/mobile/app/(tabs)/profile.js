@@ -28,9 +28,9 @@ import { useNotesStore } from '../../src/stores/notesStore';
 import { usePlannerStore, formatTime12 } from '../../src/stores/plannerStore';
 import { useProfileSettingsStore } from '../../src/stores/profileSettingsStore';
 import { sendPasswordReset } from '../../src/services/firebase/auth';
+import { pad2 } from '../../src/utils/format';
 
 const RESET_COOLDOWN_MS = 60000;
-const pad2 = (n) => String(n).padStart(2, '0');
 
 function SectionLabel({ children }) {
   const { colors } = useTheme();

@@ -5,10 +5,9 @@ import { View } from 'react-native';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 import { ToastProvider } from '../src/components/Toast';
 import { useAuthStore } from '../src/stores/authStore';
-import { useTheme } from '../src/theme/ThemeProvider';
 import { useNotesStore } from '../src/stores/notesStore';
 import { usePlannerStore } from '../src/stores/plannerStore';
 import { useAiStore } from '../src/stores/aiStore';

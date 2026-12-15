@@ -14,6 +14,7 @@ import { useAuthStore } from '../src/stores/authStore';
 import { formatTime12 } from '../src/stores/plannerStore';
 import { useProfileSettingsStore } from '../src/stores/profileSettingsStore';
 import { getScheduledReminders } from '../src/services/notifications/studyReminder';
+import { pad2 } from '../src/utils/format';
 
 export default function NotificationsScreen() {
   const { colors } = useTheme();
@@ -22,9 +23,7 @@ export default function NotificationsScreen() {
   const ownerUid = user?.uid;
   const reminderHour = useProfileSettingsStore((state) => state.reminderHour);
   const reminderMinute = useProfileSettingsStore((state) => state.reminderMinute);
-  const dailyTime = formatTime12(
-    `${String(reminderHour).padStart(2, '0')}:${String(reminderMinute).padStart(2, '0')}`,
-  );
+  const dailyTime = formatTime12(`${pad2(reminderHour)}:${pad2(reminderMinute)}`);
   const [reminders, setReminders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

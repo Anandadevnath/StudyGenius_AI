@@ -205,7 +205,7 @@ export default function PlannerScreen() {
       selectDate(draft.date);
       setFormVisible(false);
     },
-    [ownerUid, editing, addSession, updateSession, selectDate, showToast],
+    [ownerUid, editing, addSession, updateSession, selectDate],
   );
 
   const handleDuplicate = useCallback(

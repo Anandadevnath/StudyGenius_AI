@@ -98,7 +98,7 @@ export default function QuizScreen() {
     if (!note) return;
     preselectedRef.current = true;
     setSelectedFiles([noteToQuizFile(note)]);
-  }, [noteIdParam, library]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [noteIdParam, library]);
 
   const saveAttempt = useCallback(() => {
     if (!user?.uid) return;
