@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View, ScrollView, Pressable } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  View,
+  ScrollView,
+  Pressable,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -34,7 +41,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [touched, setTouched] = useState({});
   const [submitError, setSubmitError] = useState(null);
 
@@ -121,171 +128,195 @@ export default function LoginScreen() {
         <View style={styles.spacer} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Badge label="✦  Autonomous Learning Suite" tone="primary" />
-        <Text variant="display" color={colors.textHeading} style={styles.title}>
-          {isRegister ? 'Create account' : 'Welcome back'}
-        </Text>
-        <Text variant="body" color={colors.textBody}>
-          {isRegister
-            ? 'Set up your account to build AI summaries, quizzes, and your study schedule.'
-            : 'Sign in to continue to your AI summaries, quizzes, and study schedule.'}
-        </Text>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Badge icon="sparkles" label="AI study companion" tone="primary" />
+          <Text variant="display" color={colors.textHeading} style={styles.title}>
+            {isRegister ? 'Create account' : 'Welcome back'}
+          </Text>
+          <Text variant="body" color={colors.textBody}>
+            {isRegister
+              ? 'Set up your account to build AI summaries, quizzes, and your study schedule.'
+              : 'Sign in to continue to your AI summaries, quizzes, and study schedule.'}
+          </Text>
 
-        <SegmentedControl
-          value={mode}
-          onChange={switchMode}
-          options={[
-            { value: 'signin', label: 'Sign In' },
-            { value: 'register', label: 'Register' },
-          ]}
-          style={styles.segments}
-        />
-
-        {isRegister ? (
-          <Input
-            label="Full Name"
-            icon="person-outline"
-            value={name}
-            onChangeText={setName}
-            onBlur={() => setTouched((t) => ({ ...t, name: true }))}
-            placeholder="e.g. Alex Morgan"
-            autoCapitalize="words"
-            autoComplete="name"
-            error={showError('name')}
-            success={touched.name && !errors.name && Boolean(name)}
+          <SegmentedControl
+            value={mode}
+            onChange={switchMode}
+            options={[
+              { value: 'signin', label: 'Sign In' },
+              { value: 'register', label: 'Register' },
+            ]}
+            style={styles.segments}
           />
-        ) : null}
 
-        <Input
-          label="University Email"
-          icon="school-outline"
-          value={email}
-          onChangeText={setEmail}
-          onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-          placeholder="student@university.edu"
-          keyboardType="email-address"
-          autoComplete="email"
-          error={showError('email')}
-          success={touched.email && !errors.email && Boolean(email)}
-        />
+          {isRegister ? (
+            <Input
+              label="Full Name"
+              icon="person-outline"
+              value={name}
+              onChangeText={setName}
+              onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+              placeholder="e.g. Alex Morgan"
+              autoCapitalize="words"
+              autoComplete="name"
+              error={showError('name')}
+              success={touched.name && !errors.name && Boolean(name)}
+            />
+          ) : null}
 
-        <View>
-          <View style={styles.passwordRow}>
-            <Text variant="title" color={colors.textHeading}>
-              Password
-            </Text>
-            {!isRegister ? (
-              <Pressable onPress={() => router.push('/(auth)/forgot-password')}>
-                <Text variant="label" color={colors.primary}>
-                  Forgot password?
-                </Text>
-              </Pressable>
+          <Input
+            label="Email"
+            icon="school-outline"
+            value={email}
+            onChangeText={setEmail}
+            onBlur={() => setTouched((t) => ({ ...t, email: true }))}
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoComplete="email"
+            error={showError('email')}
+            success={touched.email && !errors.email && Boolean(email)}
+          />
+
+          <View>
+            <View style={styles.passwordRow}>
+              <Text variant="title" color={colors.textHeading}>
+                Password
+              </Text>
+              {!isRegister ? (
+                <Pressable
+                  onPress={() => router.push('/(auth)/forgot-password')}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                >
+                  <Text variant="label" color={colors.primary}>
+                    Forgot password?
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Input
+              icon="lock-closed-outline"
+              value={password}
+              onChangeText={setPassword}
+              onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+              placeholder={isRegister ? 'At least 8 characters' : '••••••••••••'}
+              secureTextEntry
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              error={showError('password')}
+            />
+            {isRegister && password ? (
+              <PasswordStrengthMeter score={strength.score} label={strength.label} />
+            ) : null}
+            {isRegister && !password ? (
+              <Text variant="labelSm" color={colors.textMuted} style={styles.hint}>
+                Use 8+ characters with upper and lower case letters.
+              </Text>
             ) : null}
           </View>
-          <Input
-            icon="lock-closed-outline"
-            value={password}
-            onChangeText={setPassword}
-            onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-            placeholder={isRegister ? 'At least 8 characters' : '••••••••••••'}
-            secureTextEntry
-            autoComplete={isRegister ? 'new-password' : 'current-password'}
-            error={showError('password')}
-          />
-          {isRegister && password ? (
-            <PasswordStrengthMeter score={strength.score} label={strength.label} />
-          ) : null}
-          {isRegister && !password ? (
-            <Text variant="labelSm" color={colors.textMuted} style={styles.hint}>
-              Use 8+ characters with upper and lower case letters.
-            </Text>
-          ) : null}
-        </View>
 
-        {isRegister ? (
-          <Input
-            label="Confirm Password"
-            icon="lock-closed-outline"
-            value={confirm}
-            onChangeText={setConfirm}
-            onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
-            placeholder="Re-enter your password"
-            secureTextEntry
-            autoComplete="new-password"
-            error={showError('confirm')}
-            success={touched.confirm && !errors.confirm && Boolean(confirm)}
-          />
-        ) : null}
+          {isRegister ? (
+            <Input
+              label="Confirm Password"
+              icon="lock-closed-outline"
+              value={confirm}
+              onChangeText={setConfirm}
+              onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
+              placeholder="Re-enter your password"
+              secureTextEntry
+              autoComplete="new-password"
+              error={showError('confirm')}
+              success={touched.confirm && !errors.confirm && Boolean(confirm)}
+            />
+          ) : null}
 
-        {isRegister ? (
-          <Pressable
-            style={styles.termsRow}
-            onPress={() => setAcceptedTerms((v) => !v)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: acceptedTerms }}
-          >
-            <View
-              style={[
-                styles.checkbox,
-                {
-                  backgroundColor: acceptedTerms ? colors.primary : colors.surface,
-                  borderColor: acceptedTerms ? colors.primary : colors.border,
-                },
-              ]}
+          {isRegister ? (
+            <Pressable
+              style={styles.termsRow}
+              onPress={() => setAcceptedTerms((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: acceptedTerms }}
             >
-              {acceptedTerms ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
-            </View>
-            <Text variant="bodySm" color={colors.textBody} style={styles.termsText}>
-              I agree to the StudyGenius{' '}
-              <Text variant="bodySm" color={colors.primary}>
-                Terms of Service
-              </Text>{' '}
-              and{' '}
-              <Text variant="bodySm" color={colors.primary}>
-                Privacy Policy
+              <View
+                style={[
+                  styles.checkbox,
+                  {
+                    backgroundColor: acceptedTerms ? colors.primary : colors.surface,
+                    borderColor: acceptedTerms ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                {acceptedTerms ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
+              </View>
+              <Text variant="bodySm" color={colors.textBody} style={styles.termsText}>
+                I agree to the StudyGenius{' '}
+                <Text
+                  variant="label"
+                  color={colors.primary}
+                  onPress={() => router.push('/legal/terms')}
+                  accessibilityRole="link"
+                >
+                  Terms of Service
+                </Text>{' '}
+                and{' '}
+                <Text
+                  variant="label"
+                  color={colors.primary}
+                  onPress={() => router.push('/legal/privacy')}
+                  accessibilityRole="link"
+                >
+                  Privacy Policy
+                </Text>
+                .
               </Text>
-              .
-            </Text>
-          </Pressable>
-        ) : null}
+            </Pressable>
+          ) : null}
 
-        {submitError ? (
-          <View style={[styles.errorBox, { backgroundColor: colors.dangerSoft }]}>
-            <Ionicons name="alert-circle" size={16} color={colors.danger} />
-            <Text variant="bodySm" color={colors.danger} style={styles.errorText}>
-              {submitError}
+          {submitError ? (
+            <View style={[styles.errorBox, { backgroundColor: colors.dangerSoft }]}>
+              <Ionicons name="alert-circle" size={16} color={colors.danger} />
+              <Text variant="bodySm" color={colors.danger} style={styles.errorText}>
+                {submitError}
+              </Text>
+            </View>
+          ) : null}
+
+          <Button
+            label={isRegister ? 'Create Account' : 'Sign In to StudyGenius'}
+            icon="flash"
+            loading={pending}
+            onPress={handleSubmit}
+          />
+
+          <View style={styles.switchRow}>
+            <Text variant="bodySm" color={colors.textMuted}>
+              {isRegister ? 'Already have an account? ' : 'New to StudyGenius? '}
             </Text>
+            <Pressable
+              onPress={() => switchMode(isRegister ? 'signin' : 'register')}
+              hitSlop={12}
+              accessibilityRole="button"
+            >
+              <Text variant="label" color={colors.primary}>
+                {isRegister ? 'Sign in' : 'Create one'}
+              </Text>
+            </Pressable>
           </View>
-        ) : null}
-
-        <Button
-          label={isRegister ? 'Create Account' : 'Sign In to StudyGenius'}
-          icon="flash"
-          loading={pending}
-          onPress={handleSubmit}
-        />
-
-        <View style={styles.switchRow}>
-          <Text variant="bodySm" color={colors.textMuted}>
-            {isRegister ? 'Already have an account? ' : 'New to StudyGenius? '}
-          </Text>
-          <Pressable onPress={() => switchMode(isRegister ? 'signin' : 'register')}>
-            <Text variant="label" color={colors.primary}>
-              {isRegister ? 'Sign in' : 'Create one'}
-            </Text>
-          </Pressable>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View, ScrollView } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -12,6 +12,7 @@ import { Screen } from '../../src/components/Screen';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { sendPasswordReset } from '../../src/services/firebase/auth';
 import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
+import { validateEmail } from '../../src/utils/validation';
 
 export default function ForgotPasswordScreen() {
   const theme = useTheme();
@@ -28,8 +29,9 @@ export default function ForgotPasswordScreen() {
 
   const handleSend = async () => {
     setError(null);
-    if (!email.trim()) {
-      setError('Enter your email address.');
+    const invalid = validateEmail(email);
+    if (invalid) {
+      setError(invalid);
       return;
     }
     setPending(true);
@@ -48,48 +50,56 @@ export default function ForgotPasswordScreen() {
       <View style={styles.header}>
         <IconButton name="arrow-back" onPress={() => router.back()} label="Go back" />
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Badge label="✦  Account Recovery" tone="primary" />
-        <Text variant="headlineLg" color={colors.textHeading}>
-          Reset password
-        </Text>
-        <Text variant="body" color={colors.textBody}>
-          Enter your university email and we will send a password reset link.
-        </Text>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Badge icon="key-outline" label="Account recovery" tone="primary" />
+          <Text variant="headlineLg" color={colors.textHeading}>
+            Reset password
+          </Text>
+          <Text variant="body" color={colors.textBody}>
+            Enter your account email and we will send a password reset link.
+          </Text>
 
-        {sent ? (
-          <View style={[styles.note, { backgroundColor: colors.successSoft }]}>
-            <Ionicons name="checkmark-circle" size={16} color={colors.success} />
-            <Text variant="bodySm" color={colors.success} style={styles.flex}>
-              If an account exists for {email}, a reset link is on the way.
-            </Text>
-          </View>
-        ) : null}
+          {sent ? (
+            <View style={[styles.note, { backgroundColor: colors.successSoft }]}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+              <Text variant="bodySm" color={colors.success} style={styles.flex}>
+                If an account exists for {email}, a reset link is on the way.
+              </Text>
+            </View>
+          ) : null}
 
-        {error ? (
-          <View style={[styles.note, { backgroundColor: colors.dangerSoft }]}>
-            <Ionicons name="alert-circle" size={16} color={colors.danger} />
-            <Text variant="bodySm" color={colors.danger} style={styles.flex}>
-              {error}
-            </Text>
-          </View>
-        ) : null}
+          {error ? (
+            <View style={[styles.note, { backgroundColor: colors.dangerSoft }]}>
+              <Ionicons name="alert-circle" size={16} color={colors.danger} />
+              <Text variant="bodySm" color={colors.danger} style={styles.flex}>
+                {error}
+              </Text>
+            </View>
+          ) : null}
 
-        <Input
-          label="University Email"
-          icon="school-outline"
-          value={email}
-          onChangeText={setEmail}
-          placeholder="student@university.edu"
-          keyboardType="email-address"
-        />
-        <Button
-          label="Send Reset Link"
-          icon="mail-outline"
-          loading={pending}
-          onPress={handleSend}
-        />
-      </ScrollView>
+          <Input
+            label="Email"
+            icon="school-outline"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoComplete="email"
+            returnKeyType="send"
+            onSubmitEditing={handleSend}
+          />
+          <Button
+            label={sent ? 'Send again' : 'Send reset link'}
+            icon="mail-outline"
+            loading={pending}
+            onPress={handleSend}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   );
 }

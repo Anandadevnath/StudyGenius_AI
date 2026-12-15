@@ -52,10 +52,11 @@ function useAuthRedirect() {
     }
 
     const inAuthGroup = segments[0] === '(auth)';
+    const onLegal = segments[0] === 'legal';
     const onWelcome = segments.length === 0;
     const isSignedIn = status === 'signedIn';
 
-    if (!isSignedIn && !inAuthGroup && !onWelcome) {
+    if (!isSignedIn && !inAuthGroup && !onWelcome && !onLegal) {
       router.replace('/(auth)/login');
     } else if (isSignedIn && inAuthGroup) {
       router.replace('/(tabs)');
@@ -138,6 +139,8 @@ export default function RootLayout() {
             <Stack.Screen name="summary/index" />
             <Stack.Screen name="quiz/index" />
             <Stack.Screen name="notifications" />
+            <Stack.Screen name="legal/terms" />
+            <Stack.Screen name="legal/privacy" />
           </Stack>
         </ToastProvider>
       </ThemeProvider>

@@ -34,7 +34,7 @@ export function CopilotCard({ onSummaryPress, onQuizPress }) {
 
   return (
     <View style={[styles.base, { backgroundColor: theme.colors.copilotFrom }]}>
-      <Badge label="✦ StudyGenius Copilot" tone="glass" style={styles.badge} />
+      <Badge icon="sparkles" label="StudyGenius Copilot" tone="glass" style={styles.badge} />
       <Text variant="headlineMd" color="#FFFFFF" style={styles.title}>
         What do you want to do?
       </Text>

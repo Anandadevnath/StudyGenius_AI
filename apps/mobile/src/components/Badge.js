@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from './Text';
 import { useTheme } from '../theme/ThemeProvider';
@@ -21,7 +22,7 @@ export function Badge({ label, tone = 'neutral', icon, style }) {
 
   return (
     <View style={[styles.base, { backgroundColor: map.bg, borderRadius: theme.radii.pill }, style]}>
-      {icon ? <Text variant="labelSm">{icon} </Text> : null}
+      {icon ? <Ionicons name={icon} size={12} color={map.fg} style={styles.icon} /> : null}
       <Text variant="labelSm" color={map.fg}>
         {label}
       </Text>
@@ -37,6 +38,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
+  icon: { marginRight: 5 },
 });
 
 export default Badge;

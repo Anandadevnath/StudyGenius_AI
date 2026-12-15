@@ -1,15 +1,11 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
   Pressable,
-  TextInput,
-  Modal,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,14 +13,16 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { Text } from '../../src/components/Text';
-import { Input } from '../../src/components/Input';
-import { Button } from '../../src/components/Button';
 import { Screen } from '../../src/components/Screen';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
-import { Card } from '../../src/components/Card';
 import { ConfirmDialog } from '../../src/components/ConfirmDialog';
-import { Chip } from '../../src/components/Chip';
 import { NoteCard } from '../../src/features/library/NoteCard';
+import { LibraryToolbar } from '../../src/features/library/LibraryToolbar';
+import { UploadOptionsSheet } from '../../src/features/library/UploadOptionsSheet';
+import { UploadNameModal } from '../../src/features/library/UploadNameModal';
+import { UploadProgressBanner } from '../../src/features/library/UploadProgressBanner';
+import { RenameModal } from '../../src/features/library/RenameModal';
+import { SortMenu } from '../../src/features/library/SortMenu';
 import {
   filterAndSortNotes,
   getLibraryFilters,
@@ -459,182 +457,21 @@ export default function LibraryScreen() {
     setActionSheetVisible(false);
   }, []);
 
-  const renderActionSheet = () => {
-    return (
-      <Modal
-        visible={actionSheetVisible}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={closeActionSheet}
-      >
-        <View style={styles.actionSheetOverlay}>
-          <Pressable
-            style={styles.actionSheetDismiss}
-            onPress={closeActionSheet}
-            accessibilityRole="button"
-            accessibilityLabel="Close upload options"
-          />
-          <View style={[styles.actionSheet, { backgroundColor: colors.surface }]}>
-            <View style={styles.actionSheetHandle} />
-            <View style={styles.actionSheetHeading}>
-              <Text variant="headlineSm" color={colors.textHeading}>
-                Add study material
-              </Text>
-              <Text variant="bodySm" color={colors.textMuted}>
-                Capture a page or choose an existing image.
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.actionOption,
-                {
-                  backgroundColor: colors.surfaceAlt,
-                  borderColor: colors.border,
-                  opacity: pressed ? 0.75 : 1,
-                },
-              ]}
-              onPress={() => {
-                closeActionSheet();
-                takePhoto();
-              }}
-            >
-              <View style={[styles.actionOptionIcon, { backgroundColor: colors.primarySoft }]}>
-                <Ionicons name="camera-outline" size={22} color={colors.primary} />
-              </View>
-              <View style={styles.actionOptionCopy}>
-                <Text variant="title" color={colors.textHeading}>
-                  Take a photo
-                </Text>
-                <Text variant="labelSm" color={colors.textMuted}>
-                  Capture a page with your camera
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.actionOption,
-                {
-                  backgroundColor: colors.surfaceAlt,
-                  borderColor: colors.border,
-                  opacity: pressed ? 0.75 : 1,
-                },
-              ]}
-              onPress={() => {
-                closeActionSheet();
-                pickImage('library');
-              }}
-            >
-              <View style={[styles.actionOptionIcon, { backgroundColor: colors.aiHighlightSoft }]}>
-                <Ionicons name="images-outline" size={22} color={colors.aiHighlight} />
-              </View>
-              <View style={styles.actionOptionCopy}>
-                <Text variant="title" color={colors.textHeading}>
-                  Choose from gallery
-                </Text>
-                <Text variant="labelSm" color={colors.textMuted}>
-                  Select an image already on your device
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.actionCancel, { opacity: pressed ? 0.65 : 1 }]}
-              onPress={closeActionSheet}
-              accessibilityRole="button"
-            >
-              <Text variant="title" color={colors.textMuted}>
-                Cancel
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-    );
-  };
-
   return (
     <Screen edges={['top']}>
       <View style={styles.headerWrap}>
         <ScreenHeader title="Notes Library" />
-        <View
-          style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <Ionicons name="search" size={18} color={colors.iconMuted} />
-          <TextInput
-            placeholder="Search your notes and uploaded files"
-            placeholderTextColor={colors.textMuted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
-            style={[
-              styles.searchInput,
-              { color: colors.textHeading, fontFamily: theme.fontFamilies.body },
-            ]}
-          />
-          {searchQuery ? (
-            <Pressable
-              onPress={() => setSearchQuery('')}
-              accessibilityRole="button"
-              accessibilityLabel="Clear search"
-            >
-              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-            </Pressable>
-          ) : null}
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filters}
-        >
-          {filters.map((s) => (
-            <Chip
-              key={s.key}
-              label={s.label}
-              count={s.count}
-              active={activeCategory === s.key}
-              onPress={() => setActiveCategory(s.key)}
-            />
-          ))}
-        </ScrollView>
-        <View style={styles.sortRow}>
-          <Pressable
-            style={[
-              styles.sortButton,
-              { borderColor: colors.border, backgroundColor: colors.surface },
-            ]}
-            onPress={() => setSortMenuVisible(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`Sort notes, currently ${selectedSort.label}`}
-          >
-            <Ionicons name="swap-vertical-outline" size={16} color={colors.textBody} />
-            <Text variant="labelSm" color={colors.textBody}>
-              {selectedSort.label}
-            </Text>
-            <Ionicons name="chevron-down" size={14} color={colors.textMuted} />
-          </Pressable>
-          <View style={styles.viewToggle}>
-            {['list', 'grid'].map((mode) => (
-              <Pressable
-                key={mode}
-                onPress={() => setViewMode(mode)}
-                accessibilityRole="button"
-                accessibilityLabel={`${mode} view`}
-                accessibilityState={{ selected: viewMode === mode }}
-                style={styles.viewButton}
-              >
-                <Ionicons
-                  name={mode === 'list' ? 'list' : 'grid-outline'}
-                  size={18}
-                  color={viewMode === mode ? colors.primary : colors.textMuted}
-                />
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        <LibraryToolbar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          filters={filters}
+          activeCategory={activeCategory}
+          onCategoryChange={setActiveCategory}
+          sortLabel={selectedSort.label}
+          onSortPress={() => setSortMenuVisible(true)}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+        />
       </View>
 
       <ScrollView
@@ -780,24 +617,7 @@ export default function LibraryScreen() {
 
       {/* Uploads run one at a time, so the progress card takes the button's place. */}
       {uploadStatus === 'uploading' ? (
-        <Card style={styles.progressBanner}>
-          <View style={styles.progressHeader}>
-            <Text variant="label" color={colors.textHeading}>
-              Uploading...
-            </Text>
-            <Text variant="label" color={colors.textMuted} style={styles.progressPercent}>
-              {uploadProgress}%
-            </Text>
-          </View>
-          <View style={[styles.progressBar, { backgroundColor: colors.surfaceAlt }]}>
-            <View
-              style={[
-                styles.progressFill,
-                { backgroundColor: colors.primary, width: `${uploadProgress}%` },
-              ]}
-            />
-          </View>
-        </Card>
+        <UploadProgressBanner progress={uploadProgress} />
       ) : (
         <View style={styles.fabWrap} pointerEvents="box-none">
           <Pressable
@@ -813,151 +633,42 @@ export default function LibraryScreen() {
         </View>
       )}
 
-      {renderActionSheet()}
+      <UploadOptionsSheet
+        visible={actionSheetVisible}
+        onClose={closeActionSheet}
+        onCamera={takePhoto}
+        onGallery={() => pickImage('library')}
+      />
 
-      <Modal
+      <UploadNameModal
         visible={uploadNameVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={closeUploadName}
-      >
-        <Pressable style={styles.renameBackdrop} onPress={closeUploadName}>
-          <KeyboardAvoidingView
-            style={styles.renameModalFrame}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            <Pressable
-              style={[styles.renameCard, { backgroundColor: colors.surface }]}
-              onPress={() => {}}
-            >
-              <Text variant="title" color={colors.textHeading} style={styles.renameTitle}>
-                Name your study material
-              </Text>
-              <Text variant="bodySm" color={colors.textMuted} style={styles.uploadFileInfo}>
-                Original file: {selectedUpload?.name || 'Selected file'}
-                {selectedUpload?.size ? ` · ${formatBytes(selectedUpload.size)}` : ''}
-              </Text>
-              <Input
-                label="File name"
-                icon="document-text-outline"
-                style={styles.renameInput}
-                value={uploadTitle}
-                onChangeText={setUploadTitle}
-                placeholder="e.g. Biology lecture notes"
-                autoCapitalize="sentences"
-                autoFocus
-                maxLength={100}
-                editable={!uploadSaving}
-                returnKeyType="done"
-                onSubmitEditing={saveUpload}
-              />
-              {uploadSaving ? (
-                <View style={styles.uploadProgressRow}>
-                  <ActivityIndicator size="small" color={colors.primary} />
-                  <Text variant="bodySm" color={colors.textMuted}>
-                    Uploading… {uploadProgress}%
-                  </Text>
-                </View>
-              ) : null}
-              <View style={styles.renameActions}>
-                <Button
-                  label="Cancel"
-                  variant="outline"
-                  fullWidth={false}
-                  style={styles.renameAction}
-                  disabled={uploadSaving}
-                  onPress={closeUploadName}
-                />
-                <Button
-                  label="Save & Upload"
-                  fullWidth={false}
-                  style={styles.renameAction}
-                  loading={uploadSaving}
-                  disabled={!uploadTitle.trim() || uploadSaving}
-                  onPress={saveUpload}
-                />
-              </View>
-            </Pressable>
-          </KeyboardAvoidingView>
-        </Pressable>
-      </Modal>
+        file={selectedUpload}
+        title={uploadTitle}
+        onTitleChange={setUploadTitle}
+        saving={uploadSaving}
+        progress={uploadProgress}
+        onSave={saveUpload}
+        onClose={closeUploadName}
+      />
 
-      <Modal
+      <SortMenu
         visible={sortMenuVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSortMenuVisible(false)}
-      >
-        <Pressable style={styles.renameBackdrop} onPress={() => setSortMenuVisible(false)}>
-          <View style={[styles.sortMenu, { backgroundColor: colors.surface }]}>
-            <Text variant="title" color={colors.textHeading} style={styles.renameTitle}>
-              Sort materials
-            </Text>
-            {SORT_OPTIONS.map((option) => (
-              <Pressable
-                key={option.key}
-                style={styles.sortOption}
-                onPress={() => {
-                  setSortBy(option.key);
-                  setSortMenuVisible(false);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: sortBy === option.key }}
-              >
-                <Text
-                  variant="body"
-                  color={sortBy === option.key ? colors.primary : colors.textBody}
-                >
-                  {option.label}
-                </Text>
-                {sortBy === option.key ? (
-                  <Ionicons name="checkmark" size={18} color={colors.primary} />
-                ) : null}
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+        options={SORT_OPTIONS}
+        value={sortBy}
+        onSelect={(key) => {
+          setSortBy(key);
+          setSortMenuVisible(false);
+        }}
+        onClose={() => setSortMenuVisible(false)}
+      />
 
-      <Modal
+      <RenameModal
         visible={renameModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRenameModalVisible(false)}
-      >
-        <Pressable style={styles.renameBackdrop} onPress={() => setRenameModalVisible(false)}>
-          <Pressable
-            style={[styles.renameCard, { backgroundColor: colors.surface }]}
-            onPress={() => {}}
-          >
-            <Text variant="title" color={colors.textHeading} style={styles.renameTitle}>
-              Rename note
-            </Text>
-            <Input
-              style={styles.renameInput}
-              value={renameTitle}
-              onChangeText={setRenameTitle}
-              placeholder="Enter a new name"
-              autoCapitalize="sentences"
-            />
-            <View style={styles.renameActions}>
-              <Button
-                label="Cancel"
-                variant="outline"
-                fullWidth={false}
-                style={styles.renameAction}
-                onPress={() => setRenameModalVisible(false)}
-              />
-              <Button
-                label="Save"
-                fullWidth={false}
-                style={styles.renameAction}
-                onPress={handleSaveRename}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        title={renameTitle}
+        onTitleChange={setRenameTitle}
+        onSave={handleSaveRename}
+        onClose={() => setRenameModalVisible(false)}
+      />
 
       <ConfirmDialog
         visible={Boolean(deleteTarget)}
@@ -976,29 +687,6 @@ export default function LibraryScreen() {
 
 const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: 16, gap: 12 },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 48,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  searchInput: { flex: 1, fontSize: 14 },
-  filters: { gap: 8, paddingRight: 8 },
-  sortRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sortButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-  },
-  viewToggle: { flexDirection: 'row', gap: 4 },
-  viewButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 96, gap: 12 },
   contentGrow: { flexGrow: 1 },
   list: { gap: 12 },
@@ -1033,13 +721,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  sortMenu: { width: '100%', maxWidth: 360, alignSelf: 'center', borderRadius: 14, padding: 16 },
-  sortOption: {
-    minHeight: 48,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
   fabWrap: { position: 'absolute', bottom: 16, left: 0, right: 0, alignItems: 'center' },
   fab: {
     flexDirection: 'row',
@@ -1049,56 +730,4 @@ const styles = StyleSheet.create({
     height: 54,
     borderRadius: 27,
   },
-  actionSheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(8, 15, 30, 0.5)' },
-  actionSheetDismiss: { ...StyleSheet.absoluteFillObject },
-  actionSheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 34,
-    gap: 12,
-    elevation: 16,
-  },
-  actionSheetHandle: { width: 38, height: 4, borderRadius: 2, backgroundColor: '#9AA4B2', alignSelf: 'center', marginBottom: 4 },
-  actionSheetHeading: { gap: 4, marginBottom: 4 },
-  actionOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 76,
-    padding: 12,
-    borderWidth: 1,
-    borderRadius: 18,
-  },
-  actionOptionIcon: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  actionOptionCopy: { flex: 1, gap: 3 },
-  actionCancel: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
-  renameBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  renameModalFrame: { width: '100%', alignItems: 'center' },
-  renameCard: {
-    width: '100%',
-    maxWidth: 340,
-    borderRadius: 22,
-    padding: 22,
-    alignItems: 'center',
-    gap: 14,
-  },
-  renameInput: { width: '100%' },
-  renameTitle: { textAlign: 'center', marginBottom: 4 },
-  uploadFileInfo: { textAlign: 'center', marginBottom: 8 },
-  uploadProgressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  renameActions: { flexDirection: 'row', gap: 12, width: '100%', marginTop: 4 },
-  renameAction: { flex: 1 },
-  progressBanner: { position: 'absolute', bottom: 16, left: 16, right: 16, gap: 10 },
-  progressHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  progressPercent: { fontVariant: ['tabular-nums'] },
-  progressBar: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 3 },
 });

@@ -547,6 +547,18 @@ export default function ProfileScreen() {
           onPress={() => setSignOutVisible(true)}
         />
 
+        <View style={styles.legalRow}>
+          <Text variant="labelSm" color={colors.primary} onPress={() => router.push('/legal/terms')} accessibilityRole="link">
+            Terms of Service
+          </Text>
+          <Text variant="labelSm" color={colors.textMuted}>
+            ·
+          </Text>
+          <Text variant="labelSm" color={colors.primary} onPress={() => router.push('/legal/privacy')} accessibilityRole="link">
+            Privacy Policy
+          </Text>
+        </View>
+
         <View style={styles.footer}>
           <Ionicons name="sparkles" size={16} color={colors.primary} />
           <Text variant="labelSm" color={colors.textMuted}>
@@ -666,6 +678,7 @@ const styles = StyleSheet.create({
   },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14 },
   libraryCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  legalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 6 },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
