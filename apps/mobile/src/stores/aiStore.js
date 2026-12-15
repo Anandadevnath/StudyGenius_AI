@@ -8,6 +8,7 @@ import {
   removeSummaryDeletion,
 } from '../services/database/cache';
 import { useAuthStore } from './authStore';
+import { readDeletionIds } from '../utils/deletionIntents';
 
 function makeSummaryId() {
   return `sum_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -22,10 +23,7 @@ function summaryKey(item) {
 const deletedSummaryIds = new Set();
 
 async function hydrateDeletionIntents(ownerUid) {
-  const ids =
-    (await Promise.resolve()
-      .then(() => getSummaryDeletions(ownerUid))
-      .catch(() => [])) ?? [];
+  const ids = await readDeletionIds(getSummaryDeletions, ownerUid);
   for (const summaryId of ids) {
     deletedSummaryIds.add(summaryId);
   }
@@ -34,10 +32,7 @@ async function hydrateDeletionIntents(ownerUid) {
 
 async function reconcileDeletions(ownerUid, remoteSummaries, hasMore) {
   const remoteIds = new Set(remoteSummaries.map(summaryKey));
-  const ids =
-    (await Promise.resolve()
-      .then(() => getSummaryDeletions(ownerUid))
-      .catch(() => [])) ?? [];
+  const ids = await readDeletionIds(getSummaryDeletions, ownerUid);
 
   for (const summaryId of ids) {
     try {

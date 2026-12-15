@@ -15,14 +15,13 @@ import {
   removePlannerDeletion,
 } from '../services/database/cache';
 import { toTimestampMillis } from '../utils/datetime';
-import { pluralize } from '../utils/format';
+import { pad2, pluralize } from '../utils/format';
+import { readDeletionIds } from '../utils/deletionIntents';
 import {
   cancelPlannerReminder,
   reconcilePlannerReminders,
   schedulePlannerReminder,
 } from '../services/notifications/studyReminder';
-
-const pad2 = (value) => String(value).padStart(2, '0');
 
 const SESSION_WRITE_TIMEOUT_MS = 6000;
 const syncingOwners = new Set();
@@ -38,10 +37,7 @@ let plannerLoadRequestId = 0;
 
 /** Loads persisted deletion intents into memory. */
 async function hydrateDeletionIntents(ownerUid) {
-  const ids =
-    (await Promise.resolve()
-      .then(() => getPlannerDeletions(ownerUid))
-      .catch(() => [])) ?? [];
+  const ids = await readDeletionIds(getPlannerDeletions, ownerUid);
   for (const sessionId of ids) {
     deletedSessionIds.add(sessionId);
   }
@@ -54,10 +50,7 @@ async function hydrateDeletionIntents(ownerUid) {
  */
 async function reconcileDeletions(ownerUid, remoteSessions) {
   const remoteIds = new Set(remoteSessions.map((session) => session.id));
-  const ids =
-    (await Promise.resolve()
-      .then(() => getPlannerDeletions(ownerUid))
-      .catch(() => [])) ?? [];
+  const ids = await readDeletionIds(getPlannerDeletions, ownerUid);
 
   for (const sessionId of ids) {
     try {
@@ -208,10 +201,6 @@ export function formatDateShort(key) {
     month: 'short',
     day: 'numeric',
   });
-}
-
-export function formatTime24(date) {
-  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
 export function formatTime12(hhmm) {

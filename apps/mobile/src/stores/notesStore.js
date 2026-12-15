@@ -14,6 +14,7 @@ import {
   clearUserCache,
 } from '../services/database/cache';
 import { toTimestampMillis } from '../utils/datetime';
+import { readDeletionIds } from '../utils/deletionIntents';
 import { fileNameForTitle } from '../services/firebase/fileValidation';
 
 function makeNoteId() {
@@ -48,10 +49,7 @@ const editedNoteTitles = new Map();
 
 /** Loads persisted note deletion intents into memory. */
 async function hydrateDeletionIntents(ownerUid) {
-  const ids =
-    (await Promise.resolve()
-      .then(() => getNoteDeletions(ownerUid))
-      .catch(() => [])) ?? [];
+  const ids = await readDeletionIds(getNoteDeletions, ownerUid);
   for (const noteId of ids) {
     deletedNoteIds.add(noteId);
   }
@@ -64,10 +62,7 @@ async function hydrateDeletionIntents(ownerUid) {
  */
 async function reconcileDeletions(ownerUid, remoteNotes, hasMore) {
   const remoteIds = new Set(remoteNotes.map(noteKey));
-  const ids =
-    (await Promise.resolve()
-      .then(() => getNoteDeletions(ownerUid))
-      .catch(() => [])) ?? [];
+  const ids = await readDeletionIds(getNoteDeletions, ownerUid);
 
   for (const noteId of ids) {
     try {
