@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../components/Text';
@@ -7,11 +8,33 @@ import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 import { formatTimeRange, sessionDurationMinutes, formatDuration } from '../../stores/plannerStore';
 
-export function SessionCard({ session, overdue = false, onToggleDone, onDelete, onToggleRemind }) {
+export function SessionCard({
+  session,
+  overdue = false,
+  onToggleDone,
+  onEdit,
+  onDuplicate,
+  onMoveToTomorrow,
+  onDelete,
+  onToggleRemind,
+}) {
   const theme = useTheme();
   const { colors } = theme;
 
   const isDone = Boolean(session.done);
+
+  // The timeline node pops when a session becomes done (not on first render).
+  const pop = useRef(new Animated.Value(1)).current;
+  const wasDone = useRef(isDone);
+  useEffect(() => {
+    if (isDone && !wasDone.current) {
+      Animated.sequence([
+        Animated.spring(pop, { toValue: 1.35, useNativeDriver: true, speed: 40, bounciness: 14 }),
+        Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 20 }),
+      ]).start();
+    }
+    wasDone.current = isDone;
+  }, [isDone, pop]);
   const statusTone = isDone ? 'success' : overdue ? 'danger' : 'primary';
   const statusLabel = isDone ? 'Completed' : overdue ? 'Missed' : 'Planned';
   const nodeColor = isDone ? colors.success : overdue ? colors.danger : colors.primary;
@@ -28,9 +51,12 @@ export function SessionCard({ session, overdue = false, onToggleDone, onDelete, 
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={isDone ? `Mark ${session.title} as not done` : `Mark ${session.title} as done`}
-          style={[styles.node, { backgroundColor: nodeColor }]}
         >
-          <Ionicons name={nodeIcon} size={14} color="#FFFFFF" />
+          <Animated.View
+            style={[styles.node, { backgroundColor: nodeColor, transform: [{ scale: pop }] }]}
+          >
+            <Ionicons name={nodeIcon} size={14} color="#FFFFFF" />
+          </Animated.View>
         </Pressable>
         <View
           style={[styles.line, { backgroundColor: isDone ? colors.successSoft : colors.border }]}
@@ -113,19 +139,39 @@ export function SessionCard({ session, overdue = false, onToggleDone, onDelete, 
             ) : null}
           </Pressable>
 
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation();
-              onDelete && onDelete(session.id);
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={`Delete ${session.title}`}
-            style={styles.iconButton}
-          >
-            <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
-          </Pressable>
+          <View style={styles.actions}>
+            {[
+              { icon: 'create-outline', label: 'Edit', onPress: onEdit },
+              { icon: 'copy-outline', label: 'Copy to tomorrow', onPress: onDuplicate },
+              { icon: 'trash-outline', label: 'Delete', onPress: onDelete },
+            ].map((action) => (
+              <Pressable
+                key={action.icon}
+                onPress={action.onPress}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`${action.label} ${session.title}`}
+                style={styles.iconButton}
+              >
+                <Ionicons name={action.icon} size={17} color={colors.textMuted} />
+              </Pressable>
+            ))}
+          </View>
         </View>
+
+        {overdue && !isDone && onMoveToTomorrow ? (
+          <Pressable
+            onPress={onMoveToTomorrow}
+            accessibilityRole="button"
+            accessibilityLabel={`Move ${session.title} to tomorrow`}
+            style={[styles.moveBtn, { backgroundColor: colors.dangerSoft }]}
+          >
+            <Ionicons name="arrow-forward-circle-outline" size={16} color={colors.danger} />
+            <Text variant="labelSm" color={colors.danger}>
+              Move to tomorrow
+            </Text>
+          </Pressable>
+        ) : null}
       </Card>
     </View>
   );
@@ -164,7 +210,16 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  iconButton: { padding: 6, marginLeft: 'auto' },
+  actions: { flexDirection: 'row', alignItems: 'center', marginLeft: 'auto' },
+  iconButton: { padding: 6 },
+  moveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
 });
 
 export default SessionCard;

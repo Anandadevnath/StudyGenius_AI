@@ -400,8 +400,6 @@ describe('planner selectors', () => {
   it('selectFocus computes percent complete for selected date', () => {
     const f = selectFocus(state);
     expect(f.percent).toBe(50);
-    expect(f.total).toBe(2);
-    expect(f.done).toBe(1);
     expect(f.percentLabel).toBe('50% Complete');
   });
 

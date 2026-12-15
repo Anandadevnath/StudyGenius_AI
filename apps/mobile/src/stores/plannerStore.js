@@ -636,19 +636,13 @@ export function selectFocus(state) {
     label: `${dayName} FOCUS`,
     percent,
     percentLabel: `${percent}% Complete`,
-    total,
-    done,
   };
 }
 
 export function selectLoad(state) {
   const { total, done, remaining, durationLabel } = selectDayStats(state);
-  const day = (parseDateKey(state.selectedDate) ?? new Date()).toLocaleDateString(undefined, {
-    weekday: 'short',
-  });
   const durationPart = durationLabel !== '0m' ? ` · ${durationLabel} planned` : '';
   return {
-    title: `Study Load • ${day}`,
     detail: `${pluralize(total, 'session')} · ${done} completed · ${remaining} remaining${durationPart}`,
   };
 }
