@@ -197,7 +197,7 @@ npm run format:check
 Run a single file or test:
 
 ```bash
-npm test --workspace apps/mobile -- __tests__/notesStore.test.js
+npm test --workspace apps/mobile -- __tests__/stores/notesStore.test.js
 npm test --workspace apps/backend -- tests/auth.test.js -t "header is absent"
 ```
 
@@ -216,9 +216,9 @@ apps/
       components/   Shared UI (Button, Card, Input, Toast, ...)
       features/     Screen building blocks: dashboard, library, planner, progress, quiz, summary
       stores/       Zustand stores (auth, notes, ai, quiz, planner, profile settings)
-      services/     api (backend calls), firebase, database (SQLite), notifications
+      services/     api (backend calls), firebase, database (SQLite cache + schema), notifications
       theme/        Design tokens and ThemeProvider
-    __tests__/      Jest tests
+    __tests__/      Jest tests, grouped like src: stores, services, features, utils, components
   backend/
     src/
       config/       Environment, Gemini, Firebase Admin

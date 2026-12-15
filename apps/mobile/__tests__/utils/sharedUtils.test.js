@@ -1,8 +1,8 @@
 import { renderHook } from '@testing-library/react-native';
 
-import { useAutoDismiss } from '../src/hooks/useAutoDismiss';
-import { toDate, toTimestampMillis } from '../src/utils/datetime';
-import { formatBytes, pluralize } from '../src/utils/format';
+import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
+import { toDate, toTimestampMillis } from '../../src/utils/datetime';
+import { formatBytes, pluralize } from '../../src/utils/format';
 
 describe('formatBytes', () => {
   it('formats bytes using binary units', () => {

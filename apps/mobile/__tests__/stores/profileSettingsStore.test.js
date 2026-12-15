@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { useProfileSettingsStore } from '../src/stores/profileSettingsStore';
+import { useProfileSettingsStore } from '../../src/stores/profileSettingsStore';
 
 jest.mock('@react-native-async-storage/async-storage', () => {
   const mock = require('@react-native-async-storage/async-storage/jest/async-storage-mock');
   return { __esModule: true, ...mock, default: mock };
 });
 
-jest.mock('../src/services/notifications/studyReminder', () => ({
+jest.mock('../../src/services/notifications/studyReminder', () => ({
   enableStudyReminder: jest.fn().mockResolvedValue('reminder-1'),
   disableStudyReminder: jest.fn().mockResolvedValue(),
 }));

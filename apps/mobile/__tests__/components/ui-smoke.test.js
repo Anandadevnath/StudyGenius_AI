@@ -1,17 +1,17 @@
-import { Button } from '../src/components/Button';
-import { Card } from '../src/components/Card';
-import { Input } from '../src/components/Input';
-import { Badge } from '../src/components/Badge';
-import { Chip } from '../src/components/Chip';
-import { IconButton } from '../src/components/IconButton';
-import { Text } from '../src/components/Text';
-import { Screen } from '../src/components/Screen';
-import { ProgressBar } from '../src/components/ProgressBar';
-import { SectionHeader } from '../src/components/SectionHeader';
-import { SegmentedControl } from '../src/components/SegmentedControl';
+import { Button } from '../../src/components/Button';
+import { Card } from '../../src/components/Card';
+import { Input } from '../../src/components/Input';
+import { Badge } from '../../src/components/Badge';
+import { Chip } from '../../src/components/Chip';
+import { IconButton } from '../../src/components/IconButton';
+import { Text } from '../../src/components/Text';
+import { Screen } from '../../src/components/Screen';
+import { ProgressBar } from '../../src/components/ProgressBar';
+import { SectionHeader } from '../../src/components/SectionHeader';
+import { SegmentedControl } from '../../src/components/SegmentedControl';
 
-import { palettes } from '../src/theme/colors';
-import { fontFamilies, spacing, touchTargets } from '../src/theme/typography';
+import { palettes } from '../../src/theme/colors';
+import { fontFamilies, spacing, touchTargets } from '../../src/theme/typography';
 
 describe('shared components', () => {
   it.each([

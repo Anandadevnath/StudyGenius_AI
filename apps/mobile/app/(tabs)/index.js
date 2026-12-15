@@ -22,7 +22,7 @@ import { StatStrip } from '../../src/features/dashboard/StatStrip';
 import { TodayPlanCard } from '../../src/features/dashboard/TodayPlanCard';
 import { FadeInView } from '../../src/components/FadeInView';
 import { RecentQuizCard } from '../../src/features/dashboard/RecentQuizCard';
-import { quickActions } from '../../src/features/dashboard/quickActions';
+import { quickActions } from '../../src/features/dashboard/quickActionItems';
 import { getDayStreak } from '../../src/features/progress/progressUtils';
 import { todayKey, usePlannerStore } from '../../src/stores/plannerStore';
 import { useTheme } from '../../src/theme/ThemeProvider';

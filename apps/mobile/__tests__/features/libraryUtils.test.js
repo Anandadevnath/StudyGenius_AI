@@ -3,7 +3,7 @@ import {
   getLibraryFilters,
   getNoteCategory,
   getNoteFileType,
-} from '../src/features/library/libraryUtils';
+} from '../../src/features/library/libraryUtils';
 
 const notes = [
   { id: 'pdf', title: 'Biology notes', fileType: 'application/pdf', size: 2048 },

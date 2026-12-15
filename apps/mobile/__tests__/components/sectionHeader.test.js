@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { SectionHeader } from '../src/components/SectionHeader';
+import { SectionHeader } from '../../src/components/SectionHeader';
 
 describe('SectionHeader', () => {
   it('renders the action as plain text when it has no press handler', () => {

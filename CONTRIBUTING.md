@@ -75,7 +75,7 @@ test(quiz): add scoring unit tests
 - **Backend**: Jest + supertest (`apps/backend/tests/`). Mock Firebase Admin.
 - **Mobile**: Jest + React Native Testing Library (`apps/mobile/__tests__/`). Mock Firebase modules and SQLite.
 - **Coverage**: Unit tests for business logic, validators, utils. At least 3 UI component tests.
-- **Single test file**: `npm test --workspace apps/mobile -- __tests__/notesStore.test.js`
+- **Single test file**: `npm test --workspace apps/mobile -- __tests__/stores/notesStore.test.js`
 
 ## 5. Pull Request Process
 

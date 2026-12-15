@@ -28,7 +28,7 @@ export function getFirebaseClientConfig() {
       'Firebase client configuration is incomplete.\n' +
         `Missing EXPO_PUBLIC_* variables: ${missing.join(', ')}\n` +
         'Create a .env file in mobile/ (copy mobile/.env.example) and fill in ' +
-        'the values from your Firebase project settings. See docs/setup/ and ' +
+        'the values from your Firebase project settings. See docs/firebase-setup.md and ' +
         'the root README "Firebase configuration" section.\n' +
         'These are public client values — never put private keys here.',
     );

@@ -1,19 +1,19 @@
-import { apiRequest } from '../src/services/api/client';
+import { apiRequest } from '../../src/services/api/client';
 import {
   validateSummaryInput,
   validateSummaryResponse,
   SUMMARY_CONTENT_MAX,
-} from '../src/services/api/summary';
-import { createSummary, listSummaries, deleteSummary } from '../src/services/firebase/summaries';
+} from '../../src/services/api/summary';
+import { createSummary, listSummaries, deleteSummary } from '../../src/services/firebase/summaries';
 import {
   addSummaryDeletion,
   getSummaryDeletions,
   removeSummaryDeletion,
-} from '../src/services/database/cache';
-import { useAuthStore } from '../src/stores/authStore';
-import { useAiStore } from '../src/stores/aiStore';
+} from '../../src/services/database/cache';
+import { useAuthStore } from '../../src/stores/authStore';
+import { useAiStore } from '../../src/stores/aiStore';
 
-jest.mock('../src/services/api/client', () => ({
+jest.mock('../../src/services/api/client', () => ({
   apiRequest: jest.fn(),
   ApiError: class ApiError extends Error {
     constructor(message, status, code) {
@@ -25,19 +25,19 @@ jest.mock('../src/services/api/client', () => ({
   },
 }));
 
-jest.mock('../src/services/firebase/summaries', () => ({
+jest.mock('../../src/services/firebase/summaries', () => ({
   createSummary: jest.fn(),
   listSummaries: jest.fn(),
   deleteSummary: jest.fn(),
 }));
 
-jest.mock('../src/stores/authStore', () => ({
+jest.mock('../../src/stores/authStore', () => ({
   useAuthStore: {
     getState: jest.fn(() => ({ user: { uid: 'user-1', email: 'a@b.com' } })),
   },
 }));
 
-jest.mock('../src/services/database/cache', () => ({
+jest.mock('../../src/services/database/cache', () => ({
   addSummaryDeletion: jest.fn().mockResolvedValue(),
   getSummaryDeletions: jest.fn().mockResolvedValue([]),
   removeSummaryDeletion: jest.fn().mockResolvedValue(),

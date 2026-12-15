@@ -21,7 +21,7 @@ npm run format:check     # Prettier
 Single test file or test name:
 
 ```bash
-npm test --workspace apps/mobile -- __tests__/notesStore.test.js
+npm test --workspace apps/mobile -- __tests__/stores/notesStore.test.js
 npm test --workspace apps/backend -- tests/auth.test.js -t "header is absent"
 ```
 

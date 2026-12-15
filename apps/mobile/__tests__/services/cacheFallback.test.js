@@ -10,7 +10,7 @@ import {
   getNoteDeletions,
   getPendingUploads,
   removePendingUpload,
-} from '../src/services/database/cache';
+} from '../../src/services/database/cache';
 
 jest.mock('expo-sqlite', () => {
   throw new Error("Cannot find native module 'ExpoSQLite'");

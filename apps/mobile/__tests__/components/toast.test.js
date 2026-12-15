@@ -1,12 +1,12 @@
 import { act, create } from 'react-test-renderer';
-import { ToastProvider, useToast } from '../src/components/Toast';
+import { ToastProvider, useToast } from '../../src/components/Toast';
 
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock('../src/theme/ThemeProvider', () => {
-  const { palettes } = require('../src/theme/colors');
+jest.mock('../../src/theme/ThemeProvider', () => {
+  const { palettes } = require('../../src/theme/colors');
   return {
     useTheme: () => ({
       scheme: 'light',
@@ -17,7 +17,7 @@ jest.mock('../src/theme/ThemeProvider', () => {
     }),
   };
 });
-jest.mock('../src/components/Text', () => {
+jest.mock('../../src/components/Text', () => {
   const { Text } = require('react-native');
   return { Text };
 });

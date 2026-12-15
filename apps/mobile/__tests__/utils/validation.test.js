@@ -4,7 +4,7 @@ import {
   validateName,
   validateConfirmPassword,
   passwordStrength,
-} from '../src/utils/validation';
+} from '../../src/utils/validation';
 
 describe('validateEmail', () => {
   it('accepts a valid email', () => {

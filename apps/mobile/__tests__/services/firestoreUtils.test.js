@@ -1,6 +1,6 @@
 import { getDocs } from 'firebase/firestore';
 
-import { listOwnedNewestFirst } from '../src/services/firebase/firestoreUtils';
+import { listOwnedNewestFirst } from '../../src/services/firebase/firestoreUtils';
 
 jest.mock('firebase/firestore', () => ({
   collection: jest.fn((_db, name) => ({ name })),
@@ -11,7 +11,7 @@ jest.mock('firebase/firestore', () => ({
   startAfter: jest.fn(),
   where: jest.fn(),
 }));
-jest.mock('../src/services/firebase/client', () => ({ getFirebaseFirestore: () => ({}) }));
+jest.mock('../../src/services/firebase/client', () => ({ getFirebaseFirestore: () => ({}) }));
 
 const snapshot = (ids) => ({ docs: ids.map((id) => ({ id, data: () => ({ createdAt: id }) })) });
 

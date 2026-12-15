@@ -6,10 +6,10 @@ import {
   onAuthStateChanged,
 } from 'firebase/auth';
 
-import { toAuthError, toAuthUser, sendPasswordReset } from '../src/services/firebase/auth';
-import { useAuthStore } from '../src/stores/authStore';
+import { toAuthError, toAuthUser, sendPasswordReset } from '../../src/services/firebase/auth';
+import { useAuthStore } from '../../src/stores/authStore';
 
-jest.mock('../src/services/firebase/client', () => ({
+jest.mock('../../src/services/firebase/client', () => ({
   getFirebaseAuth: jest.fn(() => ({ currentUser: null })),
 }));
 

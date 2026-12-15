@@ -1,11 +1,11 @@
-import { uploadNoteFile, deleteNoteFile } from '../src/services/firebase/storage';
+import { uploadNoteFile, deleteNoteFile } from '../../src/services/firebase/storage';
 import {
   createNote,
   listNotes,
   getNote,
   deleteNote,
   updateNote,
-} from '../src/services/firebase/notes';
+} from '../../src/services/firebase/notes';
 import {
   cacheNotes,
   getCachedNotes,
@@ -15,15 +15,15 @@ import {
   removeNoteDeletion,
   getPendingUploads,
   removePendingUpload,
-} from '../src/services/database/cache';
-import { useNotesStore } from '../src/stores/notesStore';
+} from '../../src/services/database/cache';
+import { useNotesStore } from '../../src/stores/notesStore';
 
-jest.mock('../src/services/firebase/storage', () => ({
+jest.mock('../../src/services/firebase/storage', () => ({
   uploadNoteFile: jest.fn(),
   deleteNoteFile: jest.fn(),
 }));
 
-jest.mock('../src/services/firebase/notes', () => ({
+jest.mock('../../src/services/firebase/notes', () => ({
   createNote: jest.fn(),
   listNotes: jest.fn(),
   getNote: jest.fn(),
@@ -31,7 +31,7 @@ jest.mock('../src/services/firebase/notes', () => ({
   updateNote: jest.fn(),
 }));
 
-jest.mock('../src/services/database/cache', () => ({
+jest.mock('../../src/services/database/cache', () => ({
   cacheNotes: jest.fn(),
   getCachedNotes: jest.fn(),
   addPendingUpload: jest.fn(),

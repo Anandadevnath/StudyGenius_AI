@@ -3,14 +3,14 @@ import {
   listPlannerSessions,
   updatePlannerSession,
   deletePlannerSession,
-} from '../src/services/firebase/planner';
+} from '../../src/services/firebase/planner';
 import {
   cachePlannerSessions,
   getCachedPlannerSessions,
   addPlannerDeletion,
   getPlannerDeletions,
   removePlannerDeletion,
-} from '../src/services/database/cache';
+} from '../../src/services/database/cache';
 import {
   usePlannerStore,
   selectFocus,
@@ -20,9 +20,9 @@ import {
   addDaysToKey,
   getWeekDays,
   formatTimeRange,
-} from '../src/stores/plannerStore';
+} from '../../src/stores/plannerStore';
 
-jest.mock('../src/services/firebase/planner', () => ({
+jest.mock('../../src/services/firebase/planner', () => ({
   createPlannerSession: jest.fn(),
   listPlannerSessions: jest.fn(),
   updatePlannerSession: jest.fn(),
@@ -30,7 +30,7 @@ jest.mock('../src/services/firebase/planner', () => ({
   makeSessionId: jest.fn(() => 's2'),
 }));
 
-jest.mock('../src/services/database/cache', () => ({
+jest.mock('../../src/services/database/cache', () => ({
   cachePlannerSessions: jest.fn().mockResolvedValue(),
   getCachedPlannerSessions: jest.fn().mockResolvedValue([]),
   addPlannerDeletion: jest.fn().mockResolvedValue(),
@@ -38,7 +38,7 @@ jest.mock('../src/services/database/cache', () => ({
   removePlannerDeletion: jest.fn().mockResolvedValue(),
 }));
 
-jest.mock('../src/services/notifications/studyReminder', () => ({
+jest.mock('../../src/services/notifications/studyReminder', () => ({
   cancelPlannerReminder: jest.fn().mockResolvedValue(),
   reconcilePlannerReminders: jest.fn().mockResolvedValue(),
   schedulePlannerReminder: jest.fn().mockResolvedValue('reminder-1'),
@@ -65,7 +65,7 @@ beforeEach(() => {
   usePlannerStore.getState().reset();
 });
 
-const { schedulePlannerReminder } = require('../src/services/notifications/studyReminder');
+const { schedulePlannerReminder } = require('../../src/services/notifications/studyReminder');
 
 describe('plannerStore', () => {
   it('toggleSession updates the UI before a slow reminder finishes', async () => {

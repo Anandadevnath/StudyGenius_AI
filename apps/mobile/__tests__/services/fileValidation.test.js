@@ -5,7 +5,7 @@ import {
   buildNoteStoragePath,
   fileNameForTitle,
   MAX_FILE_SIZE_BYTES,
-} from '../src/services/firebase/fileValidation';
+} from '../../src/services/firebase/fileValidation';
 
 describe('validateNoteFile', () => {
   it('accepts an allowed file within the size limit', () => {

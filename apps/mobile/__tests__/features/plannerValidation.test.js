@@ -8,7 +8,7 @@ import {
   validateDateKey,
   validateSessionDraft,
   validateTimeRange,
-} from '../src/stores/plannerStore';
+} from '../../src/stores/plannerStore';
 
 describe('planner validation helpers', () => {
   describe('date validation', () => {

@@ -1,10 +1,10 @@
 /* eslint-disable import/first */
-jest.mock('../src/services/api/client', () => ({
+jest.mock('../../src/services/api/client', () => ({
   apiRequest: jest.fn(),
 }));
 
-import { apiRequest } from '../src/services/api/client';
-import { generateStudyPlan, validateStudyPlanResponse } from '../src/services/api/studyPlan';
+import { apiRequest } from '../../src/services/api/client';
+import { generateStudyPlan, validateStudyPlanResponse } from '../../src/services/api/studyPlan';
 
 const request = {
   topics: ['Cell structure', 'Genetics'],

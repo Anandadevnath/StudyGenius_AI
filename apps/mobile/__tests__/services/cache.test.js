@@ -18,7 +18,7 @@ import {
   removePendingUpload,
   clearUserCache,
   clearAllCache,
-} from '../src/services/database/cache';
+} from '../../src/services/database/cache';
 
 function makeFakeDb() {
   return {

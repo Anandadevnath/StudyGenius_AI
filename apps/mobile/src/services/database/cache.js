@@ -1,6 +1,6 @@
 import { isRunningInExpoGo } from 'expo';
 
-import { SCHEMA_STATEMENTS } from '../../database/schema';
+import { SCHEMA_STATEMENTS } from './schema';
 import { toDate } from '../../utils/datetime';
 
 let dbPromise = null;

@@ -1,17 +1,17 @@
 /* eslint-disable import/first */
-jest.mock('../src/services/api/quiz', () => ({
+jest.mock('../../src/services/api/quiz', () => ({
   generateQuiz: jest.fn(),
 }));
-jest.mock('../src/services/quizAttempts', () => ({
+jest.mock('../../src/services/quizAttempts', () => ({
   saveQuizAttempt: jest.fn(),
 }));
-jest.mock('../src/services/firebase/quizAttempts', () => ({
+jest.mock('../../src/services/firebase/quizAttempts', () => ({
   makeQuizAttemptId: jest.fn(() => 'attempt-fixed'),
 }));
 
-import * as quizApi from '../src/services/api/quiz';
-import { saveQuizAttempt } from '../src/services/quizAttempts';
-import { useQuizStore } from '../src/stores/quizStore';
+import * as quizApi from '../../src/services/api/quiz';
+import { saveQuizAttempt } from '../../src/services/quizAttempts';
+import { useQuizStore } from '../../src/stores/quizStore';
 
 const quiz = {
   title: 'Cell Biology',
