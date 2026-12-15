@@ -133,7 +133,7 @@ export function StudyPlanGeneratorModal({ visible, onClose, onSave }) {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close study plan generator" />
         <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
           <View style={styles.header}>
@@ -172,7 +172,7 @@ export function StudyPlanGeneratorModal({ visible, onClose, onSave }) {
               onPress={() => setPickingDate(true)}
               accessibilityRole="button"
               accessibilityLabel="Choose exam date"
-              style={[styles.dateField, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              style={[styles.examDateField, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
               <Ionicons name="calendar-outline" size={20} color={colors.iconMuted} />
               <Text variant="body" color={examDate ? colors.textHeading : colors.textMuted}>
@@ -288,7 +288,7 @@ function parseDateKey(key) {
 
 const styles = StyleSheet.create({
   dateLabel: { marginBottom: 8 },
-  dateField: {
+  examDateField: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

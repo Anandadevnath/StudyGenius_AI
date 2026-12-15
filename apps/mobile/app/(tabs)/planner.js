@@ -22,6 +22,12 @@ import { WeekStrip } from '../../src/features/planner/WeekStrip';
 import { SessionCard } from '../../src/features/planner/SessionCard';
 import { AddSessionModal } from '../../src/features/planner/AddSessionModal';
 import { FadeInView } from '../../src/components/FadeInView';
+import { StatStrip } from '../../src/features/dashboard/StatStrip';
+import {
+  completedMinutes,
+  formatCompactDuration,
+  getDayStreak,
+} from '../../src/features/progress/progressUtils';
 import { StudyPlanGeneratorModal } from '../../src/features/planner/StudyPlanGeneratorModal';
 import {
   usePlannerStore,
@@ -127,6 +133,18 @@ export default function PlannerScreen() {
       }, {}),
     [sessions],
   );
+
+  const weekStats = useMemo(() => {
+    const keys = new Set(week.map((d) => d.key));
+    const inWeek = sessions.filter((session) => keys.has(session.date));
+    const doneInWeek = inWeek.filter((session) => session.done);
+    return {
+      done: doneInWeek.length,
+      total: inWeek.length,
+      minutes: completedMinutes(doneInWeek),
+      streak: getDayStreak(sessions, today),
+    };
+  }, [sessions, week, today]);
 
   useEffect(() => {
     if (ownerUid) {
@@ -347,85 +365,118 @@ export default function PlannerScreen() {
       >
         <ScreenHeader title="Study Planner" />
 
-        <WeekStrip
-          days={week}
-          activeKey={selectedDate}
-          todayKey={today}
-          sessionCounts={sessionCounts}
-          onSelectDay={handleSelectDay}
-          onSelectToday={handleSelectToday}
-          onChangeWeek={handleChangeWeek}
-        />
-
-        <View style={[styles.hero, { backgroundColor: colors.copilotFrom }]}>
-          <View style={styles.heroHead}>
-            <View style={styles.heroEyebrow}>
-              <Ionicons name="sparkles" size={14} color="rgba(255,255,255,0.85)" />
-              <Text variant="labelSm" color="rgba(255,255,255,0.85)" style={styles.uppercase}>
-                {focus.label}
-              </Text>
-            </View>
-            {day.total > 0 ? <Badge label={focus.percentLabel} tone="glass" /> : null}
-          </View>
-
-          <Text variant="headlineMd" color="#FFFFFF" style={styles.heroTitle}>
-            {day.total === 0
-              ? 'A clear day to plan'
-              : day.remaining === 0
-                ? 'All sessions complete'
-                : `${day.remaining} session${day.remaining === 1 ? '' : 's'} left`}
-          </Text>
-          <Text variant="bodySm" color="rgba(255,255,255,0.82)">
-            {day.total === 0 ? 'Add a session and make this day count.' : loadInfo.detail}
-          </Text>
-          {nextUp ? (
-            <View style={styles.nextUp}>
-              <Ionicons name="time-outline" size={14} color="#FFFFFF" />
-              <Text variant="labelSm" color="#FFFFFF" numberOfLines={1} style={styles.flex}>
-                {`${nextUp.label} · ${nextUp.title}`}
-              </Text>
-            </View>
-          ) : null}
-
-          <ProgressBar
-            progress={focus.percent / 100}
-            color={colors.aiAccent}
-            trackColor="rgba(255,255,255,0.22)"
-            height={7}
-            style={styles.heroProgress}
+        <FadeInView delay={40}>
+          <WeekStrip
+            days={week}
+            activeKey={selectedDate}
+            todayKey={today}
+            sessionCounts={sessionCounts}
+            onSelectDay={handleSelectDay}
+            onSelectToday={handleSelectToday}
+            onChangeWeek={handleChangeWeek}
           />
+        </FadeInView>
 
-          <View style={styles.heroStats}>
-            <View style={styles.heroStat}>
-              <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
-                Planned
-              </Text>
-              <Text variant="title" color="#FFFFFF">
-                {day.total}
-              </Text>
+        <FadeInView delay={100}>
+          <View style={[styles.hero, { backgroundColor: colors.copilotFrom }]}>
+            <View style={styles.heroHead}>
+              <View style={styles.heroEyebrow}>
+                <Ionicons name="sparkles" size={14} color="rgba(255,255,255,0.85)" />
+                <Text variant="labelSm" color="rgba(255,255,255,0.85)" style={styles.uppercase}>
+                  {focus.label}
+                </Text>
+              </View>
+              {day.total > 0 ? <Badge label={focus.percentLabel} tone="glass" /> : null}
             </View>
-            <View style={[styles.heroDivider, { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
-            <View style={styles.heroStat}>
-              <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
-                Done
-              </Text>
-              <Text variant="title" color="#FFFFFF">
-                {day.done}
-              </Text>
-            </View>
-            <View style={[styles.heroDivider, { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
-            <View style={styles.heroStat}>
-              <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
-                Study time
-              </Text>
-              <Text variant="title" color="#FFFFFF">
-                {day.durationLabel}
-              </Text>
+
+            <Text variant="headlineMd" color="#FFFFFF" style={styles.heroTitle}>
+              {day.total === 0
+                ? 'A clear day to plan'
+                : day.remaining === 0
+                  ? 'All sessions complete'
+                  : `${day.remaining} session${day.remaining === 1 ? '' : 's'} left`}
+            </Text>
+            <Text variant="bodySm" color="rgba(255,255,255,0.82)">
+              {day.total === 0 ? 'Add a session and make this day count.' : loadInfo.detail}
+            </Text>
+            {nextUp ? (
+              <View style={styles.nextUp}>
+                <Ionicons name="time-outline" size={14} color="#FFFFFF" />
+                <Text variant="labelSm" color="#FFFFFF" numberOfLines={1} style={styles.flex}>
+                  {`${nextUp.label} · ${nextUp.title}`}
+                </Text>
+              </View>
+            ) : null}
+
+            <ProgressBar
+              progress={focus.percent / 100}
+              color={colors.aiAccent}
+              trackColor="rgba(255,255,255,0.22)"
+              height={7}
+              style={styles.heroProgress}
+            />
+
+            <View style={styles.heroStats}>
+              <View style={styles.heroStat}>
+                <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
+                  Planned
+                </Text>
+                <Text variant="title" color="#FFFFFF">
+                  {day.total}
+                </Text>
+              </View>
+              <View style={[styles.heroDivider, { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
+              <View style={styles.heroStat}>
+                <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
+                  Done
+                </Text>
+                <Text variant="title" color="#FFFFFF">
+                  {day.done}
+                </Text>
+              </View>
+              <View style={[styles.heroDivider, { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
+              <View style={styles.heroStat}>
+                <Text variant="labelXs" color="rgba(255,255,255,0.68)" style={styles.uppercase}>
+                  Study time
+                </Text>
+                <Text variant="title" color="#FFFFFF">
+                  {day.durationLabel}
+                </Text>
+              </View>
             </View>
           </View>
-        </View>
+        </FadeInView>
+
+        <FadeInView delay={160}>
+          <StatStrip
+            stats={[
+              {
+                key: 'week-done',
+                icon: 'checkmark-done-outline',
+                label: 'Done this week',
+                value: `${weekStats.done}/${weekStats.total}`,
+                tone: 'ai',
+              },
+              {
+                key: 'week-time',
+                icon: 'time-outline',
+                label: 'Studied',
+                value: formatCompactDuration(weekStats.minutes),
+                tone: 'primary',
+              },
+              {
+                key: 'week-streak',
+                icon: 'flame-outline',
+                label: 'Day streak',
+                value: String(weekStats.streak),
+                tone: 'highlight',
+              },
+            ]}
+          />
+        </FadeInView>
 
         <SectionHeader
+          icon="calendar-outline"
           eyebrow={formatDateLong(selectedDate)}
           title="Scheduled Sessions"
         />
@@ -538,7 +589,7 @@ export default function PlannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingBottom: 100, gap: 16 },
+  content: { paddingHorizontal: 16, paddingBottom: 80, gap: 16 },
   fab: {
     position: 'absolute',
     right: 20,
