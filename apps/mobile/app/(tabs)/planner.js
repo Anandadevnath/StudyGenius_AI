@@ -1,9 +1,11 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   View,
@@ -18,6 +20,7 @@ import { Screen } from '../../src/components/Screen';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { SectionHeader } from '../../src/components/SectionHeader';
 import { Badge } from '../../src/components/Badge';
+import { ConfirmDialog } from '../../src/components/ConfirmDialog';
 import { ProgressBar } from '../../src/components/ProgressBar';
 import { WeekStrip } from '../../src/features/planner/WeekStrip';
 import { SessionCard } from '../../src/features/planner/SessionCard';
@@ -42,6 +45,15 @@ import { useToast } from '../../src/components/Toast';
 import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
 import { ensureNotificationPermission } from '../../src/services/notifications/studyReminder';
 
+/** A session is missed when it is not done and its end (or start) time has passed. */
+function isOverdue(session, today, nowMinutes) {
+  if (session.done || !session.date) return false;
+  if (session.date < today) return true;
+  if (session.date > today) return false;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(session.endTime || session.startTime || '');
+  return match ? Number(match[1]) * 60 + Number(match[2]) < nowMinutes : false;
+}
+
 export default function PlannerScreen() {
   const theme = useTheme();
   const { colors } = theme;
@@ -49,6 +61,7 @@ export default function PlannerScreen() {
   const { user } = useAuthStore();
   const sessions = usePlannerStore((state) => state.sessions);
   const error = usePlannerStore((state) => state.error);
+  const status = usePlannerStore((state) => state.status);
   const clearError = usePlannerStore((state) => state.clearError);
   const load = usePlannerStore((state) => state.load);
   const selectDate = usePlannerStore((state) => state.selectDate);
@@ -58,8 +71,19 @@ export default function PlannerScreen() {
   const removeSession = usePlannerStore((state) => state.removeSession);
   const updateSession = usePlannerStore((state) => state.updateSession);
 
-  const ownerUid = user?.uid ?? 'demo-user';
-  const today = todayKey();
+  const ownerUid = user?.uid;
+
+  // Re-check every minute so "today" and missed sessions stay correct when the
+  // screen is left open past midnight.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const today = useMemo(() => todayKey(), [now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const [refreshing, setRefreshing] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const focus = selectFocus({ sessions, selectedDate });
   const loadInfo = selectLoad({ sessions, selectedDate });
@@ -82,6 +106,16 @@ export default function PlannerScreen() {
   useEffect(() => {
     if (ownerUid) {
       load(ownerUid);
+    }
+  }, [load, ownerUid]);
+
+  const handleRefresh = useCallback(async () => {
+    if (!ownerUid) return;
+    setRefreshing(true);
+    try {
+      await load(ownerUid);
+    } finally {
+      setRefreshing(false);
     }
   }, [load, ownerUid]);
 
@@ -152,6 +186,10 @@ export default function PlannerScreen() {
 
   const handleAddSession = async () => {
     if (saving) return;
+    if (!ownerUid) {
+      showToast({ tone: 'error', title: 'Sign in required', message: 'Sign in to save sessions.' });
+      return;
+    }
 
     const title = formTitle.trim();
     const validation = validateSessionDraft({
@@ -253,20 +291,35 @@ export default function PlannerScreen() {
     [ownerUid, updateSession, showToast],
   );
 
-  const handleSaveSuggestedSessions = useCallback(async (suggestedSessions) => {
-    if (!user?.uid) throw new Error('Sign in to save your study plan.');
-    const savedSessions = [];
-    for (const session of suggestedSessions) {
-      await addSession({ ownerUid: user.uid, session });
-      savedSessions.push(session);
-    }
-    if (savedSessions[0]?.date) selectDate(savedSessions[0].date);
-    showToast({
-      tone: 'success',
-      title: 'Study plan saved',
-      message: `${savedSessions.length} editable sessions were added to your planner.`,
-    });
-  }, [user, addSession, selectDate, showToast]);
+  const handleSaveSuggestedSessions = useCallback(
+    async (suggestedSessions) => {
+      if (!ownerUid) throw new Error('Sign in to save your study plan.');
+      const savedIds = [];
+      try {
+        for (const session of suggestedSessions) {
+          const saved = await addSession({ ownerUid, session });
+          savedIds.push(saved.id);
+        }
+      } catch (err) {
+        // All or nothing: remove what was added so no half plan is left behind.
+        await Promise.all(
+          savedIds.map((sessionId) => removeSession({ sessionId, ownerUid }).catch(() => {})),
+        );
+        throw err;
+      }
+      const firstDate = suggestedSessions
+        .map((session) => session.date)
+        .filter(Boolean)
+        .sort()[0];
+      if (firstDate) selectDate(firstDate);
+      showToast({
+        tone: 'success',
+        title: 'Study plan saved',
+        message: `${suggestedSessions.length} editable sessions were added to your planner.`,
+      });
+    },
+    [ownerUid, addSession, removeSession, selectDate, showToast],
+  );
 
   const handleSelectDay = useCallback(
     (key) => {
@@ -537,7 +590,18 @@ export default function PlannerScreen() {
 
   return (
     <Screen edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
         <ScreenHeader title="Study Planner" />
 
         <WeekStrip
@@ -623,10 +687,15 @@ export default function PlannerScreen() {
               key={session.id}
               session={session}
               onToggleDone={() => handleToggleDone(session.id)}
-              onDelete={() => handleDelete(session.id)}
+              overdue={isOverdue(session, today, nowMinutes)}
+              onDelete={() => setDeleteTarget(session)}
               onToggleRemind={() => handleToggleRemind(session.id, session.remind)}
             />
           ))
+        ) : status === 'loading' && sessions.length === 0 ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator color={colors.primary} />
+          </View>
         ) : (
           <Card padded={false} style={styles.emptyCard}>
             <View style={[styles.emptyIcon, { backgroundColor: colors.primarySoft }]}>
@@ -671,14 +740,21 @@ export default function PlannerScreen() {
         onSave={handleSaveSuggestedSessions}
       />
 
-      {error && (
-        <View style={[styles.errorBanner, { backgroundColor: colors.dangerSoft }]}>
-          <Ionicons name="warning-outline" size={16} color={colors.danger} />
-          <Text variant="labelSm" color={colors.danger} style={styles.errorText}>
-            {error}
-          </Text>
-        </View>
-      )}
+      <ConfirmDialog
+        visible={Boolean(deleteTarget)}
+        tone="danger"
+        icon="trash"
+        title="Delete this session?"
+        message={deleteTarget ? `"${deleteTarget.title}" will be removed from your planner.` : ''}
+        confirmLabel="Delete"
+        cancelLabel="Keep"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          const target = deleteTarget;
+          setDeleteTarget(null);
+          if (target) handleDelete(target.id);
+        }}
+      />
     </Screen>
   );
 }
@@ -731,15 +807,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptySub: { textAlign: 'center', maxWidth: 260 },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 12,
-    marginHorizontal: 16,
-  },
-  errorText: { flex: 1 },
+  loadingWrap: { alignItems: 'center', paddingVertical: 40 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',

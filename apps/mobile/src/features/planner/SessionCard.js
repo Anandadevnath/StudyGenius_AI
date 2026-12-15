@@ -7,15 +7,15 @@ import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 import { formatTimeRange, sessionDurationMinutes, formatDuration } from '../../stores/plannerStore';
 
-export function SessionCard({ session, onToggleDone, onDelete, onToggleRemind }) {
+export function SessionCard({ session, overdue = false, onToggleDone, onDelete, onToggleRemind }) {
   const theme = useTheme();
   const { colors } = theme;
 
   const isDone = Boolean(session.done);
-  const statusTone = isDone ? 'success' : 'primary';
-  const statusLabel = isDone ? 'Completed' : 'Planned';
-  const nodeColor = isDone ? colors.success : colors.primary;
-  const nodeIcon = isDone ? 'checkmark' : 'play';
+  const statusTone = isDone ? 'success' : overdue ? 'danger' : 'primary';
+  const statusLabel = isDone ? 'Completed' : overdue ? 'Missed' : 'Planned';
+  const nodeColor = isDone ? colors.success : overdue ? colors.danger : colors.primary;
+  const nodeIcon = isDone ? 'checkmark' : overdue ? 'alert' : 'play';
   const timeLabel =
     formatTimeRange(session.startTime, session.endTime) || session.time || 'Any time';
   const duration = formatDuration(sessionDurationMinutes(session.startTime, session.endTime));
@@ -23,9 +23,15 @@ export function SessionCard({ session, onToggleDone, onDelete, onToggleRemind })
   return (
     <View style={styles.row}>
       <View style={styles.timeline}>
-        <View style={[styles.node, { backgroundColor: nodeColor }]}>
+        <Pressable
+          onPress={onToggleDone}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={isDone ? `Mark ${session.title} as not done` : `Mark ${session.title} as done`}
+          style={[styles.node, { backgroundColor: nodeColor }]}
+        >
           <Ionicons name={nodeIcon} size={14} color="#FFFFFF" />
-        </View>
+        </Pressable>
         <View
           style={[styles.line, { backgroundColor: isDone ? colors.successSoft : colors.border }]}
         />
@@ -33,8 +39,6 @@ export function SessionCard({ session, onToggleDone, onDelete, onToggleRemind })
 
       <Card
         style={[styles.card, isDone && { backgroundColor: colors.surfaceAlt }]}
-        onPress={onToggleDone}
-        accessibilityRole="button"
         accessibilityLabel={`${session.title}, ${statusLabel}`}
       >
         <View style={styles.head}>
@@ -63,6 +67,26 @@ export function SessionCard({ session, onToggleDone, onDelete, onToggleRemind })
         </View>
 
         <View style={styles.footer}>
+          <Pressable
+            onPress={onToggleDone}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={isDone ? `Mark ${session.title} as not done` : `Mark ${session.title} as done`}
+            style={[
+              styles.remindBtn,
+              { backgroundColor: isDone ? colors.successSoft : colors.primary },
+            ]}
+          >
+            <Ionicons
+              name={isDone ? 'arrow-undo' : 'checkmark'}
+              size={14}
+              color={isDone ? colors.success : '#FFFFFF'}
+            />
+            <Text variant="labelXs" color={isDone ? colors.success : '#FFFFFF'}>
+              {isDone ? 'Undo' : 'Mark done'}
+            </Text>
+          </Pressable>
+
           <Pressable
             onPress={(e) => {
               e.stopPropagation();
@@ -125,8 +149,9 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' },
   footer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 2,
   },
   remindBtn: {
@@ -137,7 +162,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  iconButton: { padding: 6 },
+  iconButton: { padding: 6, marginLeft: 'auto' },
 });
 
 export default SessionCard;

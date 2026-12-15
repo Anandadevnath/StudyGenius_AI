@@ -65,7 +65,32 @@ beforeEach(() => {
   usePlannerStore.getState().reset();
 });
 
+const { schedulePlannerReminder } = require('../src/services/notifications/studyReminder');
+
 describe('plannerStore', () => {
+  it('toggleSession updates the UI before a slow reminder finishes', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, done: true, remind: true }] });
+    schedulePlannerReminder.mockReturnValue(new Promise(() => {}));
+    updatePlannerSession.mockResolvedValue();
+
+    await usePlannerStore.getState().toggleSession({ sessionId: 's1', ownerUid: 'uid-1' });
+
+    expect(usePlannerStore.getState().sessions[0].done).toBe(false);
+  });
+
+  it('updateSession reverts the reminder when scheduling is refused', async () => {
+    usePlannerStore.setState({ sessions: [{ ...baseSession, remind: false }] });
+    schedulePlannerReminder.mockRejectedValueOnce(new Error('Notifications are off'));
+
+    await expect(
+      usePlannerStore
+        .getState()
+        .updateSession({ sessionId: 's1', ownerUid: 'uid-1', updates: { remind: true } }),
+    ).rejects.toThrow('Notifications are off');
+
+    expect(usePlannerStore.getState().sessions[0].remind).toBe(false);
+  });
+
   it('load sets sessions from Firestore', async () => {
     listPlannerSessions.mockResolvedValue([baseSession]);
 

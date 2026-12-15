@@ -487,17 +487,21 @@ export const usePlannerStore = create((set, get) => ({
     if (!session) return;
 
     const done = !session.done;
-    if (done) {
-      cancelPlannerReminder({ ownerUid, sessionId }).catch(() => {});
-    } else if (session.remind) {
-      await schedulePlannerReminder({ ...session, done: false }, { requestPermission: true });
-    }
     const updatedAt = new Date().toISOString();
     const next = previous.map((s) =>
       s.id === sessionId ? { ...s, done, updatedAt, pendingSync: true } : s,
     );
+    // Update the UI first; reminder scheduling (and its permission prompt)
+    // must never hold up the tap.
     set({ sessions: next });
     safeCache(ownerUid, next);
+    if (done) {
+      cancelPlannerReminder({ ownerUid, sessionId }).catch(() => {});
+    } else if (session.remind) {
+      Promise.resolve(
+        schedulePlannerReminder({ ...session, done: false }, { requestPermission: true }),
+      ).catch(() => {});
+    }
 
     // A pending session will include this state when its create is retried.
     if (session.pendingSync) return { ...session, done, pendingSync: true };
@@ -521,9 +525,6 @@ export const usePlannerStore = create((set, get) => ({
     const nextSession = { ...session, ...updates, ownerUid };
     const changesReminderDetails = ['remind', 'date', 'startTime', 'title', 'done']
       .some((key) => Object.prototype.hasOwnProperty.call(updates, key));
-    if (changesReminderDetails) {
-      await schedulePlannerReminder(nextSession, { requestPermission: Boolean(updates.remind && !session.remind) });
-    }
 
     const next = previous.map((s) =>
       s.id === sessionId
@@ -532,6 +533,20 @@ export const usePlannerStore = create((set, get) => ({
     );
     set({ sessions: next });
     safeCache(ownerUid, next);
+
+    if (changesReminderDetails) {
+      try {
+        await schedulePlannerReminder(nextSession, {
+          requestPermission: Boolean(updates.remind && !session.remind),
+        });
+      } catch (error) {
+        // Reminder could not be set (e.g. permission denied): undo the change.
+        const reverted = get().sessions.map((s) => (s.id === sessionId ? session : s));
+        set({ sessions: reverted });
+        safeCache(ownerUid, reverted);
+        throw error;
+      }
+    }
 
     if (session.pendingSync) return { ...session, ...updates, pendingSync: true };
 
