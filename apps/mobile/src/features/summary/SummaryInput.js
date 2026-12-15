@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../components/Text';
@@ -8,6 +8,7 @@ import { Card } from '../../components/Card';
 import { Chip } from '../../components/Chip';
 import { SegmentedControl } from '../../components/SegmentedControl';
 import { FadeInView } from '../../components/FadeInView';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { useTheme } from '../../theme/ThemeProvider';
 import { SUMMARY_CONTENT_MAX, SUMMARY_TITLE_MAX } from '../../services/api/summary';
 import { MAX_RECORDING_SECONDS } from '../../hooks/useVoiceInput';
@@ -205,6 +206,21 @@ export function SummaryInput({
           </Text>
         </Card>
       </FadeInView>
+
+      <ConfirmDialog
+        visible={voice.permissionBlocked}
+        icon="mic-off-outline"
+        title="Turn on microphone access"
+        message={
+          Platform.OS === 'ios'
+            ? 'StudyGenius AI needs the microphone to hear your notes. Open Settings, tap Microphone and switch it on.'
+            : 'StudyGenius AI needs the microphone to hear your notes. Open Settings, tap Permissions, then Microphone, then choose "Allow only while using the app".'
+        }
+        confirmLabel="Open Settings"
+        cancelLabel="Not now"
+        onConfirm={voice.openSettings}
+        onCancel={voice.closePermission}
+      />
     </View>
   );
 }

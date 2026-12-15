@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform } from 'react-native';
+import { Keyboard, Linking, Platform } from 'react-native';
 import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
@@ -25,6 +25,7 @@ export function useVoiceInput({ onTranscript, onError }) {
   const recorder = useAudioRecorder(VOICE_RECORDING_OPTIONS);
   const recorderState = useAudioRecorderState(recorder, 300);
   const [state, setState] = useState('idle');
+  const [permissionBlocked, setPermissionBlocked] = useState(false);
   const observedRef = useRef(false);
   const activeRef = useRef(false);
   const seconds = Math.floor((recorderState.durationMillis || 0) / 1000);
@@ -61,7 +62,15 @@ export function useVoiceInput({ onTranscript, onError }) {
     Keyboard.dismiss();
     try {
       const permission = await requestRecordingPermissionsAsync();
-      if (!permission.granted) throw new Error('Allow microphone access to record study material.');
+      if (!permission.granted) {
+        setState('idle');
+        // Android stops showing its pop-up after repeated denials: only Settings can fix it.
+        if (!permission.canAskAgain) {
+          setPermissionBlocked(true);
+          return;
+        }
+        throw new Error('Allow microphone access to record study material.');
+      }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       observedRef.current = false;
@@ -88,7 +97,13 @@ export function useVoiceInput({ onTranscript, onError }) {
     [recorder],
   );
 
-  return { state, timer, toggle };
+  const closePermission = useCallback(() => setPermissionBlocked(false), []);
+  const openSettings = useCallback(() => {
+    setPermissionBlocked(false);
+    Linking.openSettings().catch(() => {});
+  }, []);
+
+  return { state, timer, toggle, permissionBlocked, closePermission, openSettings };
 }
 
 export default useVoiceInput;
