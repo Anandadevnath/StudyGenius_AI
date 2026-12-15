@@ -84,7 +84,7 @@ async function cancelWhere(predicate, exceptId) {
   ));
 }
 
-export async function enableStudyReminder(ownerUid) {
+export async function enableStudyReminder(ownerUid, { hour = 18, minute = 0 } = {}) {
   await ensureNotificationPermission();
   const { notifications, channelId } = await prepareChannel();
   const id = await notifications.scheduleNotificationAsync({
@@ -93,7 +93,7 @@ export async function enableStudyReminder(ownerUid) {
       body: 'A few focused minutes can keep your learning on track.',
       data: { kind: 'daily-study-reminder', ownerUid: ownerUid ?? null },
     },
-    trigger: channelTrigger(channelId, { type: 'daily', hour: 18, minute: 0 }),
+    trigger: channelTrigger(channelId, { type: 'daily', hour, minute }),
   });
   await cancelWhere((item) => {
     const data = item.content?.data;

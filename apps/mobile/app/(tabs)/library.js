@@ -394,7 +394,7 @@ export default function LibraryScreen() {
     async (sourceType) => {
       try {
         const result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          mediaTypes: ['images'],
           quality: 0.8,
           base64: false,
         });

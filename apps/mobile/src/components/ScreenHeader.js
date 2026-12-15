@@ -6,7 +6,7 @@ import { Text } from './Text';
 import { ProfileAvatar } from './ProfileAvatar';
 import { useTheme } from '../theme/ThemeProvider';
 
-export function ScreenHeader({ title, eyebrow = 'STUDYGENIUS AI', showBell = true, style }) {
+export function ScreenHeader({ title, eyebrow = 'STUDYGENIUS AI', showBell = true, showAvatar = true, style }) {
   const theme = useTheme();
   const router = useRouter();
 
@@ -37,7 +37,7 @@ export function ScreenHeader({ title, eyebrow = 'STUDYGENIUS AI', showBell = tru
             <Ionicons name="notifications-outline" size={22} color={theme.colors.textHeading} />
           </Pressable>
         ) : null}
-        <ProfileAvatar size={38} />
+        {showAvatar ? <ProfileAvatar size={38} /> : null}
       </View>
     </View>
   );

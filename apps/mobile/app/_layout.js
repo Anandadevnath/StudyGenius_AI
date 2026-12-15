@@ -8,6 +8,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { ToastProvider } from '../src/components/Toast';
 import { useAuthStore } from '../src/stores/authStore';
+import { useProfileSettingsStore } from '../src/stores/profileSettingsStore';
+import { useTheme } from '../src/theme/ThemeProvider';
 import { useNotesStore } from '../src/stores/notesStore';
 import { usePlannerStore } from '../src/stores/plannerStore';
 import { useAiStore } from '../src/stores/aiStore';
@@ -89,9 +91,16 @@ function useClearStoresOnSignOut() {
   }, [status]);
 }
 
+/** Light status-bar icons on a dark theme, dark icons on a light one. */
+function ThemedStatusBar() {
+  const { scheme } = useTheme();
+  return <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
+}
+
 export default function RootLayout() {
   const fontsReady = useDesignFonts();
   const router = useRouter();
+  const themeMode = useProfileSettingsStore((state) => state.themeMode);
   useAuthRedirect();
   useClearStoresOnSignOut();
 
@@ -120,9 +129,9 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
+      <ThemeProvider mode={themeMode === 'system' ? undefined : themeMode}>
         <ToastProvider>
-          <StatusBar style="dark" />
+          <ThemedStatusBar />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(auth)" />

@@ -27,6 +27,7 @@ import { getDayStreak } from '../../src/features/progress/progressUtils';
 import { todayKey, usePlannerStore } from '../../src/stores/plannerStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
+import { useDisplayName } from '../../src/hooks/useDisplayName';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { formatBytes, pluralize } from '../../src/utils/format';
 import { toDate } from '../../src/utils/datetime';
@@ -60,7 +61,8 @@ export default function HomeScreen() {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const greetingIcon = hour < 12 ? 'sunny-outline' : hour < 18 ? 'partly-sunny-outline' : 'moon-outline';
-  const firstName = (user?.displayName || '').trim().split(/\s+/)[0];
+  const displayName = useDisplayName();
+  const firstName = displayName === 'Learner' ? '' : displayName.split(/\s+/)[0];
 
   const today = new Date().toLocaleDateString(undefined, {
     weekday: 'long',

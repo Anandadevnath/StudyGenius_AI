@@ -24,7 +24,7 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { usePlannerStore } from '../../src/stores/plannerStore';
-import { useProfileSettingsStore } from '../../src/stores/profileSettingsStore';
+import { useDisplayName } from '../../src/hooks/useDisplayName';
 import { loadQuizAttempts } from '../../src/services/quizAttempts';
 
 const STAT_ROUTES = {
@@ -61,7 +61,7 @@ export default function ProgressScreen() {
   const [showAllSubjects, setShowAllSubjects] = useState(false);
   const [weekOffset, setWeekOffset] = useState(0);
   const lastRefreshRef = useRef(0);
-  const profileName = useProfileSettingsStore((state) => state.profileName);
+  const displayName = useDisplayName();
 
   const notes = useNotesStore((state) => state.notes);
   const loadNotes = useNotesStore((state) => state.load);
@@ -108,7 +108,6 @@ export default function ProgressScreen() {
 
   const hasLoadError = Boolean(notesLoadError || plannerError);
   const syncing = data.pendingSync > 0;
-  const displayName = profileName.trim() || user?.displayName?.trim() || 'Learner';
   const isEmpty =
     sessions.length === 0 &&
     notes.length === 0 &&

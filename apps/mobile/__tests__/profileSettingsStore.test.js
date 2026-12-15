@@ -102,4 +102,32 @@ describe('profileSettingsStore', () => {
     await expect(useProfileSettingsStore.getState().setAvatarAccent('orange'))
       .rejects.toThrow(/available profile colors/);
   });
+
+  it('keeps the photo in its own storage key, not the settings row', async () => {
+    await useProfileSettingsStore.getState().load('user-1');
+    await useProfileSettingsStore.getState().setAvatarData('data:image/jpeg;base64,photo');
+
+    expect(await AsyncStorage.getItem('studygenius-profile-avatar/user-1')).toBe(
+      'data:image/jpeg;base64,photo',
+    );
+    await useProfileSettingsStore.getState().setSummaryStyle('comprehensive');
+    expect(await AsyncStorage.getItem('studygenius-profile-settings/user-1')).not.toContain('base64');
+  });
+
+  it('saves the theme mode and reminder time per account', async () => {
+    await useProfileSettingsStore.getState().load('user-1');
+    await useProfileSettingsStore.getState().setThemeMode('dark');
+    await useProfileSettingsStore.getState().setReminderTime(7, 30);
+
+    useProfileSettingsStore.getState().reset();
+    await useProfileSettingsStore.getState().load('user-1');
+
+    expect(useProfileSettingsStore.getState()).toMatchObject({
+      themeMode: 'dark',
+      reminderHour: 7,
+      reminderMinute: 30,
+    });
+    await expect(useProfileSettingsStore.getState().setThemeMode('neon')).rejects.toThrow(/Light, Dark/);
+    await expect(useProfileSettingsStore.getState().setReminderTime(25, 0)).rejects.toThrow(/valid reminder/);
+  });
 });

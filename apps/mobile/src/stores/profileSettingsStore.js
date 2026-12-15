@@ -4,8 +4,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { disableStudyReminder, enableStudyReminder } from '../services/notifications/studyReminder';
 
 const AVATAR_ACCENTS = ['primary', 'violet', 'cyan', 'green'];
+const THEME_MODES = ['system', 'light', 'dark'];
 const defaults = {
   dailyReminder: false,
+  reminderHour: 18,
+  reminderMinute: 0,
+  themeMode: 'system',
   summaryStyle: 'concise',
   reminderId: null,
   avatarData: null,
@@ -17,13 +21,19 @@ const defaults = {
   studyLevel: '',
 };
 const keyFor = (uid) => `studygenius-profile-settings/${uid}`;
+// The photo is a large base64 string. Keeping it in its own key stops it from
+// bloating (and, on Android, possibly breaking) the small settings row.
+const avatarKeyFor = (uid) => `studygenius-profile-avatar/${uid}`;
+let loadInFlight = { ownerUid: null, promise: null };
 
 function savedSettings(state) {
   return {
     dailyReminder: state.dailyReminder,
     summaryStyle: state.summaryStyle,
     reminderId: state.reminderId,
-    avatarData: state.avatarData,
+    reminderHour: state.reminderHour,
+    reminderMinute: state.reminderMinute,
+    themeMode: state.themeMode,
     avatarAccent: state.avatarAccent,
     profileName: state.profileName,
     age: state.age,
@@ -39,34 +49,51 @@ export const useProfileSettingsStore = create((set, get) => ({
   loaded: false,
   saving: false,
 
-  load: async (ownerUid) => {
+  load: (ownerUid) => {
     if (!ownerUid) {
       set({ ownerUid: null, ...defaults, loaded: false });
-      return;
+      return Promise.resolve();
     }
-    if (get().ownerUid === ownerUid && get().loaded) return;
+    if (get().ownerUid === ownerUid && get().loaded) return Promise.resolve();
+    // Every avatar on screen calls load; share one read instead of racing.
+    if (loadInFlight.ownerUid === ownerUid && loadInFlight.promise) return loadInFlight.promise;
 
     set({ ownerUid, ...defaults, loaded: false });
-    try {
-      const raw = await AsyncStorage.getItem(keyFor(ownerUid));
-      const saved = raw ? JSON.parse(raw) : {};
-      set({
-        ownerUid,
-        dailyReminder: Boolean(saved.dailyReminder),
-        summaryStyle: saved.summaryStyle === 'comprehensive' ? 'comprehensive' : 'concise',
-        reminderId: saved.reminderId ?? null,
-        avatarData: typeof saved.avatarData === 'string' ? saved.avatarData : null,
-        avatarAccent: AVATAR_ACCENTS.includes(saved.avatarAccent) ? saved.avatarAccent : 'primary',
-        profileName: typeof saved.profileName === 'string' ? saved.profileName : '',
-        age: saved.age == null ? '' : String(saved.age),
-        institution: typeof saved.institution === 'string' ? saved.institution : '',
-        fieldOfStudy: typeof saved.fieldOfStudy === 'string' ? saved.fieldOfStudy : '',
-        studyLevel: typeof saved.studyLevel === 'string' ? saved.studyLevel : '',
-        loaded: true,
-      });
-    } catch (_error) {
-      set({ ownerUid, ...defaults, loaded: true });
-    }
+    const promise = (async () => {
+      try {
+        const [raw, avatarRaw] = await Promise.all([
+          AsyncStorage.getItem(keyFor(ownerUid)),
+          AsyncStorage.getItem(avatarKeyFor(ownerUid)),
+        ]);
+        const saved = raw ? JSON.parse(raw) : {};
+        // Older versions kept the photo inside the settings row.
+        const avatar = avatarRaw ?? (typeof saved.avatarData === 'string' ? saved.avatarData : null);
+        if (get().ownerUid !== ownerUid) return;
+        set({
+          ownerUid,
+          dailyReminder: Boolean(saved.dailyReminder),
+          reminderHour: Number.isInteger(saved.reminderHour) ? saved.reminderHour : 18,
+          reminderMinute: Number.isInteger(saved.reminderMinute) ? saved.reminderMinute : 0,
+          themeMode: THEME_MODES.includes(saved.themeMode) ? saved.themeMode : 'system',
+          summaryStyle: saved.summaryStyle === 'comprehensive' ? 'comprehensive' : 'concise',
+          reminderId: saved.reminderId ?? null,
+          avatarData: avatar,
+          avatarAccent: AVATAR_ACCENTS.includes(saved.avatarAccent) ? saved.avatarAccent : 'primary',
+          profileName: typeof saved.profileName === 'string' ? saved.profileName : '',
+          age: saved.age == null ? '' : String(saved.age),
+          institution: typeof saved.institution === 'string' ? saved.institution : '',
+          fieldOfStudy: typeof saved.fieldOfStudy === 'string' ? saved.fieldOfStudy : '',
+          studyLevel: typeof saved.studyLevel === 'string' ? saved.studyLevel : '',
+          loaded: true,
+        });
+      } catch (_error) {
+        if (get().ownerUid === ownerUid) set({ ownerUid, ...defaults, loaded: true });
+      } finally {
+        loadInFlight = { ownerUid: null, promise: null };
+      }
+    })();
+    loadInFlight = { ownerUid, promise };
+    return promise;
   },
 
   setSummaryStyle: async (summaryStyle) => {
@@ -94,7 +121,9 @@ export const useProfileSettingsStore = create((set, get) => ({
     let scheduledId = null;
     set({ saving: true });
     try {
-      scheduledId = enabled ? await enableStudyReminder(ownerUid) : null;
+      scheduledId = enabled
+        ? await enableStudyReminder(ownerUid, { hour: current.reminderHour, minute: current.reminderMinute })
+        : null;
       const next = {
         ...savedSettings(get()),
         dailyReminder: enabled,
@@ -107,7 +136,10 @@ export const useProfileSettingsStore = create((set, get) => ({
       if (scheduledId) await disableStudyReminder(scheduledId, ownerUid).catch(() => {});
       if (current.dailyReminder && !enabled) {
         try {
-          const restoredId = await enableStudyReminder(ownerUid);
+          const restoredId = await enableStudyReminder(ownerUid, {
+            hour: current.reminderHour,
+            minute: current.reminderMinute,
+          });
           const restored = savedSettings({ ...current, reminderId: restoredId });
           await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(restored));
           set({ dailyReminder: true, reminderId: restoredId });
@@ -130,11 +162,10 @@ export const useProfileSettingsStore = create((set, get) => ({
     ) {
       throw new Error('Choose a smaller image in JPG, PNG, or WebP format.');
     }
-    const current = get();
-    const next = savedSettings({ ...current, avatarData });
     set({ saving: true });
     try {
-      await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(next));
+      if (avatarData === null) await AsyncStorage.removeItem(avatarKeyFor(ownerUid));
+      else await AsyncStorage.setItem(avatarKeyFor(ownerUid), avatarData);
       set({ avatarData });
     } finally {
       set({ saving: false });
@@ -185,6 +216,38 @@ export const useProfileSettingsStore = create((set, get) => ({
     } finally {
       set({ saving: false });
     }
+  },
+
+  setReminderTime: async (hour, minute) => {
+    const { ownerUid, reminderId, dailyReminder } = get();
+    if (!ownerUid) throw new Error('Sign in to save your study preferences.');
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59) {
+      throw new Error('Choose a valid reminder time.');
+    }
+    set({ saving: true });
+    try {
+      // Reschedule first so a refused permission leaves the old time in place.
+      const nextId = dailyReminder ? await enableStudyReminder(ownerUid, { hour, minute }) : reminderId;
+      const next = {
+        ...savedSettings(get()),
+        reminderHour: hour,
+        reminderMinute: minute,
+        reminderId: nextId,
+      };
+      await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(next));
+      set({ reminderHour: hour, reminderMinute: minute, reminderId: nextId });
+    } finally {
+      set({ saving: false });
+    }
+  },
+
+  setThemeMode: async (themeMode) => {
+    const { ownerUid } = get();
+    if (!THEME_MODES.includes(themeMode)) throw new Error('Choose Light, Dark or System.');
+    // Apply right away; saving is best-effort and only possible when signed in.
+    set({ themeMode });
+    if (!ownerUid) return;
+    await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(savedSettings(get())));
   },
 
   reset: () => set({ ownerUid: null, ...defaults, loaded: false, saving: false }),
