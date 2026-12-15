@@ -198,14 +198,8 @@ export default function PlannerScreen() {
       if (!ownerUid) throw new Error('Sign in to save sessions.');
       if (editing) {
         await updateSession({ sessionId: editing.id, ownerUid, updates: draft });
-        showToast({ tone: 'success', title: 'Session updated', message: `${draft.title} saved.` });
       } else {
         await addSession({ ownerUid, session: draft });
-        showToast({
-          tone: 'success',
-          title: 'Session added',
-          message: `${draft.title} saved for ${formatDateLong(draft.date)}.`,
-        });
       }
       // Show the day the session now lives on.
       selectDate(draft.date);

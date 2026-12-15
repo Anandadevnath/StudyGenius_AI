@@ -145,13 +145,13 @@ export default function ProfileScreen() {
   const changeReminder = (enabled) =>
     run(async () => {
       await setDailyReminder(enabled);
-      showToast({
-        tone: 'success',
-        title: enabled ? 'Reminder enabled' : 'Reminder turned off',
-        message: enabled
-          ? `We’ll remind you to study every day at ${reminderTimeLabel}.`
-          : 'Your daily study reminder has been canceled.',
-      });
+      if (enabled) {
+        showToast({
+          tone: 'success',
+          title: 'Daily reminder on',
+          message: `Every day at ${reminderTimeLabel}.`,
+        });
+      }
     }, 'Reminder not changed');
 
   const chooseAvatar = async (source) => {
@@ -187,11 +187,6 @@ export default function ProfileScreen() {
       if (!asset?.base64)
         throw new Error('Could not read that image. Please choose another photo.');
       await setAvatarData(`data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`);
-      showToast({
-        tone: 'success',
-        title: 'Profile photo updated',
-        message: 'Your photo is saved for this account on this device.',
-      });
     } catch (error) {
       showToast({
         tone: 'error',
@@ -207,11 +202,6 @@ export default function ProfileScreen() {
     setAvatarMenuVisible(false);
     return run(async () => {
       await setAvatarData(null);
-      showToast({
-        tone: 'success',
-        title: 'Profile photo removed',
-        message: 'Your initials are shown again.',
-      });
     }, 'Could not remove photo');
   };
 
@@ -269,7 +259,6 @@ export default function ProfileScreen() {
     setSignOutVisible(false);
     try {
       await useAuthStore.getState().logout();
-      showToast({ tone: 'info', title: 'Signed out', message: 'You have been signed out safely.' });
     } catch (error) {
       showToast({
         tone: 'error',

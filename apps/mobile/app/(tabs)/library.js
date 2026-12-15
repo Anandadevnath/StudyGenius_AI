@@ -309,19 +309,6 @@ export default function LibraryScreen() {
           // Fall back to opening summary screen with title pre-filled
         }
       }
-      if (isText && !content) {
-        showToast({
-          tone: 'info',
-          title: 'Note opened',
-          message: 'Could not load note text. Paste the content below to summarize.',
-        });
-      } else if (!isText) {
-        showToast({
-          tone: 'info',
-          title: 'Note opened',
-          message: `${title} added to the summary screen. Paste relevant text below to summarize.`,
-        });
-      }
       router.push({ pathname: '/summary', params: { title, content } });
     },
     [storeNotes, router, showToast],
@@ -371,7 +358,6 @@ export default function LibraryScreen() {
       setRenameModalVisible(false);
       setRenameNoteId(null);
       setRenameTitle('');
-      showToast({ tone: 'success', title: 'Renamed', message: `Renamed to "${title}".` });
       saveRequest.catch((err) => {
         showToast({
           tone: 'error',

@@ -85,7 +85,6 @@ export default function SummaryScreen() {
         const existing = current.trimEnd();
         return `${existing}${existing ? '\n\n' : ''}${transcript}`.slice(0, SUMMARY_CONTENT_MAX);
       });
-      showToast({ tone: 'success', title: 'Speech transcribed', message: 'The transcript was added to Study Material.' });
     },
     [showToast],
   );
@@ -113,7 +112,6 @@ export default function SummaryScreen() {
       const res = await fetch(note.downloadUrl);
       if (!res.ok) throw new Error('Could not load note text.');
       setContent((await res.text()).slice(0, SUMMARY_CONTENT_MAX));
-      showToast({ tone: 'success', title: 'Note loaded', message: `Loaded text from "${note.title}".` });
     } catch (_err) {
       showToast({ tone: 'error', title: 'Could not load the note', message: 'Check your connection, or paste the text below.' });
     } finally {
@@ -123,8 +121,7 @@ export default function SummaryScreen() {
 
   const run = async (input) => {
     try {
-      const result = await generateSummary(input);
-      if (result) showToast({ tone: 'success', title: 'Summary ready', message: 'Your AI summary has been generated.' });
+      await generateSummary(input);
     } catch (_e) {
       // The error screen shows the message.
     }

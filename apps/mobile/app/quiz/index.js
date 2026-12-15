@@ -102,17 +102,9 @@ export default function QuizScreen() {
 
   const saveAttempt = useCallback(() => {
     if (!user?.uid) return;
-    saveCompletedAttempt(user.uid)
-      .then((attempt) => {
-        if (!attempt) return;
-        showToast(
-          attempt.pendingSync
-            ? { tone: 'info', title: 'Result saved on this device', message: 'It will sync to your account when the connection returns.' }
-            : { tone: 'success', title: 'Quiz result saved', message: 'Your score is now included in Progress.' },
-        );
-      })
-      .catch((e) => showToast({ tone: 'error', title: 'Result not saved', message: e?.message || 'Try again from your results.' }));
-  }, [user?.uid, saveCompletedAttempt, showToast]);
+    // The results screen shows the save state, with a Retry link on failure.
+    saveCompletedAttempt(user.uid).catch(() => {});
+  }, [user?.uid, saveCompletedAttempt]);
 
   useEffect(() => {
     if (!finished || !quizRunId || savedRunRef.current === quizRunId) return;
@@ -139,14 +131,13 @@ export default function QuizScreen() {
       return;
     }
     try {
-      const result = await generateQuiz({
+      await generateQuiz({
         content: hasContent ? content.trim() : undefined,
         files: selectedFiles,
         topic: topic.trim() || undefined,
         difficulty,
         count,
       });
-      if (result) showToast({ tone: 'success', title: 'Quiz ready', message: 'Your AI quiz has been generated.' });
     } catch (_e) {
       // The error screen shows the message.
     }
