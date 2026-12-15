@@ -12,7 +12,9 @@ import { DailyTargetCard } from '../../src/features/dashboard/DailyTargetCard';
 import { QuickActions } from '../../src/features/dashboard/QuickActions';
 import { RecentMaterials } from '../../src/features/dashboard/RecentMaterials';
 import { RecentQuizCard } from '../../src/features/dashboard/RecentQuizCard';
-import { quickActions } from '../../src/data/mockData';
+import { quickActions } from '../../src/features/dashboard/quickActions';
+import { getDayStreak } from '../../src/features/progress/progressUtils';
+import { todayKey, usePlannerStore } from '../../src/stores/plannerStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
@@ -20,21 +22,6 @@ import { useAiStore } from '../../src/stores/aiStore';
 import { formatBytes, pluralize } from '../../src/utils/format';
 import { toDate } from '../../src/utils/datetime';
 import { loadQuizAttempts } from '../../src/services/quizAttempts';
-
-const GOAL_NOTES = 10;
-
-function computeStreakDays(notes) {
-  const now = new Date();
-  const start = new Date(now);
-  start.setDate(now.getDate() - 7);
-  const days = new Set();
-  for (const n of notes) {
-    const d = toDate(n.createdAt);
-    if (!d || d < start) continue;
-    days.add(d.toISOString().slice(0, 10));
-  }
-  return days.size;
-}
 
 function relativeTime(ts) {
   const d = toDate(ts);
@@ -57,6 +44,8 @@ export default function HomeScreen() {
   const { user } = useAuthStore();
   const { notes, load: loadNotes } = useNotesStore();
   const { loadSummaries } = useAiStore();
+  const sessions = usePlannerStore((state) => state.sessions);
+  const loadPlanner = usePlannerStore((state) => state.load);
   const [quizAttemptState, setQuizAttemptState] = useState({ ownerUid: null, attempt: null });
 
   const today = new Date().toLocaleDateString(undefined, {
@@ -69,8 +58,9 @@ export default function HomeScreen() {
     if (user?.uid) {
       loadNotes(user.uid);
       loadSummaries(user.uid);
+      loadPlanner(user.uid);
     }
-  }, [user?.uid, loadNotes, loadSummaries]);
+  }, [user?.uid, loadNotes, loadSummaries, loadPlanner]);
 
   useEffect(() => {
     let active = true;
@@ -91,23 +81,29 @@ export default function HomeScreen() {
     ? `Quiz me on: ${latestNote.title}`
     : 'Upload your first notes to get started';
 
-  const done = Math.min(notes.length, GOAL_NOTES);
-  const percent = GOAL_NOTES ? done / GOAL_NOTES : 0;
+  // Today's planned study sessions, from the planner (same data as Progress).
+  const todaySessions = sessions.filter((session) => session?.date === todayKey());
+  const done = todaySessions.filter((session) => session.done).length;
+  const goal = todaySessions.length;
+  const percent = goal ? done / goal : 0;
   const remaining =
-    notes.length >= GOAL_NOTES
-      ? 'Daily target met'
-      : `${pluralize(GOAL_NOTES - notes.length, 'note')} left`;
-  const streakDays = computeStreakDays(notes);
+    goal === 0
+      ? 'No sessions planned today'
+      : done >= goal
+        ? 'All sessions done today'
+        : `${pluralize(goal - done, 'session')} left`;
+  const streakDays = getDayStreak(sessions);
 
   const materials = notes.map((n) => {
-    const fileType = n.fileType || '';
-    const ext = fileType ? fileType.split('/')[1].toUpperCase() : 'File';
+    const subtype = String(n.fileType || '').split('/').pop();
+    const ext = subtype ? (subtype === 'jpeg' ? 'JPG' : subtype.toUpperCase()) : 'File';
     return {
       id: n.noteId ?? n.id,
       title: n.title || 'Untitled',
       meta: `${ext} • ${formatBytes(n.size)}`,
       tags: [ext],
-      badge: 'AI Summary Ready',
+      badge: n.pendingSync ? 'Syncing' : 'Ready to study',
+      badgeTone: n.pendingSync ? 'warning' : 'ai',
       studided: relativeTime(n.createdAt),
       fileType: ext,
     };
@@ -125,7 +121,7 @@ export default function HomeScreen() {
 
   const handleTryCopilot = useCallback(() => {
     if (latestNote) {
-      router.push({ pathname: '/summary', params: { title: latestNote.title } });
+      router.push({ pathname: '/quiz', params: { topic: latestNote.title } });
     } else {
       router.push('/(tabs)/library');
     }
@@ -160,8 +156,9 @@ export default function HomeScreen() {
         />
 
         <DailyTargetCard
-          target={{ percent, done, goal: GOAL_NOTES, remaining }}
+          target={{ percent, done, goal, remaining }}
           streakDays={streakDays}
+          onPress={() => router.push('/(tabs)/planner')}
         />
 
         <RecentQuizCard
@@ -198,7 +195,7 @@ export default function HomeScreen() {
             <Text variant="labelSm" color={colors.textMuted}>
               {latestNote
                 ? `Tap to open ${latestNote.title}`
-                : 'Upload a PDF, TXT, or image to begin.'}
+                : 'Upload a photo of your notes to begin.'}
             </Text>
           </View>
           <View style={[styles.toggleOn, { backgroundColor: colors.primary }]}>
@@ -222,7 +219,7 @@ export default function HomeScreen() {
               No materials yet
             </Text>
             <Text variant="body" color={colors.textMuted} style={styles.emptySub}>
-              Upload a PDF, TXT, or image from the Library to build quizzes and summaries.
+              Upload a photo of your notes from the Library to build quizzes and summaries.
             </Text>
           </View>
         )}

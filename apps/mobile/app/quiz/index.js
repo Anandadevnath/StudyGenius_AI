@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   Pressable,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../src/components/Text';
@@ -84,7 +84,8 @@ export default function QuizScreen() {
   } = useQuizStore();
 
   const [inputContent, setInputContent] = useState('');
-  const [inputTopic, setInputTopic] = useState('');
+  const { topic: topicParam } = useLocalSearchParams();
+  const [inputTopic, setInputTopic] = useState(typeof topicParam === 'string' ? topicParam : '');
   const [difficulty, setDifficulty] = useState('medium');
   const [count, setCount] = useState(5);
   const [selectedFiles, setSelectedFiles] = useState([]);

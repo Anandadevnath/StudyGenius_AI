@@ -6,7 +6,6 @@ import { Card } from '../../components/Card';
 import { IconButton } from '../../components/IconButton';
 import { useTheme } from '../../theme/ThemeProvider';
 
-const FILE_TONE = { PDF: 'danger', DOCX: 'primary', TXT: 'ai' };
 
 export function RecentMaterials({ materials, onOpen }) {
   const theme = useTheme();
@@ -21,8 +20,8 @@ export function RecentMaterials({ materials, onOpen }) {
         <Card key={m.id} style={styles.card} padded={false}>
           <View style={styles.body}>
             <View style={styles.headRow}>
-              <Badge label={m.meta} tone={FILE_TONE[m.fileType] ?? 'neutral'} />
-              <Badge label={`🔒 ${m.badge}`} tone="ai" />
+              <Badge label={m.meta} tone="neutral" />
+              <Badge label={m.badge} tone={m.badgeTone} />
             </View>
             <Text variant="title" color={theme.colors.textHeading} numberOfLines={2}>
               {m.title}

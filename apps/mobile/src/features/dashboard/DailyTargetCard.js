@@ -7,15 +7,15 @@ import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 import { pluralize } from '../../utils/format';
 
-export function DailyTargetCard({ target, streakDays }) {
+export function DailyTargetCard({ target, streakDays, onPress }) {
   const theme = useTheme();
 
   return (
-    <Card style={styles.base}>
+    <Card style={styles.base} onPress={onPress} accessibilityLabel="Open study planner">
       <ProgressRing progress={target.percent} size={62} thickness={6} />
       <View style={styles.middle}>
         <Text variant="labelSm" color={theme.colors.textHeading}>
-          Daily Study Target
+          Today's Study Sessions
         </Text>
         <Text variant="headlineSm" color={theme.colors.textHeading}>
           <Text variant="headlineSm" color={theme.colors.primary}>
@@ -30,7 +30,7 @@ export function DailyTargetCard({ target, streakDays }) {
       <View style={styles.right}>
         <Badge label={`🔥 ${pluralize(streakDays, 'Day')}`} tone="warning" />
         <Text variant="labelSm" color={theme.colors.textMuted} style={styles.keep}>
-          Keep it rolling!
+          {streakDays > 0 ? 'Keep it rolling!' : 'Finish a session to start'}
         </Text>
       </View>
     </Card>

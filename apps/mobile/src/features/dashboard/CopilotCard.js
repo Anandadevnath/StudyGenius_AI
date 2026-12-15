@@ -24,7 +24,7 @@ export function CopilotCard({ prompt, onTryPress, onAskPress }) {
         Supercharge your retention
       </Text>
       <Text variant="bodySm" color="rgba(255,255,255,0.85)">
-        Ask anything about your lecture notes or create instant adaptive flashcards.
+        Turn your lecture notes into summaries, quizzes and study plans.
       </Text>
       <View style={styles.tryRow}>
         <Text variant="labelSm" color="rgba(255,255,255,0.75)">
@@ -46,11 +46,11 @@ export function CopilotCard({ prompt, onTryPress, onAskPress }) {
         style={styles.askBar}
         onPress={onAskPress}
         accessibilityRole="button"
-        accessibilityLabel="Ask AI from uploaded materials"
+        accessibilityLabel="Start a quiz from your materials"
       >
         <Ionicons name="sparkles" size={16} color={ASK_BAR_FG} />
         <Text variant="bodySm" color={ASK_BAR_FG} style={styles.askPlaceholder}>
-          Ask AI from uploaded materials...
+          Start a quiz from your materials...
         </Text>
       </Pressable>
     </View>
