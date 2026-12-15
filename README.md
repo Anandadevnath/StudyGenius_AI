@@ -1,38 +1,57 @@
-# StudyGenius AI
+<div align="center">
 
-Turn study notes into AI summaries, quizzes and study plans, all in one mobile app.
+# 🎓 StudyGenius AI
 
-StudyGenius AI is a CSE 464 (Mobile Application Development) course project. The app is built with Expo (React Native) and Firebase, and it uses an Express backend to call Google Gemini securely.
+**Turn your study notes into AI summaries, quizzes and study plans, all in one mobile app.**
 
-## Contents
+![Expo](https://img.shields.io/badge/Expo-58-000020?logo=expo&logoColor=white)
+![React Native](https://img.shields.io/badge/React%20Native-0.88-20232A?logo=react&logoColor=61DAFB)
+![Firebase](https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-FFCA28?logo=firebase&logoColor=black)
+![Gemini](https://img.shields.io/badge/Google-Gemini-4285F4?logo=googlegemini&logoColor=white)
+![Node](https://img.shields.io/badge/Node.js-22.13%2B-339933?logo=nodedotjs&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
 
-- [Features](#features)
-- [Tech stack](#tech-stack)
-- [Architecture](#architecture)
-- [Getting started](#getting-started)
-- [Testing](#testing)
-- [Project structure](#project-structure)
-- [Security](#security)
-- [Documentation](#documentation)
-- [Team](#team)
-- [Known limitations](#known-limitations)
-- [Roadmap](#roadmap)
-- [License](#license)
+[Features](#-features) · [Quick start](#-getting-started) · [Architecture](#-architecture) · [Testing](#-testing) · [Team](#-team)
 
-## Features
+</div>
+
+> CSE 464 (Mobile Application Development) course project, built with Expo (React Native) and Firebase. An Express backend calls Google Gemini so the AI key never reaches the phone.
+
+## ✨ At a glance
+
+| 📚 Capture | 🤖 Understand | 📅 Plan | 📈 Track |
+| --- | --- | --- | --- |
+| Photograph or upload notes | AI summaries and quizzes | Study sessions and AI plans | Streaks, mastery and history |
+
+## 📑 Contents
+
+- [Features](#-features)
+- [Tech stack](#-tech-stack)
+- [Architecture](#-architecture)
+- [Getting started](#-getting-started)
+- [Testing](#-testing)
+- [Project structure](#-project-structure)
+- [Security](#-security)
+- [Documentation](#-documentation)
+- [Team](#-team)
+- [Known limitations](#-known-limitations)
+- [Roadmap](#-roadmap)
+- [License](#-license)
+
+## ✨ Features
 
 | Area | Capabilities |
 | --- | --- |
-| Authentication | Email and password sign-up and sign-in, persistent sessions, password reset, profile editing, sign-out |
-| Study library | Upload photos of notes (JPG, PNG, WEBP) from the camera or gallery; search, filter, sort, grid or list view, rename, save, multi-select delete, full-screen photo viewer |
-| AI summaries | Summaries from typed, pasted, spoken or saved text; copy, share, save for later, or turn a summary into a quiz |
-| AI quizzes | Multiple-choice quizzes from a topic, pasted text or library photos; retake, practise missed questions; results feed the Progress tab |
-| Voice input | Record speech in the app and transcribe it with Gemini |
-| Study planner | Daily sessions with completion and reminders; AI-generated study plan from an exam date, editable before saving |
-| Progress | Study streaks, weekly chart, subject mastery, quiz history and achievements |
-| Reminders | Local notifications for a daily study reminder and for individual planner sessions |
-| Offline support | Per-user SQLite cache, cache-first loading, recovery of interrupted uploads |
-| Design | Light and dark themes in the "Cognitive Luminary" design system (indigo and cyan, Plus Jakarta Sans and Inter) |
+| 🔐 Authentication | Email and password sign-up and sign-in, persistent sessions, password reset, profile editing, sign-out |
+| 📚 Study library | Upload photos of notes (JPG, PNG, WEBP) from the camera or gallery; search, filter, sort, grid or list view, rename, save, multi-select delete, full-screen photo viewer |
+| 📝 AI summaries | Summaries from typed, pasted, spoken or saved text; copy, share, save for later, or turn a summary into a quiz |
+| ❓ AI quizzes | Multiple-choice quizzes from a topic, pasted text or library photos; retake, practise missed questions; results feed the Progress tab |
+| 🎙 Voice input | Record speech in the app and transcribe it with Gemini |
+| 📅 Study planner | Daily sessions with completion and reminders; AI-generated study plan from an exam date, editable before saving |
+| 📈 Progress | Study streaks, weekly chart, subject mastery, quiz history and achievements |
+| 🔔 Reminders | Local notifications for a daily study reminder and for individual planner sessions |
+| 📴 Offline support | Per-user SQLite cache, cache-first loading, recovery of interrupted uploads |
+| 🎨 Design | Light and dark themes in the "Cognitive Luminary" design system (indigo and cyan, Plus Jakarta Sans and Inter) |
 
 ### Device features
 
@@ -42,7 +61,7 @@ StudyGenius AI is a CSE 464 (Mobile Application Development) course project. The
 - Local database (`expo-sqlite`) and key-value storage (AsyncStorage)
 - Native date and time pickers (`@react-native-community/datetimepicker`)
 
-## Tech stack
+## 🧰 Tech stack
 
 | Layer | Technology |
 | --- | --- |
@@ -58,15 +77,17 @@ StudyGenius AI is a CSE 464 (Mobile Application Development) course project. The
 
 The codebase is plain JavaScript: ES modules on mobile and CommonJS on the backend.
 
-## Architecture
+## 🏗 Architecture
 
-```text
-Mobile (Expo Router + Zustand)
-   |-- Firebase JS SDK ----------> Authentication, Firestore
-   |-- Cloudinary upload --------> note images
-   |-- SQLite cache (offline)
-   '-- Express backend ----------> Gemini API
-         (verifies the Firebase ID token)
+```mermaid
+flowchart LR
+    App["📱 Mobile app<br/>Expo Router + Zustand"]
+    App -->|Firebase SDK| FB["🔥 Firebase<br/>Auth + Firestore"]
+    App -->|upload| CL["☁️ Cloudinary<br/>note images"]
+    App --> DB[("💾 SQLite cache<br/>offline")]
+    App -->|ID token| API["🖥 Express backend"]
+    API -->|verify token| FB
+    API --> AI["✨ Google Gemini"]
 ```
 
 - The mobile app talks to Firebase directly. The backend exists only to keep the Gemini key private and to verify Firebase ID tokens.
@@ -89,7 +110,7 @@ All `/api/ai/*` routes require an `Authorization: Bearer <Firebase ID token>` he
 
 See [docs/architecture](docs/architecture/README.md), the [data model](docs/architecture/data-model.md) and the [API reference](docs/api-structure.md) for more detail.
 
-## Getting started
+## 🚀 Getting started
 
 ### Prerequisites
 
@@ -163,7 +184,7 @@ npx eas-cli build --platform android --profile preview
 
 Upload the `.env` values to the EAS environment first. `EXPO_PUBLIC_*` values are embedded at build time.
 
-## Testing
+## 🧪 Testing
 
 ```bash
 npm test                 # mobile and backend
@@ -185,7 +206,7 @@ npm test --workspace apps/backend -- tests/auth.test.js -t "header is absent"
 - **CI** (`.github/workflows/ci.yml`) runs install, lint and tests on pushes and pull requests to `main` and `dev`. No secrets are required.
 - Backend route tests open a local HTTP listener. Run them in a normal terminal if your sandbox blocks loopback connections.
 
-## Project structure
+## 📁 Project structure
 
 ```text
 apps/
@@ -212,7 +233,7 @@ firestore.rules     Owner-scoped Firestore rules
 storage.rules       Firebase Storage rules (uploads currently use Cloudinary)
 ```
 
-## Security
+## 🔒 Security
 
 - `EXPO_PUBLIC_*` values are public client configuration. The Gemini key and Firebase Admin credentials exist only in `apps/backend/.env`.
 - AI routes require a verified Firebase ID token, Zod validation and rate limiting, and they return safe error responses (no stack traces in production).
@@ -222,7 +243,7 @@ storage.rules       Firebase Storage rules (uploads currently use Cloudinary)
 
 See [SECURITY.md](SECURITY.md) and [docs/security.md](docs/security.md).
 
-## Documentation
+## 📖 Documentation
 
 - [Architecture](docs/architecture/README.md), [data model](docs/architecture/data-model.md) and [navigation](docs/architecture/navigation.md)
 - [State-management plan](docs/state-management-plan.md)
@@ -232,14 +253,14 @@ See [SECURITY.md](SECURITY.md) and [docs/security.md](docs/security.md).
 - [Project completion tracker](docs/project-completion.md)
 - [Final report outline](docs/final-report-outline.md)
 
-## Team
+## 👥 Team
 
 | Name | ID | Role | GitHub |
 | --- | --- | --- | --- |
 | Ananda Dev Nath | 222002112 | Team lead, backend, Firebase, AI integration | [@Anandadevnath](https://github.com/Anandadevnath) |
 | Rafshia Mahbuba Ayshe | 241012512 | UI/UX, frontend, QA | [@rafshiamahbuba](https://github.com/rafshiamahbuba) |
 
-## Known limitations
+## 🚧 Known limitations
 
 - Cloud features need the Firestore default database, the deployed rules and the Cloudinary preset. Without them sign-in works but data requests fail.
 - The free-tier backend host sleeps when idle, so the first AI request after a pause can take about a minute.
@@ -247,7 +268,7 @@ See [SECURITY.md](SECURITY.md) and [docs/security.md](docs/security.md).
 - Uploads are limited to images (JPG, PNG, WEBP) up to 10 MB.
 - iOS builds need macOS and Xcode and have not been tested.
 
-## Roadmap
+## 🗺 Roadmap
 
 - Push notifications and cloud-synced reminders
 - Spaced-repetition flashcards generated from summaries
@@ -256,6 +277,6 @@ See [SECURITY.md](SECURITY.md) and [docs/security.md](docs/security.md).
 - Migration to TypeScript
 - iOS release and store listing
 
-## License
+## 📄 License
 
 This is a course project and is not licensed for redistribution (`UNLICENSED`).
