@@ -7,7 +7,7 @@ describe('loadQuizFiles', () => {
     delete global.fetch;
   });
 
-  it('rejects URLs outside Firebase Storage without fetching', async () => {
+  it('rejects URLs outside Cloudinary without fetching', async () => {
     global.fetch = jest.fn();
     await expect(
       loadQuizFiles([{ url: 'http://169.254.169.254/latest', fileType: 'text/plain' }]),
@@ -15,14 +15,14 @@ describe('loadQuizFiles', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('reads a text file from Firebase Storage', async () => {
+  it('reads a text file from Cloudinary', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       headers: { get: () => null },
       arrayBuffer: async () => Buffer.from('hello notes'),
     });
     const parts = await loadQuizFiles([
-      { url: 'https://firebasestorage.googleapis.com/v0/b/x/o/a.txt', fileType: 'text/plain', name: 'a.txt' },
+      { url: 'https://res.cloudinary.com/demo/raw/upload/a.txt', fileType: 'text/plain', name: 'a.txt' },
     ]);
     expect(parts).toEqual([{ text: 'hello notes', name: 'a.txt' }]);
   });

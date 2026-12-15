@@ -16,7 +16,7 @@ const QUIZ_INLINE_TYPES = new Set([
   'image/webp',
 ]);
 
-const ALLOWED_HOSTS = new Set(['firebasestorage.googleapis.com', 'storage.googleapis.com']);
+const ALLOWED_HOSTS = new Set(['res.cloudinary.com']);
 
 const EXT_TYPES = {
   pdf: 'application/pdf',
@@ -47,7 +47,7 @@ function assertAllowedUrl(url) {
     parsed = null;
   }
   if (!parsed || parsed.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsed.hostname)) {
-    throw new HttpError('Study files must be stored in Firebase Storage.', 400, 'FILE_INVALID');
+    throw new HttpError('Study files must be uploaded through the app.', 400, 'FILE_INVALID');
   }
 }
 
