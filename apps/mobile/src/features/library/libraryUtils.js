@@ -33,7 +33,6 @@ export function getLibraryFilters(notes, bookmarkedIds = []) {
   return [
     { key: 'all', label: 'All', count: notes.length },
     { key: 'saved', label: 'Saved', count: saved },
-    // A single category (e.g. every note is a JPG) would only repeat "All".
     ...(counts.size > 1
       ? Array.from(counts.values()).sort((left, right) => left.label.localeCompare(right.label))
       : []),
@@ -48,7 +47,6 @@ export function filterAndSortNotes(notes, searchQuery, activeCategory, sortBy, b
       (activeCategory === 'saved'
         ? bookmarkedIds.includes(note.noteId ?? note.id)
         : getNoteCategory(note).toLocaleLowerCase() === activeCategory);
-    // File type is not searchable text: "image" would match every photo.
     const searchableText = [note.title, note.subject, note.course, note.name]
       .filter(Boolean)
       .join(' ')

@@ -17,13 +17,11 @@ function dateLabel(attempt) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-/** Saved quiz results. Tapping a row starts a new quiz on the same topic. */
 export function QuizHistory({ attempts, loading = false, onOpenAttempt }) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? attempts : attempts.slice(0, COLLAPSED_COUNT);
   const hidden = attempts.length - shown.length;
-  // Last 10 scores, oldest first, so the bars read left (older) to right (newer).
   const trend = attempts
     .slice(0, 10)
     .map((attempt) => {

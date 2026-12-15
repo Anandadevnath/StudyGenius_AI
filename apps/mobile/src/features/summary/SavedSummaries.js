@@ -12,7 +12,6 @@ function savedDate(item) {
   return date ? date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 }
 
-/** Saved summaries: open one or delete it. Shows a retry when loading failed. */
 export function SavedSummaries({ items, status, onOpen, onDelete, onRetry }) {
   const { colors } = useTheme();
   if (items.length === 0 && status !== 'error') return null;

@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../../components/Text';
 import { Button } from '../../components/Button';
 
-/** Full-screen photo. Pinch to zoom works on iOS; Android shows it fitted. */
 export function PhotoViewer({ visible, uri, title, onClose, onQuiz }) {
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);

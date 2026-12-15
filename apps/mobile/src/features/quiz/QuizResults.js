@@ -16,7 +16,6 @@ const SAVE_TEXT = {
   error: 'Could not save your result',
 };
 
-/** Score, answer review and the next-step buttons. */
 export function QuizResults({ quiz, title, answers, score, saveState, onRetrySave, onRetake, onRetryMissed, onNew }) {
   const { colors } = useTheme();
   const total = quiz.questions.length;
@@ -26,7 +25,6 @@ export function QuizResults({ quiz, title, answers, score, saveState, onRetrySav
   const [reviewing, setReviewing] = useState(false);
   const counter = useRef(new Animated.Value(0)).current;
 
-  // Count the score up from 0.
   useEffect(() => {
     const id = counter.addListener(({ value }) => setShown(Math.round(value)));
     Animated.timing(counter, {

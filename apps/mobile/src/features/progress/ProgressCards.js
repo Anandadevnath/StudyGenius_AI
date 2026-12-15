@@ -7,7 +7,6 @@ import { Button } from '../../components/Button';
 import { ProgressBar } from '../../components/ProgressBar';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** Completed sessions this week against the weekly target. */
 export function WeeklyGoalCard({ goal }) {
   const { colors } = useTheme();
   const reached = goal.done >= goal.target;
@@ -50,7 +49,6 @@ export function WeeklyGoalCard({ goal }) {
   );
 }
 
-/** Points at the lowest-scoring quiz topic with a one-tap practice button. */
 export function WeakestTopicCard({ weakest, onPractice }) {
   const { colors } = useTheme();
 
@@ -77,7 +75,6 @@ export function WeakestTopicCard({ weakest, onPractice }) {
   );
 }
 
-/** Milestone badges; locked ones are dimmed. */
 export function AchievementsCard({ achievements }) {
   const { colors } = useTheme();
   const unlockedCount = achievements.filter((item) => item.unlocked).length;

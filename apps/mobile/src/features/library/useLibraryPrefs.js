@@ -12,7 +12,6 @@ export const SORT_OPTIONS = [
 
 const keyFor = (uid) => `studygenius-library-prefs/${uid}`;
 
-/** List/grid and sort choice, remembered per account on this device. */
 export function useLibraryPrefs(ownerUid) {
   const [prefs, setPrefs] = useState({ viewMode: 'list', sortBy: 'recent' });
 

@@ -7,7 +7,6 @@ import { useTheme } from '../../theme/ThemeProvider';
 
 const STEPS = ['Reading your notes…', 'Finding the key points…', 'Writing the summary…', 'Almost there…'];
 
-/** Spinner with rotating progress text and a cancel button. */
 export function SummaryLoading({ onCancel }) {
   const { colors } = useTheme();
   const [step, setStep] = useState(0);

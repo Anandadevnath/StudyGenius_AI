@@ -210,7 +210,6 @@ export default function ProfileScreen() {
     setProfileSaving(true);
     try {
       await setProfileDetails(draft);
-      // Keep the account name in step so every screen greets you the same way.
       const name = draft.profileName.trim();
       if (name && name !== user?.displayName) {
         await useAuthStore

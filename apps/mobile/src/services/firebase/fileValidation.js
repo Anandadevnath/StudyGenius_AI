@@ -12,14 +12,13 @@ const MIME_BY_EXTENSION = {
   webp: 'image/webp',
 };
 
-export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
 export function extensionOf(name) {
   const match = /\.([a-z0-9]+)$/i.exec(name ?? '');
   return match ? match[1].toLowerCase() : '';
 }
 
-/** Pickers sometimes omit the MIME type; derive it from the file extension. */
 export function resolveMimeType(file) {
   const mime = String(file?.mimeType || file?.type || '')
     .split(';', 1)[0]
@@ -59,7 +58,6 @@ export function extensionForMimeType(mimeType) {
   return ALLOWED_MIME_TYPES[mimeType] ?? null;
 }
 
-/** Builds a safe upload filename while preserving the selected file's format. */
 export function fileNameForTitle(title, file) {
   const safeTitle = String(title ?? '').trim().replace(/[\\/]/g, '-');
   if (!safeTitle) return '';

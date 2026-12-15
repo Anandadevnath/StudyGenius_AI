@@ -1,6 +1,3 @@
-/**
- * Auth form validation helper tests (pure functions).
- */
 import {
   validateEmail,
   validatePassword,

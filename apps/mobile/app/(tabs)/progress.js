@@ -37,11 +37,9 @@ const STAT_ROUTES = {
 };
 
 const REFRESH_TIMEOUT_MS = 6000;
-// Re-fetching on every tab switch is wasteful; focus refreshes at most this often.
 const FOCUS_REFRESH_MS = 60000;
 const SUBJECT_PREVIEW = 5;
 
-/** Lets pull-to-refresh stop even if a network request never settles. */
 function withRefreshDeadline(promise) {
   let timer;
   const deadline = new Promise((resolve) => {

@@ -5,7 +5,6 @@ import { Text } from '../../components/Text';
 import { Chip } from '../../components/Chip';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** Search box, category chips, sort button and list/grid switch. */
 export function LibraryToolbar({
   searchQuery,
   onSearchChange,

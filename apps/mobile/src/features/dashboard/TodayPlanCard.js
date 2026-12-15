@@ -8,7 +8,6 @@ import { formatTimeRange } from '../../stores/plannerStore';
 
 const MAX_ROWS = 3;
 
-/** Today's planner sessions in time order, or a prompt to plan the day. */
 export function TodayPlanCard({ sessions, onPress }) {
   const { colors } = useTheme();
   const sorted = [...sessions].sort((a, b) =>

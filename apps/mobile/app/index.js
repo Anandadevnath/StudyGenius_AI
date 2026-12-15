@@ -10,7 +10,6 @@ import { Card } from '../src/components/Card';
 import { FadeInView } from '../src/components/FadeInView';
 import { useTheme } from '../src/theme/ThemeProvider';
 
-// Each line describes something the app really does.
 const FEATURES = [
   {
     icon: 'document-text',
@@ -35,7 +34,6 @@ const FEATURES = [
 const TONE_BG = { primary: 'primarySoft', ai: 'aiAccentSoft', highlight: 'aiHighlightSoft' };
 const TONE_FG = { primary: 'primary', ai: 'aiAccent', highlight: 'aiHighlight' };
 
-/** Hero artwork that gently floats up and down. */
 function HeroArt({ colors }) {
   const float = useRef(new Animated.Value(0)).current;
 

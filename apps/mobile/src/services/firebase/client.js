@@ -8,8 +8,6 @@ import {
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
-// Expo only inlines EXPO_PUBLIC_* values written out by name, so process.env[key]
-// would be empty in release builds.
 function readPublicConfig() {
   return {
     EXPO_PUBLIC_FIREBASE_API_KEY: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -21,10 +19,6 @@ function readPublicConfig() {
   };
 }
 
-/**
- * Reads Firebase client config from EXPO_PUBLIC_* env vars.
- * @throws {Error} if any required variable is missing
- */
 export function getFirebaseClientConfig() {
   const env = readPublicConfig();
   const missing = Object.keys(env).filter((key) => !env[key] || env[key].trim() === '');
@@ -59,11 +53,6 @@ export function getFirebaseApp() {
 
 let authInstance = null;
 
-/**
- * Returns the shared Auth instance bound to persistent storage. Auth keeps its
- * state in memory unless initializeAuth is given a persistence store, which
- * would sign the user out on every app reload.
- */
 export function getFirebaseAuth() {
   if (authInstance) {
     return authInstance;
@@ -78,8 +67,6 @@ export function getFirebaseAuth() {
           : getReactNativePersistence(asyncStorage),
     });
   } catch (_error) {
-    // initializeAuth throws when the app already has auth attached (e.g. after
-    // Fast Refresh re-evaluated this module); reuse that instance instead.
     authInstance = getAuth(app);
   }
   return authInstance;

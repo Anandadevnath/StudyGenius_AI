@@ -1,6 +1,3 @@
-/**
- * File-validation boundary tests (pure functions, no mocks).
- */
 import {
   validateNoteFile,
   resolveMimeType,

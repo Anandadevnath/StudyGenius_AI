@@ -45,7 +45,6 @@ export default function LoginScreen() {
   const [touched, setTouched] = useState({});
   const [submitError, setSubmitError] = useState(null);
 
-  // Dismiss the inline sign-in error after a few seconds.
   useAutoDismiss(submitError, () => setSubmitError(null));
 
   const pending = useAuthStore((s) => s.actionPending);

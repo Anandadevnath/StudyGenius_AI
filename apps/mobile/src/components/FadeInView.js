@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing } from 'react-native';
 
-/** Fades and slides its children up once on mount; `delay` staggers siblings. */
 export function FadeInView({ children, delay = 0, style }) {
   const progress = useRef(new Animated.Value(0)).current;
 

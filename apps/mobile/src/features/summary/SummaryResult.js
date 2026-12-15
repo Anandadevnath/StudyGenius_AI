@@ -25,7 +25,6 @@ function SectionTitle({ icon, color, children, right }) {
   );
 }
 
-/** The generated summary with its actions. `style` is null for a saved summary. */
 export function SummaryResult({ summary, style, saved, saving, onSave, onNew, onQuiz, onOtherStyle }) {
   const { colors } = useTheme();
   const [collapsed, setCollapsed] = useState(() => new Set());

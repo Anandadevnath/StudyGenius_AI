@@ -1,8 +1,3 @@
-/**
- * Statements to initialize the cache database. Idempotent (IF NOT EXISTS) so
- * running them on every app start is safe.
- * @type {string[]}
- */
 export const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS meta (
      key TEXT PRIMARY KEY NOT NULL,
@@ -67,8 +62,6 @@ export const SCHEMA_STATEMENTS = [
    );`,
   `CREATE INDEX IF NOT EXISTS idx_cached_quiz_attempts_owner
      ON cached_quiz_attempts (ownerUid, completedAt DESC);`,
-  // Deletion intents survive restarts and sign-outs until Firestore confirms
-  // them, so a stale remote copy cannot bring a deleted session back.
   `CREATE TABLE IF NOT EXISTS planner_deletions (
      sessionId TEXT PRIMARY KEY NOT NULL,
      ownerUid TEXT NOT NULL,
@@ -76,8 +69,6 @@ export const SCHEMA_STATEMENTS = [
    );`,
   `CREATE INDEX IF NOT EXISTS idx_planner_deletions_owner
      ON planner_deletions (ownerUid);`,
-  // Same idea for notes: a delete made offline must not come back when the
-  // stale Firestore document is read on the next load.
   `CREATE TABLE IF NOT EXISTS note_deletions (
      noteId TEXT PRIMARY KEY NOT NULL,
      ownerUid TEXT NOT NULL,
@@ -85,8 +76,6 @@ export const SCHEMA_STATEMENTS = [
    );`,
   `CREATE INDEX IF NOT EXISTS idx_note_deletions_owner
      ON note_deletions (ownerUid);`,
-  // Saved-summary deletions need the same protection: Firestore remains the
-  // source, but a pending intent prevents a failed delete from reappearing.
   `CREATE TABLE IF NOT EXISTS summary_deletions (
      summaryId TEXT PRIMARY KEY NOT NULL,
      ownerUid TEXT NOT NULL,

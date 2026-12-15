@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** Upload button that slides out of the way while the list scrolls down. */
 export function UploadFab({ hidden, onPress }) {
   const theme = useTheme();
   const offset = useRef(new Animated.Value(0)).current;

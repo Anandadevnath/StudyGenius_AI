@@ -9,7 +9,6 @@ import {
 const DAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEK_LENGTH = 7;
 
-/** Formats a duration for the compact stat tiles, e.g. 90 → "1.5h". */
 export function formatCompactDuration(minutes) {
   const value = Math.max(0, Math.round(Number(minutes) || 0));
   if (value < 60) return `${value}m`;
@@ -17,7 +16,6 @@ export function formatCompactDuration(minutes) {
   return `${Number(hours.toFixed(1))}h`;
 }
 
-/** Minutes of study from sessions that were actually completed. */
 export function completedMinutes(sessions = []) {
   return sessions.reduce(
     (total, session) =>
@@ -34,10 +32,6 @@ function completedDateSet(sessions) {
   );
 }
 
-/**
- * Counts consecutive completed days ending today (or yesterday, so a streak is
- * not reported as broken before today's session is done).
- */
 export function getDayStreak(sessions = [], today = todayKey()) {
   const days = completedDateSet(sessions);
   if (days.size === 0) return 0;
@@ -51,7 +45,6 @@ export function getDayStreak(sessions = [], today = todayKey()) {
   return streak;
 }
 
-/** Longest run of consecutive completed days in the supplied sessions. */
 export function getBestStreak(sessions = []) {
   const days = [...completedDateSet(sessions)].sort();
   let best = 0;
@@ -66,7 +59,6 @@ export function getBestStreak(sessions = []) {
   return best;
 }
 
-/** Builds the last seven days of completed study time for the bar chart. */
 export function buildWeeklyChart(sessions = [], today = todayKey(), { current = true } = {}) {
   const entries = Array.from({ length: WEEK_LENGTH }, (_, index) => {
     const date = addDaysToKey(today, index - (WEEK_LENGTH - 1));
@@ -87,8 +79,6 @@ export function buildWeeklyChart(sessions = [], today = todayKey(), { current = 
   const peakMinutes = Math.max(...entries.map((entry) => entry.minutes), 0);
   const completedCount = entries.reduce((total, entry) => total + entry.completed, 0);
   const peakCompleted = Math.max(...entries.map((entry) => entry.completed), 0);
-  // Older sessions may not have start/end times. Fall back to completed-session
-  // counts so the chart still reflects real activity.
   const usesMinutes = totalMinutes > 0;
   const peak = usesMinutes ? peakMinutes : peakCompleted;
   const measure = (entry) => (usesMinutes ? entry.minutes : entry.completed);
@@ -117,7 +107,6 @@ export function buildWeeklyChart(sessions = [], today = todayKey(), { current = 
           ? String(entry.completed)
           : '0',
       value: peak > 0 ? (usesMinutes ? entry.minutes : entry.completed) / peak : 0,
-      // No "best day" when every day looks the same.
       peak: peak > 0 && !allEqual && (usesMinutes ? entry.minutes : entry.completed) === peak,
       detail: `${formatDateShort(entry.date)} · ${entry.completed} completed${
         entry.total > entry.completed ? ` of ${entry.total}` : ''
@@ -157,7 +146,6 @@ export function getSubjectIcon(subject) {
 
 const isAllCaps = (text) => text.length > 4 && text === text.toUpperCase();
 
-/** Groups planner sessions by subject (ignoring letter case) and measures completion. */
 export function buildSubjectProgress(sessions = []) {
   const groups = new Map();
 
@@ -176,7 +164,6 @@ export function buildSubjectProgress(sessions = []) {
 
   return [...groups.values()]
     .map(({ spellings, ...group }) => {
-      // Show the most-used spelling; prefer one that is not shouting in ALL CAPS.
       const [subject] = [...spellings.entries()].sort(
         (a, b) => b[1] - a[1] || Number(isAllCaps(a[0])) - Number(isAllCaps(b[0])),
       )[0];
@@ -197,7 +184,6 @@ export function buildSubjectProgress(sessions = []) {
     });
 }
 
-/** Count, average and best score across saved quiz attempts. */
 export function buildQuizStats(attempts = []) {
   const scored = (Array.isArray(attempts) ? attempts : [])
     .map((attempt) => {
@@ -220,7 +206,6 @@ export function buildQuizStats(attempts = []) {
 
 export const WEEKLY_GOAL_SESSIONS = 5;
 
-/** The topic with the lowest average quiz score, when it is below 80%. */
 export function buildWeakestTopic(attempts = []) {
   const groups = new Map();
   for (const attempt of Array.isArray(attempts) ? attempts : []) {
@@ -288,7 +273,6 @@ export function buildAchievements({ completedSessions, bestStreak, quizCount, be
   ];
 }
 
-/** Creates every value rendered by the Progress screen from real app data. */
 export function buildProgressData({
   sessions = [],
   notes = [],
@@ -303,7 +287,6 @@ export function buildProgressData({
   const completedSessions = safeSessions.filter((session) => session?.done).length;
   const totalSessions = safeSessions.length;
   const completion = totalSessions > 0 ? completedSessions / totalSessions : 0;
-  // weekOffset 0 is the last 7 days; -1 is the 7 days before that, and so on.
   const thisWeek = buildWeeklyChart(safeSessions, today);
   const weekly =
     weekOffset === 0

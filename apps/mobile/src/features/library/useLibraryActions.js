@@ -13,11 +13,6 @@ import {
 } from '../../services/firebase/fileValidation';
 import { formatBytes, pluralize } from '../../utils/format';
 
-/**
- * Everything the Library does to notes: upload, rename, delete (one or many),
- * study, and the state of the sheets and dialogs those open.
- * `onUploaded` runs after a successful upload so the screen can show the new note.
- */
 export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -25,20 +20,17 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
   const removeNote = useNotesStore((state) => state.removeNote);
   const renameNote = useNotesStore((state) => state.renameNote);
 
-  // Upload
   const [uploadSheetVisible, setUploadSheetVisible] = useState(false);
   const [uploadNameVisible, setUploadNameVisible] = useState(false);
   const [uploadTitle, setUploadTitle] = useState('');
   const [selectedUpload, setSelectedUpload] = useState(null);
   const [uploadSaving, setUploadSaving] = useState(false);
-  // Per-note sheets and dialogs
   const [menuNote, setMenuNote] = useState(null);
   const [studyNote, setStudyNote] = useState(null);
   const [viewerNote, setViewerNote] = useState(null);
   const [renameNoteId, setRenameNoteId] = useState(null);
   const [renameTitle, setRenameTitle] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
-  // Multi-select
   const [selectedIds, setSelectedIds] = useState([]);
   const [selecting, setSelecting] = useState(false);
   const [bulkDeleteVisible, setBulkDeleteVisible] = useState(false);
@@ -46,7 +38,6 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
   const error = (title, err, fallback) =>
     showToast({ tone: 'error', title, message: err?.message || fallback });
 
-  // ---- upload -------------------------------------------------------------
   const handleUpload = useCallback(
     async (rawFile) => {
       if (!ownerUid) {
@@ -58,15 +49,12 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
         showToast({ tone: 'error', title: 'Unsupported format', message: 'Supported: JPG, PNG, WEBP.' });
         return;
       }
-      // Some pickers omit the size; read it from the local file when needed.
       let size = rawFile.size;
       if ((typeof size !== 'number' || size <= 0) && rawFile.uri) {
         try {
           const info = await FileSystem.getInfoAsync(rawFile.uri);
           if (info?.size) size = info.size;
-        } catch (_error) {
-          // Falls through to the empty-file message.
-        }
+        } catch (_error) {}
       }
       if (typeof size !== 'number' || size <= 0) {
         showToast({ tone: 'error', title: 'Empty file', message: 'That file has no readable content.' });
@@ -165,7 +153,6 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
     }
   }, [uploadTitle, selectedUpload, uploadSaving, ownerUid, addNote, onUploaded, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- study --------------------------------------------------------------
   const openQuiz = useCallback(
     (note) => router.push({ pathname: '/quiz', params: { topic: note.title, noteId: note.id } }),
     [router],
@@ -179,16 +166,13 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
         try {
           const res = await fetch(raw.downloadUrl);
           if (res.ok) content = await res.text();
-        } catch (_err) {
-          // The summary screen still opens with the title; the text can be pasted.
-        }
+        } catch (_err) {}
       }
       router.push({ pathname: '/summary', params: { title: note.title, content } });
     },
     [storeNotes, router],
   );
 
-  // ---- rename -------------------------------------------------------------
   const startRename = useCallback((note) => {
     setRenameNoteId(note.id);
     setRenameTitle(note.title || '');
@@ -206,14 +190,12 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
       showToast({ tone: 'error', title: 'Invalid name', message: 'Note name cannot be empty.' });
       return;
     }
-    // Optimistic: the store renames at once and rolls back if saving fails.
     renameNote({ noteId: renameNoteId, ownerUid, title }).catch((err) =>
       error('Rename failed', err, 'Could not save the new name.'),
     );
     closeRename();
   }, [renameNoteId, renameTitle, ownerUid, renameNote, closeRename, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- delete -------------------------------------------------------------
   const confirmDelete = useCallback(async () => {
     const target = deleteTarget;
     setDeleteTarget(null);
@@ -226,7 +208,6 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
     }
   }, [deleteTarget, removeNote, ownerUid, showToast]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- multi-select -------------------------------------------------------
   const startSelecting = useCallback((note) => {
     setSelecting(true);
     setSelectedIds(note ? [note.id] : []);

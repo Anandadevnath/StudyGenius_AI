@@ -47,7 +47,6 @@ import { useToast } from '../../src/components/Toast';
 import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
 import { ensureNotificationPermission } from '../../src/services/notifications/studyReminder';
 
-/** A session is missed when it is not done and its end (or start) time has passed. */
 function isOverdue(session, today, nowMinutes) {
   if (session.done || !session.date) return false;
   if (session.date < today) return true;
@@ -75,8 +74,6 @@ export default function PlannerScreen() {
 
   const ownerUid = user?.uid;
 
-  // Re-check every minute so "today" and missed sessions stay correct when the
-  // screen is left open past midnight.
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000);
@@ -97,7 +94,6 @@ export default function PlannerScreen() {
     };
   }, [sessions, selectedDate]);
 
-  // "Now" / "Next" line for today's first unfinished session.
   const nextUp = (() => {
     if (selectedDate !== today) return null;
     const toMinutes = (value) => {
@@ -162,7 +158,6 @@ export default function PlannerScreen() {
     }
   }, [load, ownerUid]);
 
-  // Surface a load failure once, then dismiss it automatically.
   const lastErrorRef = useRef(null);
   useEffect(() => {
     if (!error) {
@@ -178,7 +173,7 @@ export default function PlannerScreen() {
   useAutoDismiss(error, clearError, 5000);
 
   const [formVisible, setFormVisible] = useState(false);
-  const [editing, setEditing] = useState(null); // session being edited, or null for "add"
+  const [editing, setEditing] = useState(null);
   const [planGeneratorVisible, setPlanGeneratorVisible] = useState(false);
 
   const openAddModal = useCallback(() => {
@@ -201,7 +196,6 @@ export default function PlannerScreen() {
       } else {
         await addSession({ ownerUid, session: draft });
       }
-      // Show the day the session now lives on.
       selectDate(draft.date);
       setFormVisible(false);
     },
@@ -304,7 +298,6 @@ export default function PlannerScreen() {
           savedIds.push(saved.id);
         }
       } catch (err) {
-        // All or nothing: remove what was added so no half plan is left behind.
         await Promise.all(
           savedIds.map((sessionId) => removeSession({ sessionId, ownerUid }).catch(() => {})),
         );

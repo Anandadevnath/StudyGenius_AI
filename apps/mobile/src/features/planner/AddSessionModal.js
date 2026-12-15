@@ -26,7 +26,6 @@ import {
   validateSessionDraft,
 } from '../../stores/plannerStore';
 
-/** Date picked in the time dialog -> the 12-hour text + period the form stores. */
 function toTimeFields(date) {
   const hours = date.getHours();
   return {
@@ -35,14 +34,12 @@ function toTimeFields(date) {
   };
 }
 
-/** Stored 24-hour "HH:MM" -> the 12-hour text + period the form stores. */
 function fromTime24(value) {
   const [h, m] = String(value || '').split(':').map(Number);
   if (!Number.isInteger(h) || !Number.isInteger(m)) return { text: '', period: 'AM' };
   return toTimeFields(new Date(2000, 0, 1, h, m));
 }
 
-/** Form text + period -> a Date for the picker's starting value. */
 function toPickerDate(text, period, fallbackHour) {
   const date = new Date();
   const parsed = parseTimeInput(text, period);
@@ -55,10 +52,6 @@ function toPickerDate(text, period, fallbackHour) {
   return date;
 }
 
-/**
- * Add or edit a study session. `session` set means edit mode.
- * `onSubmit(draft)` must resolve on success and throw on failure.
- */
 export function AddSessionModal({ visible, session, defaultDate, today, onClose, onSubmit }) {
   const { colors } = useTheme();
   const { showToast } = useToast();
@@ -73,10 +66,9 @@ export function AddSessionModal({ visible, session, defaultDate, today, onClose,
   const [remind, setRemind] = useState(false);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [picker, setPicker] = useState(null); // 'date' | 'start' | 'end' | null
+  const [picker, setPicker] = useState(null);
   const scrollRef = useRef(null);
 
-  // Fill the form each time the modal opens.
   useEffect(() => {
     if (!visible) return;
     setTitle(session?.title ?? '');
@@ -109,7 +101,6 @@ export function AddSessionModal({ visible, session, defaultDate, today, onClose,
       startPeriod: start.period,
       end: end.text,
       endPeriod: end.period,
-      // An existing session may keep a date that is now in the past.
       today: editing && session.date < today ? session.date : today,
     });
 
@@ -156,7 +147,6 @@ export function AddSessionModal({ visible, session, defaultDate, today, onClose,
       >
         <Pressable
           style={StyleSheet.absoluteFill}
-          // Typed text is kept: only an untouched form closes on a backdrop tap.
           onPress={dirty ? undefined : onClose}
           accessibilityLabel="Close session form"
         />

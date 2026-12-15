@@ -16,7 +16,6 @@ import { useTheme } from '../theme/ThemeProvider';
 
 const ToastContext = createContext(null);
 
-// Short by default: success and info are glanced at, errors are read.
 const TONES = {
   success: { icon: 'checkmark-circle', duration: 2200 },
   info: { icon: 'information-circle', duration: 2800 },
@@ -53,7 +52,6 @@ function ToastItem({ toast, onDone }) {
     timerRef.current = setTimeout(dismiss, durationRef.current);
   }, [dismiss]);
 
-  // Slide in once.
   useEffect(() => {
     Animated.parallel([
       Animated.spring(translateY, { toValue: 0, useNativeDriver: true, bounciness: 5, speed: 14 }),
@@ -62,12 +60,10 @@ function ToastItem({ toast, onDone }) {
     return () => clearTimeout(timerRef.current);
   }, [translateY, opacity]);
 
-  // Restart the countdown when the same toast fires again (`bump`).
   useEffect(() => {
     startTimer();
   }, [toast.bump, startTimer]);
 
-  // Swipe up to dismiss; the countdown pauses while a finger is down.
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -128,10 +124,6 @@ function ToastItem({ toast, onDone }) {
   );
 }
 
-/**
- * One toast at a time. The same message firing again only restarts its timer,
- * an error jumps ahead of a lower-priority toast, and the rest wait their turn.
- */
 export function ToastProvider({ children }) {
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState(null);
@@ -161,7 +153,6 @@ export function ToastProvider({ children }) {
       if (active && toastKey(active) === key) {
         show({ ...active, bump: active.bump + 1 });
       } else if (queueRef.current.some((queued) => toastKey(queued) === key)) {
-        // Already waiting.
       } else if (!active) {
         show({ ...toast, id: ++nextId.current });
       } else if (tone === 'error' && active.tone !== 'error') {
@@ -206,7 +197,6 @@ export function ToastProvider({ children }) {
 
 export function useToast() {
   const ctx = useContext(ToastContext);
-  // Outside the provider (e.g. in a test) toasts are silently skipped.
   return ctx ?? { showToast: () => {}, dismissToast: () => {} };
 }
 

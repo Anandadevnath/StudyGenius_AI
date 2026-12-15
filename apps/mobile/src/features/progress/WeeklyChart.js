@@ -6,7 +6,6 @@ import { Text } from '../../components/Text';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** A bar that grows from zero to its height whenever the height changes. */
 function GrowingBar({ height, color }) {
   const grown = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -24,7 +23,6 @@ export function WeeklyChart({ data, onPrev, onNext, canNext = false }) {
   const theme = useTheme();
   const { colors } = theme;
   const [selectedKey, setSelectedKey] = useState(null);
-  // A bar picked earlier should not stay highlighted once the data changes.
   useEffect(() => setSelectedKey(null), [data]);
   const selected = data.bars.find((bar) => bar.key === selectedKey) ?? null;
 

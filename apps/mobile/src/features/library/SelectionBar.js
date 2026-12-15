@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** Replaces the toolbar while notes are being selected. */
 export function SelectionBar({ count, total, onSelectAll, onDelete, onCancel }) {
   const { colors } = useTheme();
   const allSelected = count === total;

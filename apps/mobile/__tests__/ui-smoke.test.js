@@ -1,9 +1,3 @@
-/**
- * ui-smoke.test.js — verifies the shared UI components and mock fixtures load
- * without throwing. Screens are exercised visually; screens that import
- * expo-router are covered by the router's own build, not this unit test.
- */
-
 import { Button } from '../src/components/Button';
 import { Card } from '../src/components/Card';
 import { Input } from '../src/components/Input';

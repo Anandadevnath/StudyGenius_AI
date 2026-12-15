@@ -4,10 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/**
- * Bottom sheet with a list of choices.
- * options: [{key, label, sub, icon, tone: 'default'|'danger', fg, bg, disabled, onPress}]
- */
 export function OptionSheet({ visible, title, subtitle, options, onClose }) {
   const { colors } = useTheme();
 

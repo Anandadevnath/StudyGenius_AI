@@ -24,7 +24,6 @@ const COPY = {
   },
 };
 
-/** Centered state for an empty library, an empty search, or a load failure. */
 export function LibraryEmptyState({ variant, message, actionLabel, actionIcon, onAction }) {
   const { colors } = useTheme();
   const copy = COPY[variant];

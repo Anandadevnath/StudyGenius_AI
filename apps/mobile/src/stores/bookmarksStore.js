@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const keyFor = (uid) => `studygenius-bookmarks/${uid}`;
 
-/** Per-device bookmarks (note ids) for the signed-in user. */
 export const useBookmarksStore = create((set, get) => ({
   ownerUid: null,
   ids: [],
@@ -18,9 +17,7 @@ export const useBookmarksStore = create((set, get) => ({
       const raw = await AsyncStorage.getItem(keyFor(ownerUid));
       const ids = raw ? JSON.parse(raw) : [];
       if (get().ownerUid === ownerUid && Array.isArray(ids)) set({ ids });
-    } catch (_error) {
-      // Bookmarks are best-effort; start empty if storage is unreadable.
-    }
+    } catch (_error) {}
   },
 
   toggle: async (noteId) => {
@@ -30,9 +27,7 @@ export const useBookmarksStore = create((set, get) => ({
     set({ ids: next });
     try {
       await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(next));
-    } catch (_error) {
-      // Keep the in-memory change for this session.
-    }
+    } catch (_error) {}
   },
 }));
 

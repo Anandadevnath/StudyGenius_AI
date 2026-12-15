@@ -1,7 +1,3 @@
-/**
- * Converts Firestore timestamps, Date objects, ISO strings, or epoch numbers
- * into milliseconds. Returns 0 when the value cannot be parsed.
- */
 export function toTimestampMillis(value) {
   if (!value) return 0;
   if (typeof value.toMillis === 'function') return value.toMillis();
@@ -12,13 +8,11 @@ export function toTimestampMillis(value) {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
-/** Converts a timestamp-like value into a Date, or null when invalid. */
 export function toDate(value) {
   const millis = toTimestampMillis(value);
   return millis ? new Date(millis) : null;
 }
 
-/** "Just now", "5 mins ago", "3 hrs ago", "2 days ago", then a short date. */
 export function relativeTime(value) {
   const d = toDate(value);
   if (!d) return 'Just now';

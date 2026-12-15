@@ -10,7 +10,6 @@ export function OptionRow({ option, selected, onPress, disabled = false, tone = 
   const scale = useRef(new Animated.Value(1)).current;
   const shake = useRef(new Animated.Value(0)).current;
 
-  // Feedback once the answer is revealed: the right option pops, a wrong pick shakes.
   useEffect(() => {
     if (tone === 'correct') {
       Animated.sequence([

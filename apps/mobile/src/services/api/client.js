@@ -36,11 +36,6 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Makes an authenticated request to the backend.
- * @param {{path: string, method?: 'GET'|'POST', body?: object, timeoutMs?: number}} options
- * @returns {Promise<any>} parsed JSON response
- */
 export async function apiRequest({ path, method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   const baseUrl = resolveApiBaseUrl();
   if (!baseUrl) {

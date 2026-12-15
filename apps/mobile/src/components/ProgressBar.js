@@ -8,7 +8,6 @@ export function ProgressBar({ progress = 0, color, height = 8, trackColor, style
   const clamped = Math.max(0, Math.min(1, progress));
   const fill = useRef(new Animated.Value(0)).current;
 
-  // Width animates on layout, so the native driver is not an option here.
   useEffect(() => {
     Animated.timing(fill, {
       toValue: clamped,

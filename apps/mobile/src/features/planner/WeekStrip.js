@@ -31,7 +31,6 @@ export function WeekStrip({
     return `${start} – ${end}`;
   })();
 
-  // Swipe the day row left/right to change week.
   const changeWeekRef = useRef(onChangeWeek);
   changeWeekRef.current = onChangeWeek;
   const swipe = useMemo(

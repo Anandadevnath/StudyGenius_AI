@@ -1,9 +1,3 @@
-/**
- * Cache fallback tests — the SQLite native module is missing from Expo Go
- * (SDK 53+), so cache.js falls back to an AsyncStorage-backed driver. These
- * tests re-create the native-module-missing failure and verify that drafts
- * and deletion intents still persist across a db reset (an app restart).
- */
 import {
   _resetCacheDb,
   addNoteDeletion,
@@ -58,9 +52,9 @@ describe('cache fallback without SQLite', () => {
         createdAt: '2026-01-02T00:00:00.000Z',
       },
     ]);
-    await flushAsync(); // let the write-through persist
+    await flushAsync();
 
-    _resetCacheDb(); // simulates an app restart
+    _resetCacheDb();
 
     await expect(getCachedNotes('uid-1')).resolves.toEqual([
       expect.objectContaining({ noteId: 'n1', title: 'Kept', size: 1200 }),

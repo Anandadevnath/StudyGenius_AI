@@ -23,7 +23,6 @@ export function SessionCard({
 
   const isDone = Boolean(session.done);
 
-  // The timeline node pops when a session becomes done (not on first render).
   const pop = useRef(new Animated.Value(1)).current;
   const wasDone = useRef(isDone);
   useEffect(() => {

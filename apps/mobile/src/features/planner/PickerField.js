@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** A tappable form row that shows a chosen value and opens a native picker. */
 export function PickerField({ label, value, placeholder, icon, error, onPress }) {
   const { colors } = useTheme();
 

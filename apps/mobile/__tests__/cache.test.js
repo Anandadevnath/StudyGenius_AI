@@ -1,7 +1,3 @@
-/**
- * SQLite cache service tests — uses an injected fake database handle so no
- * native expo-sqlite is required. Verifies SQL/params and data flow.
- */
 import {
   _setCacheDb,
   _resetCacheDb,
@@ -143,7 +139,6 @@ describe('cache service', () => {
       'DELETE FROM cached_planner_sessions WHERE ownerUid = ? AND COALESCE(pendingSync, 0) = 0',
       ['uid-1'],
     );
-    // Offline drafts and delete intents must survive a sign-out.
     expect(db.runAsync).not.toHaveBeenCalledWith(
       'DELETE FROM pending_uploads WHERE ownerUid = ?',
       expect.anything(),

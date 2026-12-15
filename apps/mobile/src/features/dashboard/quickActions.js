@@ -1,4 +1,3 @@
-// Home shortcuts. Subtitles describe what each flow really does.
 export const quickActions = [
   {
     key: 'summary',

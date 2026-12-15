@@ -33,7 +33,6 @@ function FieldLabel({ icon, children }) {
   );
 }
 
-/** The "Build a quiz" form. State lives in the screen so it survives a failed run. */
 export function QuizInput({
   content,
   onContentChange,

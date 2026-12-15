@@ -6,7 +6,6 @@ import { Button } from '../../components/Button';
 import { useTheme } from '../../theme/ThemeProvider';
 import { formatBytes } from '../../utils/format';
 
-/** Name a picked file, then upload it. */
 export function UploadNameModal({ visible, file, title, onTitleChange, saving, progress, onSave, onClose }) {
   const { colors } = useTheme();
 

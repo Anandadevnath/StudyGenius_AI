@@ -1,14 +1,12 @@
 import { useAuthStore } from '../stores/authStore';
 import { useProfileSettingsStore } from '../stores/profileSettingsStore';
 
-/** One answer to "what do we call this user?" for every screen. */
 export function getDisplayName({ profileName, displayName, email }) {
   return (
     profileName?.trim() || displayName?.trim() || (email ? email.split('@')[0] : '') || 'Learner'
   );
 }
 
-/** Up to two initials from a display name, e.g. "Ada Lovelace" -> "AL". */
 export function getInitials(name) {
   const parts = String(name || '')
     .trim()

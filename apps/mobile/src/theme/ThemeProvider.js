@@ -18,7 +18,6 @@ export function ThemeProvider({ children, mode }) {
 export function useTheme() {
   const theme = useContext(ThemeContext);
   if (!theme) {
-    // Fallback so a component never crashes outside the provider.
     return { scheme: 'light', colors: palettes.light, ...tokens };
   }
   return theme;

@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** Bottom sheet for choosing, taking or removing the profile photo. */
 export function AvatarSheet({ visible, hasPhoto, onChoose, onRemove, onClose }) {
   const { colors } = useTheme();
   const options = [

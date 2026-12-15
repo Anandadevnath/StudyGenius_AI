@@ -1,4 +1,3 @@
-// Plain-language policies that describe what the app really does.
 export const LAST_UPDATED = 'December 15, 2026';
 
 export const LEGAL_DOCS = {

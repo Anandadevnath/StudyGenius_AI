@@ -18,8 +18,6 @@ function summaryKey(item) {
   return item?.id ?? item?.summaryId ?? null;
 }
 
-// Saved-summary deletes that Firestore has not confirmed yet. Rehydrated from
-// SQLite on each load so a failed delete cannot reappear after a restart.
 const deletedSummaryIds = new Set();
 
 async function hydrateDeletionIntents(ownerUid) {
@@ -44,31 +42,23 @@ async function reconcileDeletions(ownerUid, remoteSummaries, hasMore) {
         await removeSummaryDeletion(ownerUid, summaryId);
         deletedSummaryIds.delete(summaryId);
       }
-    } catch (_error) {
-      // Keep the intent and retry on the next load.
-    }
+    } catch (_error) {}
   }
 }
 
-// Bumped on every request and on clear/reset, so a slow reply that arrives after
-// the user left (or cancelled) is ignored.
 let activeRequest = 0;
 
 export const useAiStore = create((set, get) => ({
   summary: null,
   style: 'concise',
   lastInput: null,
-  status: 'idle', // idle | loading | success | error
+  status: 'idle',
   error: null,
   saving: false,
   savedSummaryId: null,
   savedSummaries: [],
-  savedStatus: 'idle', // idle | loading | error
+  savedStatus: 'idle',
 
-  /**
-   * Generates a summary for the given study content.
-   * @param {{content: string, title?: string, style?: 'concise'|'comprehensive'}} input
-   */
   generateSummary: async ({ content, title, style = 'concise' }) => {
     const requestId = ++activeRequest;
     set({
@@ -91,7 +81,6 @@ export const useAiStore = create((set, get) => ({
     }
   },
 
-  /** Saves the current summary to Firestore. */
   saveSummary: async (customTitle) => {
     const { summary, saving } = get();
     if (!summary) {
@@ -124,7 +113,6 @@ export const useAiStore = create((set, get) => ({
     }
   },
 
-  /** Loads the signed-in user's saved summaries from Firestore. */
   loadSummaries: async (ownerUid) => {
     if (!ownerUid) {
       set({ savedSummaries: [], savedStatus: 'idle' });
@@ -144,7 +132,6 @@ export const useAiStore = create((set, get) => ({
     }
   },
 
-  /** Opens a previously saved summary in the viewer. */
   selectSavedSummary: (item) => {
     if (!item?.summaryData) {
       return;
@@ -158,10 +145,6 @@ export const useAiStore = create((set, get) => ({
     });
   },
 
-  /**
-   * Deletes a saved summary optimistically. A durable intent keeps it hidden
-   * if Firestore cannot be reached, and the delete is retried on the next load.
-   */
   deleteSavedSummary: async (summaryId) => {
     const previous = get().savedSummaries;
     const target = previous.find((item) => summaryKey(item) === summaryId);
@@ -174,26 +157,19 @@ export const useAiStore = create((set, get) => ({
     if (ownerUid) {
       try {
         await addSummaryDeletion(ownerUid, key);
-      } catch (_error) {
-        // Cache is best-effort; still attempt the remote delete.
-      }
+      } catch (_error) {}
     }
 
     try {
       await deleteSummary(summaryId);
-      // Keep the intent until a later remote read proves the summary is gone.
-    } catch (_error) {
-      // Stay deleted locally and retry on the next load.
-    }
+    } catch (_error) {}
   },
 
-  /** Clears the current summary and error state. */
   clear: () => {
     activeRequest += 1;
     set({ summary: null, style: 'concise', status: 'idle', error: null, savedSummaryId: null });
   },
 
-  /** Clears every AI-related value for the signed-out user. */
   reset: () => {
     activeRequest += 1;
     deletedSummaryIds.clear();
@@ -210,7 +186,6 @@ export const useAiStore = create((set, get) => ({
     });
   },
 
-  /** Retries the last generation if there was an error. */
   retry: async () => {
     const { lastInput, generateSummary } = get();
     if (!lastInput) {

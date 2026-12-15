@@ -6,7 +6,6 @@ import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** One key point. Tap the header to collapse or expand the body. */
 export function KeyPointCard({ point, index, collapsed = false, onToggle }) {
   const { colors } = useTheme();
 

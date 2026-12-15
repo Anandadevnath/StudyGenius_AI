@@ -10,7 +10,6 @@ const TONE_FG = { primary: 'primary', ai: 'aiAccent', highlight: 'aiHighlight' }
 
 const COLUMNS = 2;
 
-/** Splits the actions into fixed rows so every tile gets an identical width. */
 function toRows(items, columns) {
   const rows = [];
   for (let index = 0; index < items.length; index += columns) {
@@ -70,8 +69,6 @@ const styles = StyleSheet.create({
   grid: { gap: 12 },
   row: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   cell: { flex: 1 },
-  // The icon and its label form one group at the top; the sub-line drops to
-  // the bottom so a wrapped neighbour never leaves a gap under the label.
   tile: { flex: 1, minHeight: 144, padding: 16, gap: 6 },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   label: { marginTop: 6 },

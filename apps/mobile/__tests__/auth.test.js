@@ -1,6 +1,3 @@
-/**
- * Auth service and store tests. Firebase is mocked; no real credentials.
- */
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,

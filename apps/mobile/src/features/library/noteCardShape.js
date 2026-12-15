@@ -2,7 +2,6 @@ import { getNoteFileType } from './libraryUtils';
 import { formatBytes } from '../../utils/format';
 import { relativeTime } from '../../utils/datetime';
 
-/** A badge only for notes that need attention; a healthy upload needs none. */
 function getNoteBadge(note) {
   if (note.pendingSync) return { label: 'Syncing', tone: 'ai' };
   if (note.status === 'processing') return { label: 'Processing', tone: 'ai' };
@@ -10,7 +9,6 @@ function getNoteBadge(note) {
   return null;
 }
 
-/** Maps a stored note into the plain shape the Library cards and sheets use. */
 export function toNoteCardShape(note) {
   const label = getNoteFileType(note);
   const mime = String(note.fileType || '');

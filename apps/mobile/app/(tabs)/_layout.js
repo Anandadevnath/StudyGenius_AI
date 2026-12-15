@@ -8,8 +8,6 @@ const TAB_BAR_HEIGHT = 64;
 
 export default function TabsLayout() {
   const theme = useTheme();
-  // Android draws edge-to-edge, so a fixed height leaves the labels under the
-  // system gesture bar. The bar has to grow by the bottom inset itself.
   const { bottom } = useSafeAreaInsets();
 
   const icon = (name, focused) => (

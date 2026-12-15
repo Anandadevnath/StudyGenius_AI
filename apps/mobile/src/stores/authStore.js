@@ -11,7 +11,6 @@ export const useAuthStore = create((set, get) => ({
   error: null,
   actionPending: false,
 
-  /** Subscribes to auth state changes; keeps only one listener. */
   bootstrap: () => {
     if (unsubscribeAuthListener) {
       return unsubscribeAuthListener;
@@ -26,8 +25,6 @@ export const useAuthStore = create((set, get) => ({
         });
       });
     } catch (error) {
-      // Firebase is not configured (e.g. web preview without .env). Fall back
-      // to signed-out so the UI still renders instead of crashing.
       set({ status: 'signedOut', error: error.message });
     }
 
@@ -45,8 +42,6 @@ export const useAuthStore = create((set, get) => ({
     set({ actionPending: true, error: null });
     try {
       const user = await authService.register({ email, password, displayName });
-      // Create the Firestore profile. A profile failure must not block sign-in,
-      // but it is surfaced so it can be retried from the profile screen.
       try {
         await createUserProfile({
           uid: user.uid,
@@ -117,7 +112,6 @@ export const useAuthStore = create((set, get) => ({
 
   clearError: () => set({ error: null }),
 
-  /** @returns {Promise<string|null>} */
   getIdToken: () => (get().user ? authService.getIdToken() : Promise.resolve(null)),
 }));
 

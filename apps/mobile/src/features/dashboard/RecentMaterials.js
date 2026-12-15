@@ -45,7 +45,6 @@ export function RecentMaterials({ materials, onOpen }) {
 }
 
 const styles = StyleSheet.create({
-  // Bleeds to the screen edge so the list reads as scrollable.
   scroll: { marginHorizontal: -16 },
   row: { gap: 12, paddingHorizontal: 16, paddingBottom: 4 },
   card: { width: 240, flex: 1 },

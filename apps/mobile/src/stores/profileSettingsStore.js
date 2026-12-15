@@ -19,8 +19,6 @@ const defaults = {
   studyLevel: '',
 };
 const keyFor = (uid) => `studygenius-profile-settings/${uid}`;
-// The photo is a large base64 string. Keeping it in its own key stops it from
-// bloating (and, on Android, possibly breaking) the small settings row.
 const avatarKeyFor = (uid) => `studygenius-profile-avatar/${uid}`;
 let loadInFlight = { ownerUid: null, promise: null };
 
@@ -52,7 +50,6 @@ export const useProfileSettingsStore = create((set, get) => ({
       return Promise.resolve();
     }
     if (get().ownerUid === ownerUid && get().loaded) return Promise.resolve();
-    // Every avatar on screen calls load; share one read instead of racing.
     if (loadInFlight.ownerUid === ownerUid && loadInFlight.promise) return loadInFlight.promise;
 
     set({ ownerUid, ...defaults, loaded: false });
@@ -63,7 +60,6 @@ export const useProfileSettingsStore = create((set, get) => ({
           AsyncStorage.getItem(avatarKeyFor(ownerUid)),
         ]);
         const saved = raw ? JSON.parse(raw) : {};
-        // Older versions kept the photo inside the settings row.
         const avatar = avatarRaw ?? (typeof saved.avatarData === 'string' ? saved.avatarData : null);
         if (get().ownerUid !== ownerUid) return;
         set({
@@ -82,7 +78,6 @@ export const useProfileSettingsStore = create((set, get) => ({
           studyLevel: typeof saved.studyLevel === 'string' ? saved.studyLevel : '',
           loaded: true,
         });
-        // Sign-out cancels the device reminders; bring the daily one back.
         if (saved.dailyReminder) {
           enableStudyReminder(ownerUid, {
             hour: Number.isInteger(saved.reminderHour) ? saved.reminderHour : 18,
@@ -235,7 +230,6 @@ export const useProfileSettingsStore = create((set, get) => ({
     }
     set({ saving: true });
     try {
-      // Reschedule first so a refused permission leaves the old time in place.
       const nextId = dailyReminder ? await enableStudyReminder(ownerUid, { hour, minute }) : reminderId;
       const next = {
         ...savedSettings(get()),

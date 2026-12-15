@@ -76,7 +76,6 @@ function MicButton({ state, timer, onPress }) {
   );
 }
 
-/** The "paste or speak your notes" form. State lives in the screen. */
 export function SummaryInput({
   content,
   onContentChange,

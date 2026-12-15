@@ -5,7 +5,6 @@ import { Card } from '../../components/Card';
 import { ProgressBar } from '../../components/ProgressBar';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** Floating upload progress card. `progress` is 0 to 100. */
 export function UploadProgressBanner({ progress }) {
   const { colors } = useTheme();
   return (

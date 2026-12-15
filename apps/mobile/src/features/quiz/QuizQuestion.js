@@ -11,7 +11,6 @@ import { FadeInView } from '../../components/FadeInView';
 import { OptionRow } from './OptionRow';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** One question with its options, explanation and Next button. */
 export function QuizQuestion({ quiz, title, index, selectedIndex, answered, score, onSelect, onNext }) {
   const { colors } = useTheme();
   const scrollRef = useRef(null);
@@ -20,7 +19,6 @@ export function QuizQuestion({ quiz, title, index, selectedIndex, answered, scor
   const isLast = index === total - 1;
   const correct = selectedIndex === current.correctIndex;
 
-  // Bring the explanation into view once an answer is chosen.
   useEffect(() => {
     if (answered) setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
   }, [answered]);

@@ -9,10 +9,6 @@ import { useTheme } from '../../theme/ThemeProvider';
 
 const KIND_ICON = { image: 'image', text: 'document-text', pdf: 'document', file: 'document-outline' };
 
-/**
- * One note. Tap opens it, long-press starts multi-select, ⋯ opens its actions.
- * `note` is the shape from toNoteCardShape.
- */
 export function NoteCard({
   note,
   bookmarked = false,

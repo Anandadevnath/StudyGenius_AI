@@ -62,9 +62,7 @@ export default function HomeScreen() {
     try {
       const attempts = await loadQuizAttempts(uid);
       setQuizAttemptState({ ownerUid: uid, attempts });
-    } catch (_error) {
-      // The card falls back to its empty state.
-    }
+    } catch (_error) {}
   }, [user?.uid]);
 
   useEffect(() => {
@@ -97,7 +95,6 @@ export default function HomeScreen() {
 
   const latestNote = notes[0];
 
-  // Today's planned study sessions, from the planner (same data as Progress).
   const todaySessions = sessions.filter((session) => session?.date === todayKey());
   const done = todaySessions.filter((session) => session.done).length;
   const goal = todaySessions.length;

@@ -21,11 +21,6 @@ const VOICE_RECORDING_OPTIONS = {
   web: { mimeType: 'audio/webm', bitsPerSecond: 32000 },
 };
 
-/**
- * Records speech and turns it into text.
- * `onTranscript(text)` receives the result; `onError({title, message})` any failure.
- * state: idle | starting | recording | transcribing
- */
 export function useVoiceInput({ onTranscript, onError }) {
   const recorder = useAudioRecorder(VOICE_RECORDING_OPTIONS);
   const recorderState = useAudioRecorderState(recorder, 300);
@@ -78,7 +73,6 @@ export function useVoiceInput({ onTranscript, onError }) {
     }
   }, [state, recorder, finish, onError]);
 
-  // The recorder stops itself at the time limit; transcribe what it captured.
   useEffect(() => {
     if (recorderState.isRecording) {
       observedRef.current = true;

@@ -1,7 +1,3 @@
-/**
- * notesStore tests — upload orchestration, cache-first load, and draft
- * fallback. Storage, notes metadata, and cache services are mocked.
- */
 import { uploadNoteFile, deleteNoteFile } from '../src/services/firebase/storage';
 import {
   createNote,
@@ -340,7 +336,7 @@ describe('notesStore', () => {
     });
 
     const loadPromise = useNotesStore.getState().load('uid-1');
-    await Promise.resolve(); // let the load reach its listNotes await
+    await Promise.resolve();
     await useNotesStore.getState().renameNote({ noteId: 'n1', ownerUid: 'uid-1', title: 'New' });
     await loadPromise;
 
@@ -367,7 +363,7 @@ describe('notesStore', () => {
     createNote.mockResolvedValue({});
 
     await useNotesStore.getState().load('uid-1');
-    await new Promise((resolve) => setImmediate(resolve)); // let the resume finish
+    await new Promise((resolve) => setImmediate(resolve));
 
     expect(getPendingUploads).toHaveBeenCalledWith('uid-1');
     expect(uploadNoteFile).toHaveBeenCalledWith(

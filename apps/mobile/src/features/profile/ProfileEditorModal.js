@@ -47,7 +47,6 @@ const FIELDS = [
   },
 ];
 
-/** Edit sheet for personal details. `initial` seeds the form each time it opens. */
 export function ProfileEditorModal({ visible, initial, saving, disabled, onSave, onClose }) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState(initial);
@@ -76,7 +75,6 @@ export function ProfileEditorModal({ visible, initial, saving, disabled, onSave,
       >
         <Pressable
           style={StyleSheet.absoluteFill}
-          // Unsaved edits are kept: only an untouched form closes on a backdrop tap.
           onPress={dirty || saving ? undefined : onClose}
           accessibilityLabel="Close"
         />

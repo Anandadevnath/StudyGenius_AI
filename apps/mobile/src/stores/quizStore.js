@@ -4,8 +4,6 @@ import * as quizApi from '../services/api/quiz';
 import { saveQuizAttempt as persistQuizAttempt } from '../services/quizAttempts';
 import { makeQuizAttemptId } from '../services/firebase/quizAttempts';
 
-// Bumped on every new request and every reset, so a slow response that arrives
-// after the user left (or started another quiz) is ignored.
 let activeRequest = 0;
 
 const freshRun = () => ({
@@ -26,7 +24,7 @@ export const useQuizStore = create((set, get) => ({
   answers: [],
   attemptSaveState: 'idle',
   savedAttempt: null,
-  status: 'idle', // idle | loading | success | error
+  status: 'idle',
   error: null,
   currentIndex: 0,
   selectedIndex: null,
@@ -62,19 +60,16 @@ export const useQuizStore = create((set, get) => ({
     }
   },
 
-  /** Re-runs the last request (used by "Try again" on the error screen). */
   retryGenerate: () => {
     const { lastInput } = get();
     return lastInput ? get().generateQuiz(lastInput) : Promise.resolve(null);
   },
 
-  /** Same questions, fresh score. Saved as a new attempt. */
   retake: () => {
     if (!get().quiz) return;
     set({ ...freshRun(), status: 'success' });
   },
 
-  /** New run containing only the questions answered wrong. */
   retryMissed: () => {
     const { quiz, answers } = get();
     if (!quiz) return;

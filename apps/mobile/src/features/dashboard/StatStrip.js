@@ -5,7 +5,6 @@ import { Text } from '../../components/Text';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-/** Three at-a-glance numbers: [{ key, icon, label, value, tone, onPress }]. */
 export function StatStrip({ stats }) {
   const { colors } = useTheme();
   const tones = {

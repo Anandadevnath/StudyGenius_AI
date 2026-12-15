@@ -6,8 +6,6 @@ import { Badge } from '../../components/Badge';
 import { useTheme } from '../../theme/ThemeProvider';
 import { palettes } from '../../theme/colors';
 
-// The buttons stay white in both schemes, so their content uses the light
-// scheme's colors; the dark scheme's are too faint on white.
 const BUTTON_BG = '#FFFFFF';
 const BUTTON_FG = palettes.light.textHeading;
 const BUTTON_ICON = palettes.light.primary;
@@ -28,7 +26,6 @@ function ToolButton({ icon, label, onPress }) {
   );
 }
 
-/** Home hero: two big, clearly named entry points to the AI tools. */
 export function CopilotCard({ onSummaryPress, onQuizPress }) {
   const theme = useTheme();
 

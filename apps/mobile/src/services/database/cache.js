@@ -5,7 +5,6 @@ import { toDate } from '../../utils/datetime';
 
 let dbPromise = null;
 
-/** Natural key of each cache table (matches the SQLite PRIMARY KEY). */
 const TABLE_KEYS = {
   cached_notes: 'noteId',
   cached_planner_sessions: 'sessionId',
@@ -18,11 +17,6 @@ const TABLE_KEYS = {
 
 const CACHE_STORAGE_PREFIX = 'studygenius-cache/';
 
-/**
- * Evaluates this file's closed set of WHERE clauses against a row. Binds `?`
- * parameters positionally and fails loudly on any statement shape it does not
- * know, so a schema change can never silently skip rows.
- */
 function evaluateWhere(whereSql, params, row) {
   if (!whereSql) {
     return true;
@@ -41,7 +35,6 @@ function evaluateWhere(whereSql, params, row) {
   });
 }
 
-/** Client-side ORDER BY for the two orderings cache.js requests. */
 function sortRows(list, orderBy) {
   if (!orderBy) {
     return list;
@@ -61,12 +54,6 @@ function sortRows(list, orderBy) {
   });
 }
 
-/**
- * Fallback driver used when the SQLite native module is unavailable (Expo Go
- * since SDK 53). It interprets exactly the statement shapes this file issues
- * and persists every table through AsyncStorage, so upload drafts and
- * deletion intents survive restarts and sign-outs even without SQLite.
- */
 function createAsyncStorageDb() {
   const storage = require('@react-native-async-storage/async-storage').default;
 
@@ -89,7 +76,6 @@ function createAsyncStorageDb() {
     storage
       .setItem(CACHE_STORAGE_PREFIX + name, JSON.stringify(tables.get(name) ?? []))
       .catch(() => {
-        // Persistence is best-effort; the in-memory copy stays authoritative.
       });
   };
 
@@ -165,8 +151,6 @@ function createAsyncStorageDb() {
 export function getCacheDb() {
   if (!dbPromise) {
     if (isRunningInExpoGo()) {
-      // Expo Go does not include ExpoSQLite. Skip importing it entirely so its
-      // missing native module never reaches the runtime error reporter.
       dbPromise = Promise.resolve(createAsyncStorageDb());
     } else {
       dbPromise = (async () => {
@@ -179,7 +163,6 @@ export function getCacheDb() {
           await migrateSchema(db);
           return db;
         } catch (_error) {
-          // Fall back if the native database module is unavailable.
           return createAsyncStorageDb();
         }
       })();
@@ -220,7 +203,6 @@ export function _resetCacheDb() {
   dbPromise = null;
 }
 
-/** Converts Firestore timestamps, Date objects, and strings into an ISO string. */
 export function toIsoString(value, fallback = new Date().toISOString()) {
   if (typeof value === 'string') return value;
   return toDate(value)?.toISOString() ?? fallback;
@@ -365,7 +347,6 @@ export async function getCachedQuizAttempts(ownerUid) {
   });
 }
 
-/** Records that a session should stay deleted until Firestore confirms it. */
 export async function addPlannerDeletion(ownerUid, sessionId) {
   const db = await getCacheDb();
   await db.runAsync(
@@ -375,7 +356,6 @@ export async function addPlannerDeletion(ownerUid, sessionId) {
   );
 }
 
-/** Returns the ids of sessions whose remote deletion still needs a retry. */
 export async function getPlannerDeletions(ownerUid) {
   const db = await getCacheDb();
   const rows = await db.getAllAsync('SELECT sessionId FROM planner_deletions WHERE ownerUid = ?', [
@@ -392,7 +372,6 @@ export async function removePlannerDeletion(ownerUid, sessionId) {
   ]);
 }
 
-/** Records that a note should stay deleted until Firestore confirms it. */
 export async function addNoteDeletion(ownerUid, noteId) {
   const db = await getCacheDb();
   await db.runAsync(
@@ -402,7 +381,6 @@ export async function addNoteDeletion(ownerUid, noteId) {
   );
 }
 
-/** Returns the ids of notes whose remote deletion still needs a retry. */
 export async function getNoteDeletions(ownerUid) {
   const db = await getCacheDb();
   const rows = await db.getAllAsync('SELECT noteId FROM note_deletions WHERE ownerUid = ?', [
@@ -419,7 +397,6 @@ export async function removeNoteDeletion(ownerUid, noteId) {
   ]);
 }
 
-/** Records that a saved summary should stay deleted until Firestore confirms it. */
 export async function addSummaryDeletion(ownerUid, summaryId) {
   const db = await getCacheDb();
   await db.runAsync(
@@ -429,7 +406,6 @@ export async function addSummaryDeletion(ownerUid, summaryId) {
   );
 }
 
-/** Returns the ids of saved summaries whose remote deletion still needs a retry. */
 export async function getSummaryDeletions(ownerUid) {
   const db = await getCacheDb();
   const rows = await db.getAllAsync('SELECT summaryId FROM summary_deletions WHERE ownerUid = ?', [
@@ -477,9 +453,6 @@ export async function removePendingUpload(noteId) {
 export async function clearUserCache(ownerUid) {
   const db = await getCacheDb();
   await db.withTransactionAsync(async () => {
-    // Only drop rows that already reached Firestore. Unsynced notes, planner
-    // sessions, and upload drafts must survive a sign-out so they can be
-    // retried on the next login instead of being lost.
     await db.runAsync(
       'DELETE FROM cached_notes WHERE ownerUid = ? AND COALESCE(pendingSync, 0) = 0',
       [ownerUid],

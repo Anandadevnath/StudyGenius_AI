@@ -7,8 +7,6 @@ let notificationsPromise;
 async function getNotifications() {
   if (!notificationsPromise) {
     notificationsPromise = (async () => {
-      // Import local APIs directly: the barrel also loads optional Android push
-      // modules that are missing in Expo Go.
       const [permissions, getScheduled, schedule, cancel] = await Promise.all([
         import('expo-notifications/build/NotificationPermissions'),
         import('expo-notifications/build/getAllScheduledNotificationsAsync'),
@@ -26,9 +24,7 @@ async function getNotifications() {
             import('expo-notifications/build/NotificationChannelManager.types'),
           ]);
           Object.assign(api, channel, types);
-        } catch (_error) {
-          // Android's default channel still supports local notifications.
-        }
+        } catch (_error) {}
       }
       return api;
     })().catch((error) => {
@@ -112,7 +108,6 @@ export async function disableStudyReminder(notificationId, ownerUid) {
   });
 }
 
-/** Cancels every reminder this account scheduled on the device (used on sign-out). */
 export async function cancelAllReminders(ownerUid) {
   if (!ownerUid || Platform.OS === 'web') return;
   await cancelWhere((item) => {
@@ -196,7 +191,6 @@ export async function reconcilePlannerReminders(ownerUid, sessions) {
     const start = sessionStart(session);
     if (!start || start.getTime() <= Date.now()) continue;
     const item = existing.get(session.id);
-    // Refresh changed times/titles, but preserve an already accurate schedule.
     const expected = new Date(Math.max(Date.now() + 1000, start.getTime() - 10 * 60 * 1000));
     const scheduledDate = item?.trigger?.date ? new Date(item.trigger.date) : null;
     if (!item || !scheduledDate || Math.abs(scheduledDate.getTime() - expected.getTime()) > 60_000 ||

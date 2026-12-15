@@ -1,4 +1,3 @@
-/** Avatar color choices, resolved against the active theme. */
 export function getAvatarAccents(colors) {
   return {
     primary: { background: colors.primarySoft, foreground: colors.primary, label: 'Indigo' },

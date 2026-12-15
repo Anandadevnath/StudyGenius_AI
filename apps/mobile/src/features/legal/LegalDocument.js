@@ -10,7 +10,6 @@ import { FadeInView } from '../../components/FadeInView';
 import { useTheme } from '../../theme/ThemeProvider';
 import { LAST_UPDATED, LEGAL_DOCS } from './legalContent';
 
-/** Reads like a page, not a wall of text: one card per section. */
 export function LegalDocument({ doc }) {
   const { colors } = useTheme();
   const router = useRouter();

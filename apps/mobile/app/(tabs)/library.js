@@ -69,7 +69,6 @@ export default function LibraryScreen() {
   const actions = useLibraryActions({ ownerUid, storeNotes, onUploaded: showNewest });
   const { upload, study, menu, viewer, rename, remove, select } = actions;
 
-  // "Upload Notes" on Home opens this screen with the upload sheet showing.
   const { upload: uploadParam } = useLocalSearchParams();
   useEffect(() => {
     if (uploadParam === '1') {
@@ -83,7 +82,6 @@ export default function LibraryScreen() {
     loadBookmarks(ownerUid);
   }, [load, loadBookmarks, ownerUid]);
 
-  // Back leaves multi-select first instead of the screen.
   useEffect(() => {
     if (!select.active) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -100,14 +98,12 @@ export default function LibraryScreen() {
   );
   const totalSize = useMemo(() => storeNotes.reduce((sum, n) => sum + (n.size || 0), 0), [storeNotes]);
 
-  // A chip can disappear (e.g. after deleting the last note of that type).
   useEffect(() => {
     if (!filters.some((filter) => filter.key === activeCategory)) setActiveCategory('all');
   }, [filters, activeCategory]);
 
   const isInitialLoading = loadStatus === 'loading' && storeNotes.length === 0;
   const hasNotes = storeNotes.length > 0;
-  // One place shows a failed refresh: a banner over cached notes, or a full state without any.
   const fullError = Boolean(loadError) && !hasNotes;
   const bannerError = Boolean(loadError) && hasNotes;
   const showingList = !isInitialLoading && !fullError && visibleNotes.length > 0;
@@ -150,7 +146,6 @@ export default function LibraryScreen() {
 
   const startStudy = useCallback(
     (note) => {
-      // A photo can only be quizzed; text notes also offer a summary.
       if (note.isText) study.open(note);
       else study.openQuiz(note);
     },
@@ -299,7 +294,6 @@ export default function LibraryScreen() {
                   />
                 </FadeInView>
               ))}
-              {/* Keeps a lone last card at column width instead of stretching. */}
               {grid && visibleNotes.length % 2 === 1 ? <View style={styles.gridItem} /> : null}
             </View>
             {hasMore && loadStatus === 'loading' ? <ActivityIndicator color={colors.primary} style={styles.more} /> : null}
@@ -309,7 +303,6 @@ export default function LibraryScreen() {
         )}
       </ScrollView>
 
-      {/* Uploads run one at a time, so the progress card takes the button's place. */}
       {uploadStatus === 'uploading' ? (
         <UploadProgressBanner progress={uploadProgress} />
       ) : select.active ? null : (

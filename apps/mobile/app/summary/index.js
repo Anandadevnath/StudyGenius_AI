@@ -66,7 +66,6 @@ export default function SummaryScreen() {
   const textNotes = notes.filter(isTextNote);
   const inForm = status === 'idle' && !summary;
 
-  // Opened with a note's title/text (e.g. from the Library).
   useEffect(() => {
     if (typeof noteTitle === 'string' && noteTitle) setTitle(noteTitle);
     if (typeof noteContent === 'string' && noteContent) setContent(noteContent);
@@ -122,9 +121,7 @@ export default function SummaryScreen() {
   const run = async (input) => {
     try {
       await generateSummary(input);
-    } catch (_e) {
-      // The error screen shows the message.
-    }
+    } catch (_e) {}
   };
 
   const handleGenerate = () => {
@@ -168,7 +165,6 @@ export default function SummaryScreen() {
   const handleQuiz = () =>
     router.push({ pathname: '/quiz', params: { topic: summary.title, content: summaryToText(summary).slice(0, 50000) } });
 
-  // Back leaves the page from the form; otherwise it returns to the form (asking before dropping an unsaved summary).
   const goBack = useCallback(() => {
     if (inForm) router.back();
     else if (status === 'success' && summary && !savedSummaryId) setDiscardVisible(true);

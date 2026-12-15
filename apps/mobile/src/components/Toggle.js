@@ -7,7 +7,6 @@ const TRACK_WIDTH = 46;
 const KNOB = 20;
 const PAD = 3;
 
-/** Themed on/off switch with a sliding knob. */
 export function Toggle({ value, onValueChange, disabled = false, accessibilityLabel }) {
   const { colors } = useTheme();
   const slide = useRef(new Animated.Value(value ? 1 : 0)).current;

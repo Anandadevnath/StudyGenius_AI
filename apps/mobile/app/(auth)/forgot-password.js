@@ -24,7 +24,6 @@ export default function ForgotPasswordScreen() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState(null);
 
-  // Auto-dismiss the inline error so it does not stay on screen forever.
   useAutoDismiss(error, () => setError(null));
 
   const handleSend = async () => {

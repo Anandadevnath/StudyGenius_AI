@@ -23,11 +23,6 @@ const AUTH_ERROR_MESSAGES = {
   'auth/operation-not-allowed': 'This sign-in method is not enabled.',
 };
 
-/**
- * Converts a Firebase Auth error into a safe Error with a user-facing message.
- * @param {unknown} error
- * @returns {Error}
- */
 export function toAuthError(error) {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
   const message = (code && AUTH_ERROR_MESSAGES[code]) || 'Something went wrong. Please try again.';
@@ -38,10 +33,6 @@ export function toAuthError(error) {
   return safe;
 }
 
-/**
- * @param {import('firebase/auth').User|null} user
- * @returns {{uid: string, email: string|null, displayName: string|null}|null}
- */
 export function toAuthUser(user) {
   if (!user) {
     return null;
@@ -85,7 +76,6 @@ export async function logout() {
   }
 }
 
-/** Resolves even when the address is unknown, so it does not reveal account existence. */
 export async function sendPasswordReset(email) {
   try {
     await sendPasswordResetEmail(getFirebaseAuth(), email.trim());
@@ -114,7 +104,6 @@ export function subscribeToAuthChanges(callback) {
   return onAuthStateChanged(getFirebaseAuth(), (user) => callback(toAuthUser(user)));
 }
 
-/** @returns {Promise<string|null>} ID token, or null when signed out. */
 export async function getIdToken() {
   const auth = getFirebaseAuth();
   if (!auth.currentUser) {

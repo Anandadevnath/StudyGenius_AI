@@ -8,7 +8,6 @@ const UPLOAD_TIMEOUT_MS = 60_000;
 const UPLOAD_TIMEOUT_MESSAGE = 'Upload timed out. Check your connection and try again.';
 
 export async function uploadNoteFile({ file, ownerUid, noteId, onProgress }) {
-  // Lazy env validation — only throw when upload is actually attempted.
   const cloudName = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const uploadPreset = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
   if (!cloudName || !uploadPreset) {
@@ -36,9 +35,6 @@ export async function uploadNoteFile({ file, ownerUid, noteId, onProgress }) {
     return uploadFromWeb({ url: CLOUDINARY_API_URL, file, parameters, onProgress });
   }
 
-  // Native: stream straight from disk through an upload task. Unlike base64
-  // FormData this keeps memory flat for large PDFs and reports real progress
-  // instead of jumping 0% → 100%.
   const task = FileSystem.createUploadTask(
     CLOUDINARY_API_URL,
     file.uri,
@@ -62,9 +58,7 @@ export async function uploadNoteFile({ file, ownerUid, noteId, onProgress }) {
       timeoutId = setTimeout(() => {
         try {
           task.cancelAsync().catch(() => {});
-        } catch (_error) {
-          // The task may already have completed while the timeout fired.
-        }
+        } catch (_error) {}
         reject(new Error(UPLOAD_TIMEOUT_MESSAGE));
       }, UPLOAD_TIMEOUT_MS);
     });
@@ -97,7 +91,6 @@ async function uploadFromWeb({ url, file, parameters, onProgress }) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timeoutId = setTimeout(() => controller?.abort(), UPLOAD_TIMEOUT_MS);
   try {
-    // Web: fetch the picked file's blob and append it to the form directly.
     const response = await fetch(file.uri, controller ? { signal: controller.signal } : undefined);
     const blob = await response.blob();
 
@@ -136,13 +129,6 @@ async function uploadFromWeb({ url, file, parameters, onProgress }) {
   }
 }
 
-/**
- * Deletes a note file. Unsigned Cloudinary uploads cannot be deleted from the
- * client (that requires the admin API secret), so this resolves without deleting.
- * The Firestore metadata removal (via deleteNote) is the authoritative cleanup;
- * leftover Cloudinary files are acceptable on the free tier.
- * @param {string} storagePath
- */
 export async function deleteNoteFile() {
   return;
 }

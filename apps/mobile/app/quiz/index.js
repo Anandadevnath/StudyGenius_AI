@@ -84,14 +84,12 @@ export default function QuizScreen() {
     if (user?.uid) loadNotes(user.uid);
   }, [user?.uid, loadNotes]);
 
-  // Arriving from Home/Library with a topic or note starts a fresh quiz, not an old result.
   useEffect(() => {
     if (typeof topicParam === 'string' || typeof noteIdParam === 'string' || typeof contentParam === 'string') {
       if (useQuizStore.getState().status !== 'loading') reset();
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Opened with a note: start with that note selected.
   useEffect(() => {
     if (preselectedRef.current || typeof noteIdParam !== 'string') return;
     const note = library.find((n) => noteId(n) === noteIdParam);
@@ -102,7 +100,6 @@ export default function QuizScreen() {
 
   const saveAttempt = useCallback(() => {
     if (!user?.uid) return;
-    // The results screen shows the save state, with a Retry link on failure.
     saveCompletedAttempt(user.uid).catch(() => {});
   }, [user?.uid, saveCompletedAttempt]);
 
@@ -138,9 +135,7 @@ export default function QuizScreen() {
         difficulty,
         count,
       });
-    } catch (_e) {
-      // The error screen shows the message.
-    }
+    } catch (_e) {}
   };
 
   const handleToggleFile = (note) => {
@@ -163,7 +158,6 @@ export default function QuizScreen() {
     setSelectedFiles([]);
   };
 
-  // Back: leave the page from the form; otherwise return to the form (asking first mid-quiz).
   const goBack = useCallback(() => {
     if (inForm) router.back();
     else if (inProgress && !finished && status === 'success' && (answers.length > 0 || currentIndex > 0)) setLeaveVisible(true);
