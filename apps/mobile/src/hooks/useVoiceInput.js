@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Keyboard, Platform } from 'react-native';
+import {
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+
+import { transcribeRecording } from '../services/api/transcription';
+
+export const MAX_RECORDING_SECONDS = 90;
+const VOICE_RECORDING_OPTIONS = {
+  extension: '.m4a',
+  sampleRate: 16000,
+  numberOfChannels: 1,
+  bitRate: 32000,
+  android: { extension: '.m4a', outputFormat: 'mpeg4', audioEncoder: 'aac' },
+  ios: { extension: '.m4a', outputFormat: 'aac ', audioQuality: 32 },
+  web: { mimeType: 'audio/webm', bitsPerSecond: 32000 },
+};
+
+const pad = (n) => String(n).padStart(2, '0');
+
+/**
+ * Records speech and turns it into text.
+ * `onTranscript(text)` receives the result; `onError({title, message})` any failure.
+ * state: idle | starting | recording | transcribing
+ */
+export function useVoiceInput({ onTranscript, onError }) {
+  const recorder = useAudioRecorder(VOICE_RECORDING_OPTIONS);
+  const recorderState = useAudioRecorderState(recorder, 300);
+  const [state, setState] = useState('idle');
+  const observedRef = useRef(false);
+  const activeRef = useRef(false);
+  const seconds = Math.floor((recorderState.durationMillis || 0) / 1000);
+  const timer = `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+
+  const finish = useCallback(async () => {
+    if (activeRef.current) return;
+    activeRef.current = true;
+    setState('transcribing');
+    try {
+      if (recorder.isRecording) await recorder.stop();
+      const transcript = await transcribeRecording({
+        uri: recorder.uri,
+        mimeType: Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4',
+        language: Intl.DateTimeFormat().resolvedOptions().locale,
+      });
+      onTranscript(transcript);
+    } catch (error) {
+      onError({ title: 'Could not transcribe speech', message: error?.message || 'Try recording again.' });
+    } finally {
+      activeRef.current = false;
+      observedRef.current = false;
+      setState('idle');
+    }
+  }, [recorder, onTranscript, onError]);
+
+  const toggle = useCallback(async () => {
+    if (state === 'recording') {
+      await finish();
+      return;
+    }
+    if (state !== 'idle') return;
+    setState('starting');
+    Keyboard.dismiss();
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) throw new Error('Allow microphone access to record study material.');
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      observedRef.current = false;
+      recorder.record({ forDuration: MAX_RECORDING_SECONDS });
+      setState('recording');
+    } catch (error) {
+      setState('idle');
+      onError({ title: 'Microphone unavailable', message: error?.message || 'Could not start recording.' });
+    }
+  }, [state, recorder, finish, onError]);
+
+  // The recorder stops itself at the time limit; transcribe what it captured.
+  useEffect(() => {
+    if (recorderState.isRecording) {
+      observedRef.current = true;
+      return;
+    }
+    if (state === 'recording' && observedRef.current) finish();
+  }, [recorderState.isRecording, state, finish]);
+
+  useEffect(
+    () => () => {
+      if (recorder.isRecording) recorder.stop().catch(() => {});
+    },
+    [recorder],
+  );
+
+  return { state, timer, toggle };
+}
+
+export default useVoiceInput;

@@ -42,7 +42,7 @@ export default function QuizScreen() {
   const user = useAuthStore((state) => state.user);
   const notes = useNotesStore((state) => state.notes);
   const loadNotes = useNotesStore((state) => state.load);
-  const { topic: topicParam, noteId: noteIdParam } = useLocalSearchParams();
+  const { topic: topicParam, noteId: noteIdParam, content: contentParam } = useLocalSearchParams();
 
   const {
     quiz,
@@ -66,7 +66,7 @@ export default function QuizScreen() {
     reset,
   } = useQuizStore();
 
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState(typeof contentParam === 'string' ? contentParam : '');
   const [topic, setTopic] = useState(typeof topicParam === 'string' ? topicParam : '');
   const [difficulty, setDifficulty] = useState('medium');
   const [count, setCount] = useState(5);
@@ -86,7 +86,7 @@ export default function QuizScreen() {
 
   // Arriving from Home/Library with a topic or note starts a fresh quiz, not an old result.
   useEffect(() => {
-    if (typeof topicParam === 'string' || typeof noteIdParam === 'string') {
+    if (typeof topicParam === 'string' || typeof noteIdParam === 'string' || typeof contentParam === 'string') {
       if (useQuizStore.getState().status !== 'loading') reset();
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

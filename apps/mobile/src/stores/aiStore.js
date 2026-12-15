@@ -55,6 +55,10 @@ async function reconcileDeletions(ownerUid, remoteSummaries, hasMore) {
   }
 }
 
+// Bumped on every request and on clear/reset, so a slow reply that arrives after
+// the user left (or cancelled) is ignored.
+let activeRequest = 0;
+
 export const useAiStore = create((set, get) => ({
   summary: null,
   style: 'concise',
@@ -71,6 +75,7 @@ export const useAiStore = create((set, get) => ({
    * @param {{content: string, title?: string, style?: 'concise'|'comprehensive'}} input
    */
   generateSummary: async ({ content, title, style = 'concise' }) => {
+    const requestId = ++activeRequest;
     set({
       status: 'loading',
       error: null,
@@ -80,9 +85,11 @@ export const useAiStore = create((set, get) => ({
     });
     try {
       const summary = await summaryApi.generateSummary({ content, title, style });
+      if (requestId !== activeRequest) return null;
       set({ summary, status: 'success', error: null });
       return summary;
     } catch (error) {
+      if (requestId !== activeRequest) return null;
       const message = error?.message || 'Failed to generate summary. Please try again.';
       set({ error: message, status: 'error' });
       throw error;
@@ -149,6 +156,7 @@ export const useAiStore = create((set, get) => ({
     }
     set({
       summary: item.summaryData,
+      style: null,
       status: 'success',
       error: null,
       savedSummaryId: item.id ?? item.summaryId ?? null,
@@ -185,10 +193,14 @@ export const useAiStore = create((set, get) => ({
   },
 
   /** Clears the current summary and error state. */
-  clear: () => set({ summary: null, status: 'idle', error: null, savedSummaryId: null }),
+  clear: () => {
+    activeRequest += 1;
+    set({ summary: null, style: 'concise', status: 'idle', error: null, savedSummaryId: null });
+  },
 
   /** Clears every AI-related value for the signed-out user. */
   reset: () => {
+    activeRequest += 1;
     deletedSummaryIds.clear();
     return set({
       summary: null,

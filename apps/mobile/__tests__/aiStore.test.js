@@ -199,4 +199,14 @@ describe('useAiStore', () => {
     expect(deleteSummary).toHaveBeenCalledWith('sum_1');
     expect(removeSummaryDeletion).toHaveBeenCalledWith('user-1', 'sum_1');
   });
+
+  it('ignores a slow summary that arrives after the user cleared', async () => {
+    let finish;
+    apiRequest.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const pending = useAiStore.getState().generateSummary({ content: 'Notes', style: 'concise' });
+    useAiStore.getState().clear();
+    finish({ summary: validSummary });
+    expect(await pending).toBeNull();
+    expect(useAiStore.getState()).toMatchObject({ summary: null, status: 'idle' });
+  });
 });
