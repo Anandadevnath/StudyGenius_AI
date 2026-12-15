@@ -50,7 +50,15 @@
           "enableBackgroundRecording": false
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow StudyGenius AI to access your photos so you can upload study notes.",
+          "cameraPermission": "Allow StudyGenius AI to use the camera so you can photograph study notes.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

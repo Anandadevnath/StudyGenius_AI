@@ -21,6 +21,7 @@ import { Button } from '../../src/components/Button';
 import { Screen } from '../../src/components/Screen';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
 import { Card } from '../../src/components/Card';
+import { ConfirmDialog } from '../../src/components/ConfirmDialog';
 import { Chip } from '../../src/components/Chip';
 import { NoteCard } from '../../src/features/library/NoteCard';
 import {
@@ -91,7 +92,6 @@ export default function LibraryScreen() {
     load,
     hasMore,
     clearError,
-    clearLoadError,
   } = useNotesStore();
   const { user } = useAuthStore();
   const [activeCategory, setActiveCategory] = useState('all');
@@ -107,6 +107,7 @@ export default function LibraryScreen() {
   const [renameModalVisible, setRenameModalVisible] = useState(false);
   const [renameNoteId, setRenameNoteId] = useState(null);
   const [renameTitle, setRenameTitle] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const lastLoadErrorRef = useRef(null);
 
   const ownerUid = user?.uid;
@@ -131,7 +132,6 @@ export default function LibraryScreen() {
     }
     return undefined;
   }, [loadError, showToast]);
-  useAutoDismiss(loadError, clearLoadError);
 
   // Render real stored notes, falling back to a welcome empty state.
   const filters = getLibraryFilters(storeNotes);
@@ -313,6 +313,12 @@ export default function LibraryScreen() {
     [removeNote, ownerUid, showToast],
   );
 
+  const confirmDelete = useCallback(() => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    if (target) handleDelete(target.id);
+  }, [deleteTarget, handleDelete]);
+
   const handleOpenRename = useCallback((note) => {
     setRenameNoteId(note.noteId ?? note.id ?? null);
     setRenameTitle(note.title || '');
@@ -350,20 +356,9 @@ export default function LibraryScreen() {
 
   const pickImage = useCallback(
     async (sourceType) => {
-      const { status: permStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (permStatus !== 'granted') {
-        showToast({
-          tone: 'error',
-          title: 'Permission required',
-          message: 'Allow access to photos to upload images.',
-        });
-        return;
-      }
       try {
         const result = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ImagePicker.MediaTypeOptions.Images,
-          allowsEditing: true,
-          aspect: [4, 3],
           quality: 0.8,
           base64: false,
         });
@@ -399,8 +394,6 @@ export default function LibraryScreen() {
     }
     try {
       const result = await ImagePicker.launchCameraAsync({
-        allowsEditing: true,
-        aspect: [4, 3],
         quality: 0.8,
         base64: false,
       });
@@ -665,7 +658,7 @@ export default function LibraryScreen() {
                   key={note.id}
                   note={note}
                   compact={viewMode === 'grid'}
-                  onDelete={() => handleDelete(note.id)}
+                  onDelete={setDeleteTarget}
                   onRename={handleOpenRename}
                   onAction={handleStudyNote}
                 />
@@ -915,6 +908,18 @@ export default function LibraryScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <ConfirmDialog
+        visible={Boolean(deleteTarget)}
+        icon="trash-outline"
+        tone="danger"
+        title="Delete this note?"
+        message={`"${deleteTarget?.title ?? ''}" will be removed from your library.`}
+        confirmLabel="Delete"
+        cancelLabel="Keep"
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </Screen>
   );
 }
