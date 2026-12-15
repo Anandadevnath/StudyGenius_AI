@@ -110,9 +110,6 @@ export default function HomeScreen() {
     : null;
 
   const latestNote = notes[0];
-  const copilotPrompt = latestNote
-    ? `Quiz me on: ${latestNote.title}`
-    : 'Upload your first notes to get started';
 
   // Today's planned study sessions, from the planner (same data as Progress).
   const todaySessions = sessions.filter((session) => session?.date === todayKey());
@@ -163,10 +160,6 @@ export default function HomeScreen() {
     }
   }, [latestNote, router]);
 
-  const handleAskCopilot = useCallback(() => {
-    router.push('/quiz');
-  }, [router]);
-
   const handleOpenMaterial = useCallback(
     (material) => {
       router.push({ pathname: '/quiz', params: { topic: material.title, noteId: material.id } });
@@ -204,10 +197,14 @@ export default function HomeScreen() {
 
         <FadeInView delay={60}>
           <CopilotCard
-            prompt={copilotPrompt}
-            onTryPress={handleTryCopilot}
-            onAskPress={handleAskCopilot}
+            onSummaryPress={() => router.push('/summary')}
+            onQuizPress={() => router.push('/quiz')}
           />
+        </FadeInView>
+
+        <FadeInView delay={100} style={styles.group}>
+          <SectionHeader title="Quick Actions" icon="flash-outline" style={styles.sectionTight} />
+          <QuickActions actions={quickActions} onAction={onQuickAction} />
         </FadeInView>
 
         <FadeInView delay={120}>
@@ -259,11 +256,6 @@ export default function HomeScreen() {
             attempt={latestQuizAttempt}
             onPress={() => router.push('/(tabs)/progress')}
           />
-        </FadeInView>
-
-        <FadeInView delay={300} style={styles.group}>
-          <SectionHeader title="Quick Workflows" icon="flash-outline" style={styles.sectionTight} />
-          <QuickActions actions={quickActions} onAction={onQuickAction} />
         </FadeInView>
 
         <Pressable
