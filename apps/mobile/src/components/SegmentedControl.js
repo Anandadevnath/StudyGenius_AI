@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from './Text';
 import { useTheme } from '../theme/ThemeProvider';
@@ -29,6 +30,9 @@ export function SegmentedControl({ options, value, onChange, style }) {
               active && { backgroundColor: colors.surface },
             ]}
           >
+            {option.icon ? (
+              <Ionicons name={option.icon} size={15} color={active ? colors.primary : colors.textMuted} />
+            ) : null}
             <Text variant="label" color={active ? colors.primary : colors.textBody}>
               {option.label}
             </Text>
@@ -46,6 +50,8 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 5,
   },
 });
 

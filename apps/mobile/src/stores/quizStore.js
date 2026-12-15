@@ -4,6 +4,21 @@ import * as quizApi from '../services/api/quiz';
 import { saveQuizAttempt as persistQuizAttempt } from '../services/quizAttempts';
 import { makeQuizAttemptId } from '../services/firebase/quizAttempts';
 
+// Bumped on every new request and every reset, so a slow response that arrives
+// after the user left (or started another quiz) is ignored.
+let activeRequest = 0;
+
+const freshRun = () => ({
+  quizRunId: makeQuizAttemptId(),
+  answers: [],
+  attemptSaveState: 'idle',
+  savedAttempt: null,
+  currentIndex: 0,
+  selectedIndex: null,
+  answered: false,
+  score: 0,
+});
+
 export const useQuizStore = create((set, get) => ({
   quiz: null,
   title: '',
@@ -20,6 +35,7 @@ export const useQuizStore = create((set, get) => ({
   lastInput: null,
 
   generateQuiz: async ({ content, files, topic, difficulty = 'medium', count = 5 }) => {
+    const requestId = ++activeRequest;
     set({
       status: 'loading',
       error: null,
@@ -27,29 +43,44 @@ export const useQuizStore = create((set, get) => ({
     });
     try {
       const quiz = await quizApi.generateQuiz({ content, files, topic, difficulty, count });
-      const quizRunId = makeQuizAttemptId();
+      if (requestId !== activeRequest) return null;
       set({
         quiz,
         title: quiz.title || 'AI Quiz',
-        quizRunId,
-        answers: [],
-        attemptSaveState: 'idle',
-        savedAttempt: null,
+        ...freshRun(),
         status: 'success',
-        currentIndex: 0,
-        selectedIndex: null,
-        answered: false,
-        score: 0,
         error: null,
       });
       return quiz;
     } catch (error) {
+      if (requestId !== activeRequest) return null;
       set({
         error: error?.message || 'Failed to generate quiz. Please try again.',
         status: 'error',
       });
       throw error;
     }
+  },
+
+  /** Re-runs the last request (used by "Try again" on the error screen). */
+  retryGenerate: () => {
+    const { lastInput } = get();
+    return lastInput ? get().generateQuiz(lastInput) : Promise.resolve(null);
+  },
+
+  /** Same questions, fresh score. Saved as a new attempt. */
+  retake: () => {
+    if (!get().quiz) return;
+    set({ ...freshRun(), status: 'success' });
+  },
+
+  /** New run containing only the questions answered wrong. */
+  retryMissed: () => {
+    const { quiz, answers } = get();
+    if (!quiz) return;
+    const missed = answers.filter((a) => !a.isCorrect).map((a) => quiz.questions[a.questionIndex]);
+    if (missed.length === 0) return;
+    set({ quiz: { ...quiz, questions: missed }, ...freshRun(), status: 'success' });
   },
 
   selectOption: (index) => {
@@ -119,6 +150,7 @@ export const useQuizStore = create((set, get) => ({
   },
 
   reset: () => {
+    activeRequest += 1;
     set({
       quiz: null,
       title: '',

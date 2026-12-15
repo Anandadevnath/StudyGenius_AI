@@ -3,6 +3,7 @@ import { apiRequest } from './client';
 export const QUIZ_CONTENT_MAX = 50000;
 export const QUIZ_TOPIC_MAX = 200;
 export const QUIZ_MAX_QUESTIONS = 10;
+export const QUIZ_MAX_FILES = 5;
 
 export function validateQuizInput({ content, topic, difficulty, count, files }) {
   const trimmed = typeof content === 'string' ? content.trim() : '';
@@ -19,8 +20,8 @@ export function validateQuizInput({ content, topic, difficulty, count, files }) 
       error: `Study content is too long (max ${QUIZ_CONTENT_MAX.toLocaleString()} characters).`,
     };
   }
-  if (hasFiles && files.length > 10) {
-    return { valid: false, error: `Too many files selected (max 10).` };
+  if (hasFiles && files.length > QUIZ_MAX_FILES) {
+    return { valid: false, error: `Too many files selected (max ${QUIZ_MAX_FILES}).` };
   }
   if (difficulty && !['easy', 'medium', 'hard'].includes(difficulty)) {
     return { valid: false, error: 'Difficulty must be easy, medium, or hard.' };
