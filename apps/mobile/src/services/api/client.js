@@ -1,6 +1,5 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
-
 import { getIdToken } from '../firebase/auth';
 
 const DEFAULT_TIMEOUT_MS = 30000;
