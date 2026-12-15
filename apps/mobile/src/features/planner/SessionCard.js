@@ -106,9 +106,11 @@ export function SessionCard({ session, overdue = false, onToggleDone, onDelete, 
               size={14}
               color={session.remind ? colors.primary : colors.textMuted}
             />
-            <Text variant="labelXs" color={session.remind ? colors.primary : colors.textMuted}>
-              {session.remind ? 'Reminder on' : 'Reminder off'}
-            </Text>
+            {session.remind ? (
+              <Text variant="labelXs" color={colors.primary}>
+                Reminder on
+              </Text>
+            ) : null}
           </Pressable>
 
           <Pressable

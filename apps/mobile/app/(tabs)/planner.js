@@ -24,7 +24,8 @@ import { ConfirmDialog } from '../../src/components/ConfirmDialog';
 import { ProgressBar } from '../../src/components/ProgressBar';
 import { WeekStrip } from '../../src/features/planner/WeekStrip';
 import { SessionCard } from '../../src/features/planner/SessionCard';
-import { TimeField } from '../../src/features/planner/TimeField';
+import { PickerField } from '../../src/features/planner/PickerField';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { StudyPlanGeneratorModal } from '../../src/features/planner/StudyPlanGeneratorModal';
 import {
   usePlannerStore,
@@ -36,7 +37,9 @@ import {
   todayKey,
   addDaysToKey,
   formatDateLong,
+  formatDateKey,
   isValidDateKey,
+  parseTimeInput,
   validateSessionDraft,
 } from '../../src/stores/plannerStore';
 import { useAuthStore } from '../../src/stores/authStore';
@@ -44,6 +47,30 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
 import { useAutoDismiss } from '../../src/hooks/useAutoDismiss';
 import { ensureNotificationPermission } from '../../src/services/notifications/studyReminder';
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** Date picked in the time dialog -> the 12-hour text + period the form stores. */
+function toTimeFields(date) {
+  const hours = date.getHours();
+  return {
+    text: `${((hours + 11) % 12) + 1}:${pad2(date.getMinutes())}`,
+    period: hours >= 12 ? 'PM' : 'AM',
+  };
+}
+
+/** Form text + period -> a Date for the picker's starting value. */
+function fromTimeFields(text, period, fallbackHour) {
+  const date = new Date();
+  const parsed = parseTimeInput(text, period);
+  if (parsed.value) {
+    const [h, m] = parsed.value.split(':').map(Number);
+    date.setHours(h, m, 0, 0);
+  } else {
+    date.setHours(fallbackHour, 0, 0, 0);
+  }
+  return date;
+}
 
 /** A session is missed when it is not done and its end (or start) time has passed. */
 function isOverdue(session, today, nowMinutes) {
@@ -147,6 +174,7 @@ export default function PlannerScreen() {
   const [formRemind, setFormRemind] = useState(false);
   const [formErrors, setFormErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [picker, setPicker] = useState(null); // 'date' | 'start' | 'end' | null
   const [planGeneratorVisible, setPlanGeneratorVisible] = useState(false);
   const formScrollRef = useRef(null);
 
@@ -355,11 +383,12 @@ export default function PlannerScreen() {
     >
       <KeyboardAvoidingView
         style={styles.modalBackdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={closeAddModal}
+          // Typed text is kept: only an untouched form closes on a backdrop tap.
+          onPress={formTitle || formSubject || formTopic ? undefined : closeAddModal}
           accessibilityLabel="Close add session"
         />
         <View style={[styles.modalCard, { backgroundColor: colors.surface }]}>
@@ -422,8 +451,8 @@ export default function PlannerScreen() {
                 label="Subject"
                 value={formSubject}
                 onChangeText={setFormSubject}
-                placeholder="e.g. CS 401"
-                autoCapitalize="characters"
+                placeholder="e.g. Biology"
+                autoCapitalize="words"
                 style={styles.modalInputHalf}
               />
               <Input
@@ -436,86 +465,78 @@ export default function PlannerScreen() {
               />
             </View>
 
-            <Input
+            <PickerField
               label="Date"
-              value={formDate}
-              onChangeText={(text) => {
-                setFormDate(text);
-                clearFormError('date');
-              }}
-              placeholder="YYYY-MM-DD"
-              keyboardType="numbers-and-punctuation"
               icon="calendar-outline"
+              value={isValidDateKey(formDate) ? formatDateLong(formDate) : ''}
+              placeholder="Select a date"
               error={formErrors.date}
-              maxLength={10}
+              onPress={() => setPicker('date')}
             />
 
-            <View style={styles.dateChips}>
-              {[
-                { label: 'Today', value: today },
-                { label: 'Tomorrow', value: addDaysToKey(today, 1) },
-              ].map((chip) => {
-                const active = formDate === chip.value;
-                return (
-                  <Pressable
-                    key={chip.label}
-                    onPress={() => {
-                      setFormDate(chip.value);
-                      clearFormError('date');
-                    }}
-                    style={[
-                      styles.dateChip,
-                      { backgroundColor: active ? colors.primary : colors.surfaceAlt },
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text variant="labelSm" color={active ? '#FFFFFF' : colors.textBody}>
-                      {chip.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              {isValidDateKey(formDate) ? (
-                <Text variant="labelSm" color={colors.textMuted} style={styles.dateHint}>
-                  {formatDateLong(formDate)}
-                </Text>
-              ) : null}
+            <View style={styles.modalRow}>
+              <View style={styles.modalInputHalf}>
+                <PickerField
+                  label="Start"
+                  icon="time-outline"
+                  value={formStart ? `${formStart} ${formStartPeriod}` : ''}
+                  placeholder="Pick time"
+                  error={formErrors.start}
+                  onPress={() => setPicker('start')}
+                />
+              </View>
+              <View style={styles.modalInputHalf}>
+                <PickerField
+                  label="End"
+                  icon="time-outline"
+                  value={formEnd ? `${formEnd} ${formEndPeriod}` : ''}
+                  placeholder="Pick time"
+                  error={formErrors.end}
+                  onPress={() => setPicker('end')}
+                />
+              </View>
             </View>
 
-            <TimeField
-              label="Start time"
-              value={formStart}
-              onChangeText={(text) => {
-                setFormStart(text);
-                clearFormError('start');
-              }}
-              period={formStartPeriod}
-              onChangePeriod={(period) => {
-                setFormStartPeriod(period);
-                clearFormError('start');
-              }}
-              error={formErrors.start}
-            />
-
-            <TimeField
-              label="End time"
-              value={formEnd}
-              onChangeText={(text) => {
-                setFormEnd(text);
-                clearFormError('end');
-              }}
-              period={formEndPeriod}
-              onChangePeriod={(period) => {
-                setFormEndPeriod(period);
-                clearFormError('end');
-              }}
-              error={formErrors.end}
-            />
-
-            <Text variant="labelSm" color={colors.textMuted} style={styles.timeHint}>
-              Use a 12-hour time and choose AM or PM.
-            </Text>
+            {picker === 'date' ? (
+              <DateTimePicker
+                value={isValidDateKey(formDate) ? new Date(`${formDate}T12:00:00`) : new Date()}
+                mode="date"
+                minimumDate={new Date()}
+                onChange={(event, picked) => {
+                  setPicker(Platform.OS === 'ios' ? 'date' : null);
+                  if (event.type !== 'dismissed' && picked) {
+                    setFormDate(formatDateKey(picked));
+                    clearFormError('date');
+                  }
+                }}
+              />
+            ) : null}
+            {picker === 'start' || picker === 'end' ? (
+              <DateTimePicker
+                value={
+                  picker === 'start'
+                    ? fromTimeFields(formStart, formStartPeriod, 9)
+                    : fromTimeFields(formEnd, formEndPeriod, 10)
+                }
+                mode="time"
+                is24Hour={false}
+                onChange={(event, picked) => {
+                  const which = picker;
+                  setPicker(Platform.OS === 'ios' ? which : null);
+                  if (event.type === 'dismissed' || !picked) return;
+                  const { text, period } = toTimeFields(picked);
+                  if (which === 'start') {
+                    setFormStart(text);
+                    setFormStartPeriod(period);
+                    clearFormError('start');
+                  } else {
+                    setFormEnd(text);
+                    setFormEndPeriod(period);
+                    clearFormError('end');
+                  }
+                }}
+              />
+            ) : null}
 
             <Pressable
               style={[
@@ -622,14 +643,14 @@ export default function PlannerScreen() {
                 {focus.label}
               </Text>
             </View>
-            <Badge label={focus.percentLabel} tone="glass" />
+            {day.total > 0 ? <Badge label={focus.percentLabel} tone="glass" /> : null}
           </View>
 
           <Text variant="headlineMd" color="#FFFFFF" style={styles.heroTitle}>
             {day.total === 0
               ? 'A clear day to plan'
               : day.remaining === 0
-                ? 'All sessions complete 🎉'
+                ? 'All sessions complete'
                 : `${day.remaining} session${day.remaining === 1 ? '' : 's'} left`}
           </Text>
           <Text variant="bodySm" color="rgba(255,255,255,0.82)">
@@ -707,10 +728,16 @@ export default function PlannerScreen() {
             <Text variant="bodySm" color={colors.textMuted} style={styles.emptySub}>
               {formatDateLong(selectedDate)} is open. Add a session to make it count.
             </Text>
+            <Button
+              label="Add a session"
+              icon="add-circle-outline"
+              fullWidth={false}
+              onPress={openAddModal}
+              style={styles.emptyBtn}
+            />
           </Card>
         )}
 
-        <Button label="Add Study Session" icon="add-circle-outline" onPress={openAddModal} />
         <Button
           label="Build a Study Plan with AI"
           icon="sparkles"
@@ -724,7 +751,7 @@ export default function PlannerScreen() {
           </View>
           <View style={styles.flex}>
             <Text variant="label" color={colors.primary} style={styles.recLabel}>
-              ⚡ AI RECOMMENDATION
+              STUDY TIP
             </Text>
             <Text variant="bodySm" color={colors.textBody}>
               {recommendation}
@@ -807,6 +834,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptySub: { textAlign: 'center', maxWidth: 260 },
+  emptyBtn: { marginTop: 4 },
   loadingWrap: { alignItems: 'center', paddingVertical: 40 },
   modalBackdrop: {
     flex: 1,
@@ -844,16 +872,6 @@ const styles = StyleSheet.create({
   },
   modalRow: { flexDirection: 'row', gap: 12 },
   modalInputHalf: { flex: 1 },
-  dateChips: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    marginTop: -4,
-  },
-  dateChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-  dateHint: { flex: 1, textAlign: 'right' },
-  timeHint: { marginTop: -4 },
   remindRow: {
     flexDirection: 'row',
     alignItems: 'center',

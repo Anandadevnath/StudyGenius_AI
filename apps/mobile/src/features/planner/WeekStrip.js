@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, useRef } from 'react';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../components/Text';
@@ -17,12 +18,34 @@ export function WeekStrip({
   const { colors } = theme;
 
   const firstKey = days[0]?.key;
-  const monthLabel = firstKey
-    ? new Date(`${firstKey}T00:00:00`).toLocaleDateString(undefined, {
-        month: 'long',
-        year: 'numeric',
-      })
-    : '';
+  const lastKey = days[days.length - 1]?.key;
+  const monthLabel = (() => {
+    if (!firstKey || !lastKey) return '';
+    const first = new Date(`${firstKey}T12:00:00`);
+    const last = new Date(`${lastKey}T12:00:00`);
+    if (first.getMonth() === last.getMonth()) {
+      return first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    }
+    const start = first.toLocaleDateString(undefined, { month: 'short' });
+    const end = last.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    return `${start} – ${end}`;
+  })();
+
+  // Swipe the day row left/right to change week.
+  const changeWeekRef = useRef(onChangeWeek);
+  changeWeekRef.current = onChangeWeek;
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) =>
+          Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
+        onPanResponderRelease: (_e, g) => {
+          if (g.dx <= -50) changeWeekRef.current?.(1);
+          else if (g.dx >= 50) changeWeekRef.current?.(-1);
+        },
+      }),
+    [],
+  );
   const isCurrentWeek = days.some((d) => d.key === todayKey);
 
   return (
@@ -77,7 +100,7 @@ export function WeekStrip({
         </Pressable>
       </View>
 
-      <View style={styles.days}>
+      <View style={styles.days} {...swipe.panHandlers}>
         {days.map((d) => {
           const active = d.key === activeKey;
           const isToday = d.key === todayKey;

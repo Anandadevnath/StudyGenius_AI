@@ -15,6 +15,7 @@ import {
   removePlannerDeletion,
 } from '../services/database/cache';
 import { toTimestampMillis } from '../utils/datetime';
+import { pluralize } from '../utils/format';
 import {
   cancelPlannerReminder,
   reconcilePlannerReminders,
@@ -648,7 +649,7 @@ export function selectLoad(state) {
   const durationPart = durationLabel !== '0m' ? ` · ${durationLabel} planned` : '';
   return {
     title: `Study Load • ${day}`,
-    detail: `${total} session(s) · ${done} completed · ${remaining} remaining${durationPart}`,
+    detail: `${pluralize(total, 'session')} · ${done} completed · ${remaining} remaining${durationPart}`,
   };
 }
 
@@ -659,13 +660,13 @@ export function selectRecommendation(state) {
   });
 
   if (total === 0) {
-    return `No sessions scheduled for ${dayLabel}. Tap + to add a study session and keep your streak going.`;
+    return `No sessions scheduled for ${dayLabel}. Tap Add to plan a study session and keep your streak going.`;
   }
   if (remaining === 0) {
-    return `You've completed all ${total} session(s) for ${dayLabel} — great job! Schedule a spaced-repetition recap for tomorrow to lock it in.`;
+    return `You've completed all ${pluralize(total, 'session')} for ${dayLabel}. Great job! Schedule a spaced-repetition recap for tomorrow to lock it in.`;
   }
   const next = sessions.find((s) => !s.done);
-  return `You have ${remaining} session(s) left for ${dayLabel} — start with "${next.title}" to stay on track.`;
+  return `You have ${pluralize(remaining, 'session')} left for ${dayLabel}. Start with "${next.title}" to stay on track.`;
 }
 
 export default usePlannerStore;

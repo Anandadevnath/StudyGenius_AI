@@ -407,7 +407,7 @@ describe('planner selectors', () => {
 
   it('selectLoad summarizes selected date', () => {
     const l = selectLoad(state);
-    expect(l.detail).toContain('2 session(s)');
+    expect(l.detail).toContain('2 sessions');
     expect(l.detail).toContain('1 completed');
     expect(l.detail).toContain('1 remaining');
   });
