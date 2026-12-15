@@ -8,6 +8,7 @@ import {
 } from 'expo-audio';
 
 import { transcribeRecording } from '../services/api/transcription';
+import { pad2 } from '../utils/format';
 
 export const MAX_RECORDING_SECONDS = 90;
 const VOICE_RECORDING_OPTIONS = {
@@ -19,8 +20,6 @@ const VOICE_RECORDING_OPTIONS = {
   ios: { extension: '.m4a', outputFormat: 'aac ', audioQuality: 32 },
   web: { mimeType: 'audio/webm', bitsPerSecond: 32000 },
 };
-
-const pad = (n) => String(n).padStart(2, '0');
 
 /**
  * Records speech and turns it into text.
@@ -34,7 +33,7 @@ export function useVoiceInput({ onTranscript, onError }) {
   const observedRef = useRef(false);
   const activeRef = useRef(false);
   const seconds = Math.floor((recorderState.durationMillis || 0) / 1000);
-  const timer = `${Math.floor(seconds / 60)}:${pad(seconds % 60)}`;
+  const timer = `${Math.floor(seconds / 60)}:${pad2(seconds % 60)}`;
 
   const finish = useCallback(async () => {
     if (activeRef.current) return;
