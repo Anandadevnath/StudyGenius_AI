@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from './Text';
 import { useTheme } from '../theme/ThemeProvider';
 
-export function SectionHeader({ title, action, onPressAction, eyebrow, style }) {
+export function SectionHeader({ title, action, onPressAction, eyebrow, icon, style }) {
   const theme = useTheme();
 
   return (
@@ -14,9 +15,12 @@ export function SectionHeader({ title, action, onPressAction, eyebrow, style }) 
             {eyebrow}
           </Text>
         ) : null}
-        <Text variant="headlineSm" color={theme.colors.textHeading}>
-          {title}
-        </Text>
+        <View style={styles.titleRow}>
+          {icon ? <Ionicons name={icon} size={18} color={theme.colors.primary} /> : null}
+          <Text variant="headlineSm" color={theme.colors.textHeading}>
+            {title}
+          </Text>
+        </View>
       </View>
       {action ? (
         onPressAction ? (
@@ -46,6 +50,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   left: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   eyebrow: { textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 2 },
   caption: { textTransform: 'uppercase', letterSpacing: 0.8 },
 });

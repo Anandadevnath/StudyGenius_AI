@@ -18,6 +18,9 @@ import { CopilotCard } from '../../src/features/dashboard/CopilotCard';
 import { DailyTargetCard } from '../../src/features/dashboard/DailyTargetCard';
 import { QuickActions } from '../../src/features/dashboard/QuickActions';
 import { RecentMaterials } from '../../src/features/dashboard/RecentMaterials';
+import { StatStrip } from '../../src/features/dashboard/StatStrip';
+import { TodayPlanCard } from '../../src/features/dashboard/TodayPlanCard';
+import { FadeInView } from '../../src/components/FadeInView';
 import { RecentQuizCard } from '../../src/features/dashboard/RecentQuizCard';
 import { quickActions } from '../../src/features/dashboard/quickActions';
 import { getDayStreak } from '../../src/features/progress/progressUtils';
@@ -51,9 +54,12 @@ export default function HomeScreen() {
   const { notes, load: loadNotes, loadStatus } = useNotesStore();
   const sessions = usePlannerStore((state) => state.sessions);
   const loadPlanner = usePlannerStore((state) => state.load);
-  const [quizAttemptState, setQuizAttemptState] = useState({ ownerUid: null, attempt: null });
+  const [quizAttemptState, setQuizAttemptState] = useState({ ownerUid: null, attempts: [] });
   const [refreshing, setRefreshing] = useState(false);
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greetingIcon = hour < 12 ? 'sunny-outline' : hour < 18 ? 'partly-sunny-outline' : 'moon-outline';
   const firstName = (user?.displayName || '').trim().split(/\s+/)[0];
 
   const today = new Date().toLocaleDateString(undefined, {
@@ -67,7 +73,7 @@ export default function HomeScreen() {
     if (!uid) return;
     try {
       const attempts = await loadQuizAttempts(uid);
-      setQuizAttemptState({ ownerUid: uid, attempt: attempts[0] ?? null });
+      setQuizAttemptState({ ownerUid: uid, attempts });
     } catch (_error) {
       // The card falls back to its empty state.
     }
@@ -91,7 +97,15 @@ export default function HomeScreen() {
     }
   }, [user?.uid, loadNotes, loadPlanner, loadQuizAttempt]);
 
-  const latestQuizAttempt = quizAttemptState.ownerUid === user?.uid ? quizAttemptState.attempt : null;
+  const quizAttempts = quizAttemptState.ownerUid === user?.uid ? quizAttemptState.attempts : [];
+  const latestQuizAttempt = quizAttempts[0] ?? null;
+  const scored = quizAttempts.filter((a) => Number(a.total) > 0);
+  const averageScore = scored.length
+    ? Math.round(
+        (scored.reduce((sum, a) => sum + Number(a.score || 0) / Number(a.total), 0) / scored.length) *
+          100,
+      )
+    : null;
 
   const latestNote = notes[0];
   const copilotPrompt = latestNote
@@ -175,33 +189,80 @@ export default function HomeScreen() {
         <ScreenHeader title="Home Dashboard" />
 
         <View style={styles.greeting}>
-          <Text variant="headlineMd" color={colors.textHeading} numberOfLines={1}>
-            {firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
-          </Text>
+          <View style={styles.greetingRow}>
+            <Ionicons name={greetingIcon} size={24} color={colors.primary} />
+            <Text variant="headlineMd" color={colors.textHeading} numberOfLines={1} style={styles.flex}>
+              {firstName ? `${greeting}, ${firstName}` : greeting}
+            </Text>
+          </View>
           <Text variant="bodySm" color={colors.textMuted}>
             {today}
           </Text>
         </View>
 
-        <CopilotCard
-          prompt={copilotPrompt}
-          onTryPress={handleTryCopilot}
-          onAskPress={handleAskCopilot}
-        />
+        <FadeInView delay={60}>
+          <CopilotCard
+            prompt={copilotPrompt}
+            onTryPress={handleTryCopilot}
+            onAskPress={handleAskCopilot}
+          />
+        </FadeInView>
 
-        <DailyTargetCard
-          target={{ percent, done, goal, remaining }}
-          streakDays={streakDays}
-          onPress={() => router.push('/(tabs)/planner')}
-        />
+        <FadeInView delay={120}>
+          <StatStrip
+            stats={[
+              {
+                key: 'notes',
+                icon: 'document-text-outline',
+                label: notes.length === 1 ? 'Note' : 'Notes',
+                value: String(notes.length),
+                tone: 'primary',
+                onPress: () => router.push('/(tabs)/library'),
+              },
+              {
+                key: 'quizzes',
+                icon: 'help-circle-outline',
+                label: quizAttempts.length === 1 ? 'Quiz taken' : 'Quizzes taken',
+                value: String(quizAttempts.length),
+                tone: 'highlight',
+                onPress: () => router.push('/(tabs)/progress'),
+              },
+              {
+                key: 'average',
+                icon: 'trophy-outline',
+                label: 'Avg score',
+                value: averageScore == null ? '--' : `${averageScore}%`,
+                tone: 'ai',
+                onPress: () => router.push('/(tabs)/progress'),
+              },
+            ]}
+          />
+        </FadeInView>
 
-        <RecentQuizCard
-          attempt={latestQuizAttempt}
-          onPress={() => router.push('/(tabs)/progress')}
-        />
+        <FadeInView delay={180}>
+          <DailyTargetCard
+            target={{ percent, done, goal, remaining }}
+            streakDays={streakDays}
+            onPress={() => router.push('/(tabs)/planner')}
+          />
+        </FadeInView>
 
-        <SectionHeader title="Quick Workflows" style={styles.sectionTight} />
-        <QuickActions actions={quickActions} onAction={onQuickAction} />
+        <FadeInView delay={220} style={styles.group}>
+          <SectionHeader title="Today's Plan" icon="today-outline" style={styles.sectionTight} />
+          <TodayPlanCard sessions={todaySessions} onPress={() => router.push('/(tabs)/planner')} />
+        </FadeInView>
+
+        <FadeInView delay={260}>
+          <RecentQuizCard
+            attempt={latestQuizAttempt}
+            onPress={() => router.push('/(tabs)/progress')}
+          />
+        </FadeInView>
+
+        <FadeInView delay={300} style={styles.group}>
+          <SectionHeader title="Quick Workflows" icon="flash-outline" style={styles.sectionTight} />
+          <QuickActions actions={quickActions} onAction={onQuickAction} />
+        </FadeInView>
 
         <Pressable
           style={[
@@ -232,6 +293,7 @@ export default function HomeScreen() {
         <SectionHeader
           style={styles.sectionTight}
           title="Recent Materials"
+          icon="albums-outline"
           action="View All"
           onPressAction={() => router.push('/(tabs)/library')}
         />
@@ -263,7 +325,9 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingBottom: 32, gap: 16 },
   flex: { flex: 1, gap: 2 },
   greeting: { gap: 2 },
+  greetingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   sectionTight: { marginBottom: -4 },
+  group: { gap: 16 },
   nextUp: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   nextUpIcon: {
     width: 42,
