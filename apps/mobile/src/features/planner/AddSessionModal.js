@@ -17,6 +17,7 @@ import { Button } from '../../components/Button';
 import { useToast } from '../../components/Toast';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PickerField } from './PickerField';
+import { pad2 } from '../../utils/format';
 import {
   formatDateKey,
   formatDateLong,
@@ -24,8 +25,6 @@ import {
   parseTimeInput,
   validateSessionDraft,
 } from '../../stores/plannerStore';
-
-const pad2 = (n) => String(n).padStart(2, '0');
 
 /** Date picked in the time dialog -> the 12-hour text + period the form stores. */
 function toTimeFields(date) {

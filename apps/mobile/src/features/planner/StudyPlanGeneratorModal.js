@@ -9,6 +9,7 @@ import { Input } from '../../components/Input';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
 import { generateStudyPlan } from '../../services/api/studyPlan';
+import { pad2 } from '../../utils/format';
 import { formatDateKey, isValidDateKey, todayKey } from '../../stores/plannerStore';
 
 const MAX_TOPICS = 12;
@@ -23,7 +24,7 @@ function addMinutesToTime(time, minutes) {
   const [hours, mins] = time.split(':').map(Number);
   const total = hours * 60 + mins + minutes;
   if (total >= 24 * 60) return null;
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  return `${pad2(Math.floor(total / 60))}:${pad2(total % 60)}`;
 }
 
 export function StudyPlanGeneratorModal({ visible, onClose, onSave }) {

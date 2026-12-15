@@ -11,6 +11,7 @@ import { FadeInView } from '../../components/FadeInView';
 import { useTheme } from '../../theme/ThemeProvider';
 import { SUMMARY_CONTENT_MAX, SUMMARY_TITLE_MAX } from '../../services/api/summary';
 import { MAX_RECORDING_SECONDS } from '../../hooks/useVoiceInput';
+import { pad2 } from '../../utils/format';
 
 const PLACEHOLDER =
   'Paste your study notes or lecture text here...\n\n' +
@@ -135,7 +136,7 @@ export function SummaryInput({
           <View style={styles.voiceRow}>
             <Text variant="labelSm" color={colors.textMuted} style={styles.flex}>
               {voice.state === 'recording'
-                ? `Recording ${voice.timer} of ${Math.floor(MAX_RECORDING_SECONDS / 60)}:${String(MAX_RECORDING_SECONDS % 60).padStart(2, '0')}. Tap stop when done.`
+                ? `Recording ${voice.timer} of ${Math.floor(MAX_RECORDING_SECONDS / 60)}:${pad2(MAX_RECORDING_SECONDS % 60)}. Tap stop when done.`
                 : voice.state === 'transcribing'
                   ? 'Turning your recording into text…'
                   : 'Speak a note. The audio is sent to our AI service to transcribe.'}
