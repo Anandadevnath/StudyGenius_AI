@@ -11,7 +11,7 @@ import {
   TextInput,
   Modal,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -118,6 +118,15 @@ export default function LibraryScreen() {
   const lastLoadErrorRef = useRef(null);
 
   const ownerUid = user?.uid;
+
+  // "Upload Notes" on Home opens this screen with the upload sheet showing.
+  const { upload: uploadParam } = useLocalSearchParams();
+  useEffect(() => {
+    if (uploadParam === '1') {
+      setActionSheetVisible(true);
+      router.setParams({ upload: undefined });
+    }
+  }, [uploadParam, router]);
 
   // Load notes from cache + Firestore on mount.
   useEffect(() => {

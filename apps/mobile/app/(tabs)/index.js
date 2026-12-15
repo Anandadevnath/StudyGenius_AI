@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View, Pressable } from 'react-native';
+import {
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  Pressable,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -18,7 +25,6 @@ import { todayKey, usePlannerStore } from '../../src/stores/plannerStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
-import { useAiStore } from '../../src/stores/aiStore';
 import { formatBytes, pluralize } from '../../src/utils/format';
 import { toDate } from '../../src/utils/datetime';
 import { loadQuizAttempts } from '../../src/services/quizAttempts';
@@ -42,11 +48,13 @@ export default function HomeScreen() {
   const router = useRouter();
   const { colors } = theme;
   const { user } = useAuthStore();
-  const { notes, load: loadNotes } = useNotesStore();
-  const { loadSummaries } = useAiStore();
+  const { notes, load: loadNotes, loadStatus } = useNotesStore();
   const sessions = usePlannerStore((state) => state.sessions);
   const loadPlanner = usePlannerStore((state) => state.load);
   const [quizAttemptState, setQuizAttemptState] = useState({ ownerUid: null, attempt: null });
+  const [refreshing, setRefreshing] = useState(false);
+
+  const firstName = (user?.displayName || '').trim().split(/\s+/)[0];
 
   const today = new Date().toLocaleDateString(undefined, {
     weekday: 'long',
@@ -54,25 +62,34 @@ export default function HomeScreen() {
     day: 'numeric',
   });
 
+  const loadQuizAttempt = useCallback(async () => {
+    const uid = user?.uid;
+    if (!uid) return;
+    try {
+      const attempts = await loadQuizAttempts(uid);
+      setQuizAttemptState({ ownerUid: uid, attempt: attempts[0] ?? null });
+    } catch (_error) {
+      // The card falls back to its empty state.
+    }
+  }, [user?.uid]);
+
   useEffect(() => {
     if (user?.uid) {
       loadNotes(user.uid);
-      loadSummaries(user.uid);
       loadPlanner(user.uid);
     }
-  }, [user?.uid, loadNotes, loadSummaries, loadPlanner]);
+    loadQuizAttempt();
+  }, [user?.uid, loadNotes, loadPlanner, loadQuizAttempt]);
 
-  useEffect(() => {
-    let active = true;
-    if (user?.uid) {
-      loadQuizAttempts(user.uid)
-        .then((attempts) => {
-          if (active) setQuizAttemptState({ ownerUid: user.uid, attempt: attempts[0] ?? null });
-        })
-        .catch(() => {});
+  const handleRefresh = useCallback(async () => {
+    if (!user?.uid) return;
+    setRefreshing(true);
+    try {
+      await Promise.all([loadNotes(user.uid), loadPlanner(user.uid), loadQuizAttempt()]);
+    } finally {
+      setRefreshing(false);
     }
-    return () => { active = false; };
-  }, [user?.uid]);
+  }, [user?.uid, loadNotes, loadPlanner, loadQuizAttempt]);
 
   const latestQuizAttempt = quizAttemptState.ownerUid === user?.uid ? quizAttemptState.attempt : null;
 
@@ -94,7 +111,7 @@ export default function HomeScreen() {
         : `${pluralize(goal - done, 'session')} left`;
   const streakDays = getDayStreak(sessions);
 
-  const materials = notes.map((n) => {
+  const materials = notes.slice(0, 5).map((n) => {
     const subtype = String(n.fileType || '').split('/').pop();
     const ext = subtype ? (subtype === 'jpeg' ? 'JPG' : subtype.toUpperCase()) : 'File';
     return {
@@ -114,14 +131,17 @@ export default function HomeScreen() {
       if (key === 'summary') router.push('/summary');
       else if (key === 'quiz') router.push('/quiz');
       else if (key === 'planner') router.push('/(tabs)/planner');
-      else if (key === 'upload') router.push('/(tabs)/library');
+      else if (key === 'upload') router.push({ pathname: '/(tabs)/library', params: { upload: '1' } });
     },
     [router],
   );
 
   const handleTryCopilot = useCallback(() => {
     if (latestNote) {
-      router.push({ pathname: '/quiz', params: { topic: latestNote.title } });
+      router.push({
+        pathname: '/quiz',
+        params: { topic: latestNote.title, noteId: latestNote.noteId ?? latestNote.id },
+      });
     } else {
       router.push('/(tabs)/library');
     }
@@ -131,18 +151,32 @@ export default function HomeScreen() {
     router.push('/quiz');
   }, [router]);
 
-  const handleOpenMaterial = useCallback((material) => {
-    router.push({ pathname: '/summary', params: { title: material.title } });
-  }, [router]);
+  const handleOpenMaterial = useCallback(
+    (material) => {
+      router.push({ pathname: '/quiz', params: { topic: material.title, noteId: material.id } });
+    },
+    [router],
+  );
 
   return (
     <Screen edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
+      >
         <ScreenHeader title="Home Dashboard" />
 
         <View style={styles.greeting}>
           <Text variant="headlineMd" color={colors.textHeading}>
-            Welcome back
+            {firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
           </Text>
           <Text variant="bodySm" color={colors.textMuted}>
             {today}
@@ -174,13 +208,7 @@ export default function HomeScreen() {
             styles.nextUp,
             { backgroundColor: colors.primarySoft, borderRadius: theme.radii.card },
           ]}
-          onPress={() => {
-            if (latestNote) {
-              router.push({ pathname: '/summary', params: { title: latestNote.title } });
-            } else {
-              router.push('/(tabs)/library');
-            }
-          }}
+          onPress={handleTryCopilot}
         >
           <View style={styles.nextUpIcon}>
             <Ionicons name="time-outline" size={22} color={colors.primary} />
@@ -190,17 +218,15 @@ export default function HomeScreen() {
               {latestNote ? 'UP NEXT' : 'GET STARTED'}
             </Text>
             <Text variant="title" color={colors.textHeading}>
-              {latestNote ? `Review "${latestNote.title}"` : 'Upload your first note'}
+              {latestNote ? `Quiz yourself on "${latestNote.title}"` : 'Upload your first note'}
             </Text>
             <Text variant="labelSm" color={colors.textMuted}>
               {latestNote
-                ? `Tap to open ${latestNote.title}`
+                ? 'Start a quiz from your latest upload'
                 : 'Upload a photo of your notes to begin.'}
             </Text>
           </View>
-          <View style={[styles.toggleOn, { backgroundColor: colors.primary }]}>
-            <View style={styles.toggleKnob} />
-          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </Pressable>
 
         <SectionHeader
@@ -210,6 +236,10 @@ export default function HomeScreen() {
         />
         {materials.length > 0 ? (
           <RecentMaterials materials={materials} onOpen={handleOpenMaterial} />
+        ) : loadStatus === 'loading' ? (
+          <View style={styles.emptyWrap}>
+            <ActivityIndicator color={colors.primary} />
+          </View>
         ) : (
           <View style={styles.emptyWrap}>
             <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceAlt }]}>
@@ -242,15 +272,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   uppercase: { letterSpacing: 0.6, textTransform: 'uppercase' },
-  toggleOn: {
-    width: 46,
-    height: 26,
-    borderRadius: 13,
-    padding: 3,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  toggleKnob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
   emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 60 },
   emptyIcon: {
     width: 80,

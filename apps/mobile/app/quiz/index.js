@@ -84,11 +84,12 @@ export default function QuizScreen() {
   } = useQuizStore();
 
   const [inputContent, setInputContent] = useState('');
-  const { topic: topicParam } = useLocalSearchParams();
+  const { topic: topicParam, noteId: noteIdParam } = useLocalSearchParams();
   const [inputTopic, setInputTopic] = useState(typeof topicParam === 'string' ? topicParam : '');
   const [difficulty, setDifficulty] = useState('medium');
   const [count, setCount] = useState(5);
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const preselectedRef = useRef(false);
   const savedAttemptForRunRef = useRef(null);
   const quizIsFinished = Boolean(quiz && answered && currentIndex === quiz.questions.length - 1);
 
@@ -147,6 +148,17 @@ export default function QuizScreen() {
       // Error state is rendered on screen.
     }
   }, [inputContent, inputTopic, difficulty, count, selectedFiles, generateQuiz, showToast]);
+
+  // Opened from Home/Library with a note: start with that note selected.
+  useEffect(() => {
+    if (preselectedRef.current || typeof noteIdParam !== 'string') return;
+    const note = notes.find((n) => (n.noteId ?? n.id) === noteIdParam);
+    if (!note) return;
+    preselectedRef.current = true;
+    if (note.downloadUrl && QUIZ_SUPPORTED_TYPES.has(note.fileType)) {
+      setSelectedFiles([noteToQuizFile(note)]);
+    }
+  }, [noteIdParam, notes]);
 
   const handleSelectOption = useCallback(
     (index) => {
