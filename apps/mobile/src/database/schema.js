@@ -1,5 +1,3 @@
-export const SCHEMA_VERSION = 1;
-
 /**
  * Statements to initialize the cache database. Idempotent (IF NOT EXISTS) so
  * running them on every app start is safe.
@@ -98,4 +96,4 @@ export const SCHEMA_STATEMENTS = [
      ON summary_deletions (ownerUid);`,
 ];
 
-export default { SCHEMA_VERSION, SCHEMA_STATEMENTS };
+export default { SCHEMA_STATEMENTS };
