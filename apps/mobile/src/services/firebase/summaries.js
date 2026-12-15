@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   setDoc,
-  getDoc,
   getDocs,
   deleteDoc,
   query,
@@ -73,22 +72,9 @@ export async function listSummaries(ownerUid, opts = {}) {
   }
 }
 
-export async function getSummary(summaryId, ownerUid) {
-  const db = getFirebaseFirestore();
-  const snapshot = await getDoc(doc(db, SUMMARIES, summaryId));
-  if (!snapshot.exists()) {
-    return null;
-  }
-  const data = snapshot.data();
-  if (data.ownerUid !== ownerUid) {
-    return null;
-  }
-  return { id: snapshot.id, ...data };
-}
-
 export async function deleteSummary(summaryId) {
   const db = getFirebaseFirestore();
   await deleteDoc(doc(db, SUMMARIES, summaryId));
 }
 
-export default { createSummary, listSummaries, getSummary, deleteSummary, SUMMARIES_PAGE_SIZE };
+export default { createSummary, listSummaries, deleteSummary, SUMMARIES_PAGE_SIZE };

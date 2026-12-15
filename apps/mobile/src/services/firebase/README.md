@@ -5,8 +5,7 @@ data access (proposal §5.1, §5.3, §7, §10.3).
 
 - `client.js` — reads Firebase client config from `EXPO_PUBLIC_*` env vars
   (throws a clear error if any are missing) and lazily creates the shared
-  Firebase app plus `getFirebaseAuth()`, `getFirebaseFirestore()` and
-  `getFirebaseStorage()`.
+  Firebase app plus `getFirebaseAuth()` and `getFirebaseFirestore()`.
 - `auth.js` — the single boundary between the UI and Firebase Authentication:
   `register`, `login`, `logout`, `sendPasswordReset`,
   `subscribeToAuthChanges`, `getIdToken`, plus `toAuthUser`/`toAuthError`.

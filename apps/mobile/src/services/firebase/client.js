@@ -7,7 +7,6 @@ import {
   initializeAuth,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
 
 // Expo only inlines EXPO_PUBLIC_* values written out by name, so process.env[key]
 // would be empty in release builds.
@@ -90,14 +89,9 @@ export function getFirebaseFirestore() {
   return getFirestore(getFirebaseApp());
 }
 
-export function getFirebaseStorage() {
-  return getStorage(getFirebaseApp());
-}
-
 export default {
   getFirebaseClientConfig,
   getFirebaseApp,
   getFirebaseAuth,
   getFirebaseFirestore,
-  getFirebaseStorage,
 };

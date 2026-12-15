@@ -68,19 +68,6 @@ export async function listPlannerSessions(ownerUid) {
   }
 }
 
-export async function getPlannerSession(sessionId, ownerUid) {
-  const db = getFirebaseFirestore();
-  const snapshot = await getDoc(doc(db, PLANNER_SESSIONS, sessionId));
-  if (!snapshot.exists()) {
-    return null;
-  }
-  const data = snapshot.data();
-  if (data.ownerUid !== ownerUid) {
-    return null;
-  }
-  return { id: snapshot.id, ...data };
-}
-
 export async function updatePlannerSession({ sessionId, ownerUid, updates }) {
   const db = getFirebaseFirestore();
   const snapshot = await getDoc(doc(db, PLANNER_SESSIONS, sessionId));
@@ -100,7 +87,6 @@ export async function deletePlannerSession(sessionId) {
 export default {
   createPlannerSession,
   listPlannerSessions,
-  getPlannerSession,
   updatePlannerSession,
   deletePlannerSession,
   PLANNER_SESSIONS,

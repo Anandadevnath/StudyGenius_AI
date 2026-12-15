@@ -5,10 +5,6 @@ export const ALLOWED_MIME_TYPES = {
   'image/webp': 'webp',
 };
 
-export const ALLOWED_MIME_TYPE_LIST = Object.keys(ALLOWED_MIME_TYPES);
-
-export const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
-
 const MIME_BY_EXTENSION = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -83,8 +79,6 @@ export function buildNoteStoragePath(ownerUid, noteId, mimeType) {
 
 export default {
   ALLOWED_MIME_TYPES,
-  ALLOWED_MIME_TYPE_LIST,
-  ALLOWED_EXTENSIONS,
   MAX_FILE_SIZE_BYTES,
   extensionOf,
   resolveMimeType,
