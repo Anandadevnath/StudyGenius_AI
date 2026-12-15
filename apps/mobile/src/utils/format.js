@@ -13,4 +13,9 @@ export function pluralize(count, singular, plural = `${singular}s`) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-export default { formatBytes, pluralize };
+/** Zero-pads to two digits ("7" becomes "07"). */
+export function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+export default { formatBytes, pluralize, pad2 };
