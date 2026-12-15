@@ -67,7 +67,7 @@ export function getBestStreak(sessions = []) {
 }
 
 /** Builds the last seven days of completed study time for the bar chart. */
-export function buildWeeklyChart(sessions = [], today = todayKey()) {
+export function buildWeeklyChart(sessions = [], today = todayKey(), { current = true } = {}) {
   const entries = Array.from({ length: WEEK_LENGTH }, (_, index) => {
     const date = addDaysToKey(today, index - (WEEK_LENGTH - 1));
     const daySessions = sessions.filter((session) => session?.date === date);
@@ -95,7 +95,9 @@ export function buildWeeklyChart(sessions = [], today = todayKey()) {
   const allEqual = entries.every((entry) => measure(entry) === measure(entries[0]));
 
   return {
-    title: 'Last 7 days',
+    title: current
+      ? 'Last 7 days'
+      : `${formatDateShort(addDaysToKey(today, -(WEEK_LENGTH - 1)))} – ${formatDateShort(today)}`,
     sub: usesMinutes
       ? `${formatDuration(totalMinutes)} completed across ${completedCount} session${
           completedCount === 1 ? '' : 's'
@@ -116,10 +118,7 @@ export function buildWeeklyChart(sessions = [], today = todayKey()) {
           : '0',
       value: peak > 0 ? (usesMinutes ? entry.minutes : entry.completed) / peak : 0,
       // No "best day" when every day looks the same.
-      peak:
-        peak > 0 &&
-        !allEqual &&
-        (usesMinutes ? entry.minutes : entry.completed) === peak,
+      peak: peak > 0 && !allEqual && (usesMinutes ? entry.minutes : entry.completed) === peak,
       detail: `${formatDateShort(entry.date)} · ${entry.completed} completed${
         entry.total > entry.completed ? ` of ${entry.total}` : ''
       } · ${
@@ -210,9 +209,83 @@ export function buildQuizStats(attempts = []) {
     })
     .filter(Boolean);
   const count = scored.length;
-  const average = count ? Math.round(scored.reduce((sum, item) => sum + item.percent, 0) / count) : null;
-  const best = count ? scored.reduce((top, item) => (item.percent > top.percent ? item : top)) : null;
+  const average = count
+    ? Math.round(scored.reduce((sum, item) => sum + item.percent, 0) / count)
+    : null;
+  const best = count
+    ? scored.reduce((top, item) => (item.percent > top.percent ? item : top))
+    : null;
   return { count, average, best };
+}
+
+export const WEEKLY_GOAL_SESSIONS = 5;
+
+/** The topic with the lowest average quiz score, when it is below 80%. */
+export function buildWeakestTopic(attempts = []) {
+  const groups = new Map();
+  for (const attempt of Array.isArray(attempts) ? attempts : []) {
+    const topic = String(attempt?.topic || attempt?.title || '').trim();
+    const total = Number(attempt?.total) || 0;
+    if (!topic || total <= 0) continue;
+    const key = topic.toLocaleLowerCase();
+    const group = groups.get(key) ?? { topic, sum: 0, count: 0 };
+    group.sum += ((Number(attempt.score) || 0) / total) * 100;
+    group.count += 1;
+    groups.set(key, group);
+  }
+  const weakest = [...groups.values()]
+    .map((group) => ({ ...group, average: Math.round(group.sum / group.count) }))
+    .sort((a, b) => a.average - b.average)[0];
+  return weakest && weakest.average < 80
+    ? { topic: weakest.topic, average: weakest.average, count: weakest.count }
+    : null;
+}
+
+export function buildAchievements({ completedSessions, bestStreak, quizCount, bestPercent }) {
+  return [
+    {
+      key: 'first-session',
+      label: 'First session',
+      hint: 'Finish a planned session',
+      icon: 'rocket',
+      unlocked: completedSessions >= 1,
+    },
+    {
+      key: 'ten-sessions',
+      label: '10 sessions',
+      hint: 'Finish 10 sessions',
+      icon: 'ribbon',
+      unlocked: completedSessions >= 10,
+    },
+    {
+      key: 'streak-3',
+      label: '3-day streak',
+      hint: 'Study 3 days in a row',
+      icon: 'flame',
+      unlocked: bestStreak >= 3,
+    },
+    {
+      key: 'streak-7',
+      label: '7-day streak',
+      hint: 'Study 7 days in a row',
+      icon: 'bonfire',
+      unlocked: bestStreak >= 7,
+    },
+    {
+      key: 'first-quiz',
+      label: 'First quiz',
+      hint: 'Complete a quiz',
+      icon: 'help-circle',
+      unlocked: quizCount >= 1,
+    },
+    {
+      key: 'perfect',
+      label: 'Perfect score',
+      hint: 'Score 100% on a quiz',
+      icon: 'star',
+      unlocked: bestPercent === 100,
+    },
+  ];
 }
 
 /** Creates every value rendered by the Progress screen from real app data. */
@@ -221,6 +294,7 @@ export function buildProgressData({
   notes = [],
   notesHasMore = false,
   quizAttempts = [],
+  weekOffset = 0,
   today = todayKey(),
 } = {}) {
   const safeSessions = Array.isArray(sessions) ? sessions : [];
@@ -229,13 +303,19 @@ export function buildProgressData({
   const completedSessions = safeSessions.filter((session) => session?.done).length;
   const totalSessions = safeSessions.length;
   const completion = totalSessions > 0 ? completedSessions / totalSessions : 0;
-  const weekly = buildWeeklyChart(safeSessions, today);
+  // weekOffset 0 is the last 7 days; -1 is the 7 days before that, and so on.
+  const thisWeek = buildWeeklyChart(safeSessions, today);
+  const weekly =
+    weekOffset === 0
+      ? thisWeek
+      : buildWeeklyChart(safeSessions, addDaysToKey(today, weekOffset * 7), { current: false });
   const subjects = buildSubjectProgress(safeSessions);
   const pendingSessions = safeSessions.filter((session) => session?.pendingSync).length;
   const pendingNotes = safeNotes.filter((note) => note?.pendingSync).length;
-  const weekMinutes = weekly.totalMinutes;
+  const weekMinutes = thisWeek.totalMinutes;
   const streak = getDayStreak(safeSessions, today);
   const bestStreak = getBestStreak(safeSessions);
+  const quiz = buildQuizStats(quizAttempts);
   const materialsValue = `${safeNotes.length}${notesHasMore ? '+' : ''}`;
 
   return {
@@ -244,12 +324,21 @@ export function buildProgressData({
     totalSessions,
     completion,
     weekly,
+    weeklyGoal: {
+      target: WEEKLY_GOAL_SESSIONS,
+      done: thisWeek.completedCount,
+      percent: Math.min(1, thisWeek.completedCount / WEEKLY_GOAL_SESSIONS),
+    },
     subjects,
-    streak,
-    bestStreak,
+    weakestTopic: buildWeakestTopic(quizAttempts),
+    achievements: buildAchievements({
+      completedSessions,
+      bestStreak,
+      quizCount: quiz.count,
+      bestPercent: quiz.best?.percent ?? 0,
+    }),
     pendingSync: pendingSessions + pendingNotes,
     quizStats: (() => {
-      const quiz = buildQuizStats(quizAttempts);
       return [
         {
           key: 'quizzes',

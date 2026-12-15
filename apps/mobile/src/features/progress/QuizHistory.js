@@ -3,7 +3,6 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -19,11 +18,20 @@ function dateLabel(attempt) {
 }
 
 /** Saved quiz results. Tapping a row starts a new quiz on the same topic. */
-export function QuizHistory({ attempts, loading = false, onRetry, onOpenAttempt }) {
+export function QuizHistory({ attempts, loading = false, onOpenAttempt }) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? attempts : attempts.slice(0, COLLAPSED_COUNT);
   const hidden = attempts.length - shown.length;
+  // Last 10 scores, oldest first, so the bars read left (older) to right (newer).
+  const trend = attempts
+    .slice(0, 10)
+    .map((attempt) => {
+      const total = Number(attempt.total) || 0;
+      return total > 0 ? Math.round(((Number(attempt.score) || 0) / total) * 100) : null;
+    })
+    .filter((point) => point !== null)
+    .reverse();
 
   return (
     <Card style={styles.card}>
@@ -40,6 +48,25 @@ export function QuizHistory({ attempts, loading = false, onRetry, onOpenAttempt 
           </Text>
         </View>
       </View>
+
+      {trend.length >= 2 ? (
+        <View style={styles.trend} accessibilityLabel="Score trend, oldest to newest">
+          {trend.map((point, index) => (
+            <View key={index} style={styles.trendCol}>
+              <View
+                style={[
+                  styles.trendBar,
+                  {
+                    height: Math.max(4, (point / 100) * 36),
+                    backgroundColor:
+                      point >= 80 ? colors.success : point >= 50 ? colors.warning : colors.danger,
+                  },
+                ]}
+              />
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {loading && attempts.length === 0 ? (
         <View style={styles.empty}>
@@ -71,7 +98,11 @@ export function QuizHistory({ attempts, loading = false, onRetry, onOpenAttempt 
                     {attempt.title || attempt.topic || 'AI Quiz'}
                   </Text>
                   <Text variant="labelSm" color={colors.textMuted} numberOfLines={1}>
-                    {[`${score}/${total} correct`, date, attempt.pendingSync ? 'Waiting to sync' : '']
+                    {[
+                      `${score}/${total} correct`,
+                      date,
+                      attempt.pendingSync ? 'Waiting to sync' : '',
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
@@ -102,9 +133,6 @@ export function QuizHistory({ attempts, loading = false, onRetry, onOpenAttempt 
           <Text variant="bodySm" color={colors.textMuted} style={styles.emptyText}>
             Finish a practice quiz to see your score history here.
           </Text>
-          {onRetry ? (
-            <Button label="Refresh" variant="ghost" size="sm" fullWidth={false} onPress={onRetry} />
-          ) : null}
         </View>
       )}
     </Card>
@@ -123,6 +151,9 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 11,
   },
+  trend: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 36 },
+  trendCol: { flex: 1, justifyContent: 'flex-end' },
+  trendBar: { borderRadius: 3 },
   toggle: { alignItems: 'center', paddingVertical: 4 },
   empty: { alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 },
   emptyText: { textAlign: 'center' },

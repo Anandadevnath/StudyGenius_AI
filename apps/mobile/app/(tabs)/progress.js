@@ -13,6 +13,12 @@ import { StatTile } from '../../src/features/progress/StatTile';
 import { WeeklyChart } from '../../src/features/progress/WeeklyChart';
 import { MasteryRow } from '../../src/features/progress/MasteryRow';
 import { QuizHistory } from '../../src/features/progress/QuizHistory';
+import {
+  AchievementsCard,
+  WeakestTopicCard,
+  WeeklyGoalCard,
+} from '../../src/features/progress/ProgressCards';
+import { FadeInView } from '../../src/components/FadeInView';
 import { buildProgressData } from '../../src/features/progress/progressUtils';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
@@ -53,6 +59,7 @@ export default function ProgressScreen() {
   const [quizAttempts, setQuizAttempts] = useState([]);
   const [quizAttemptsLoading, setQuizAttemptsLoading] = useState(false);
   const [showAllSubjects, setShowAllSubjects] = useState(false);
+  const [weekOffset, setWeekOffset] = useState(0);
   const lastRefreshRef = useRef(0);
   const profileName = useProfileSettingsStore((state) => state.profileName);
 
@@ -67,8 +74,8 @@ export default function ProgressScreen() {
 
   const ownerUid = user?.uid;
   const data = useMemo(
-    () => buildProgressData({ sessions, notes, notesHasMore, quizAttempts }),
-    [sessions, notes, notesHasMore, quizAttempts],
+    () => buildProgressData({ sessions, notes, notesHasMore, quizAttempts, weekOffset }),
+    [sessions, notes, notesHasMore, quizAttempts, weekOffset],
   );
 
   const refresh = useCallback(async () => {
@@ -207,24 +214,49 @@ export default function ProgressScreen() {
           </Card>
         ) : (
           <>
-            <View style={styles.statsGrid}>
-              {[...data.stats, ...data.quizStats].map((stat) => (
-                <StatTile
-                  key={stat.key}
-                  stat={stat}
-                  onPress={() => router.push(STAT_ROUTES[stat.key] ?? '/(tabs)/planner')}
+            <FadeInView delay={40}>
+              <WeeklyGoalCard goal={data.weeklyGoal} />
+            </FadeInView>
+
+            <FadeInView delay={90}>
+              <View style={styles.statsGrid}>
+                {[...data.stats, ...data.quizStats].map((stat) => (
+                  <StatTile
+                    key={stat.key}
+                    stat={stat}
+                    onPress={() => router.push(STAT_ROUTES[stat.key])}
+                  />
+                ))}
+              </View>
+            </FadeInView>
+
+            {data.weakestTopic ? (
+              <FadeInView delay={130}>
+                <WeakestTopicCard
+                  weakest={data.weakestTopic}
+                  onPractice={() =>
+                    router.push({ pathname: '/quiz', params: { topic: data.weakestTopic.topic } })
+                  }
                 />
-              ))}
-            </View>
+              </FadeInView>
+            ) : null}
 
-            <QuizHistory
-              attempts={quizAttempts}
-              loading={quizAttemptsLoading}
-              onRetry={onRefresh}
-              onOpenAttempt={practiceAttempt}
-            />
+            <FadeInView delay={170}>
+              <QuizHistory
+                attempts={quizAttempts}
+                loading={quizAttemptsLoading}
+                onOpenAttempt={practiceAttempt}
+              />
+            </FadeInView>
 
-            <WeeklyChart data={data.weekly} />
+            <FadeInView delay={210}>
+              <WeeklyChart
+                data={data.weekly}
+                canNext={weekOffset < 0}
+                onPrev={() => setWeekOffset((value) => value - 1)}
+                onNext={() => setWeekOffset((value) => Math.min(0, value + 1))}
+              />
+            </FadeInView>
 
             <Card style={styles.mastery}>
               <View style={styles.masteryHead}>
@@ -264,6 +296,10 @@ export default function ProgressScreen() {
                 </View>
               )}
             </Card>
+
+            <FadeInView delay={290}>
+              <AchievementsCard achievements={data.achievements} />
+            </FadeInView>
           </>
         )}
       </ScrollView>

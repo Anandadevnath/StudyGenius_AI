@@ -9,6 +9,8 @@ import {
   getSubjectIcon,
 } from '../src/features/progress/progressUtils';
 
+import { addDaysToKey } from '../src/stores/plannerStore';
+
 const TODAY = '2026-12-03';
 
 const session = (overrides) => ({
@@ -143,6 +145,36 @@ describe('progress utils', () => {
     expect(data.quizStats.map((stat) => stat.value)).toEqual(['2', '100%']);
     expect(data.quizStats[0].sub).toBe('Average 80%');
     expect(data.quizStats[1].sub).toBe('Genetics');
+  });
+
+  it('finds the weakest quiz topic and unlocks achievements', () => {
+    const attempts = [
+      { score: 2, total: 5, topic: 'Genetics' },
+      { score: 5, total: 5, topic: 'Cells' },
+      { score: 3, total: 5, topic: 'genetics' },
+    ];
+    const data = buildProgressData({
+      sessions: [session({ date: TODAY, done: true })],
+      notes: [],
+      today: TODAY,
+      quizAttempts: attempts,
+    });
+    expect(data.weakestTopic).toMatchObject({ topic: 'Genetics', average: 50, count: 2 });
+    const unlocked = data.achievements.filter((a) => a.unlocked).map((a) => a.key);
+    expect(unlocked).toEqual(['first-session', 'first-quiz', 'perfect']);
+    expect(data.weeklyGoal).toMatchObject({ target: 5, done: 1 });
+  });
+
+  it('moves the weekly chart back by whole weeks', () => {
+    const lastWeek = addDaysToKey(TODAY, -7);
+    const data = buildProgressData({
+      sessions: [session({ date: lastWeek, done: true })],
+      notes: [],
+      today: TODAY,
+      weekOffset: -1,
+    });
+    expect(data.weekly.completedCount).toBe(1);
+    expect(data.weekly.title).not.toBe('Last 7 days');
   });
 
   it('picks a useful icon for common subjects', () => {

@@ -1,12 +1,26 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Text } from '../../components/Text';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
 
-export function WeeklyChart({ data }) {
+/** A bar that grows from zero to its height whenever the height changes. */
+function GrowingBar({ height, color }) {
+  const grown = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(grown, {
+      toValue: height,
+      duration: 550,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [height, grown]);
+  return <Animated.View style={[styles.bar, { height: grown, backgroundColor: color }]} />;
+}
+
+export function WeeklyChart({ data, onPrev, onNext, canNext = false }) {
   const theme = useTheme();
   const { colors } = theme;
   const [selectedKey, setSelectedKey] = useState(null);
@@ -17,6 +31,15 @@ export function WeeklyChart({ data }) {
   return (
     <Card style={styles.base}>
       <View style={styles.head}>
+        <Pressable
+          onPress={onPrev}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Previous week"
+          style={styles.navBtn}
+        >
+          <Ionicons name="chevron-back" size={18} color={colors.textMuted} />
+        </Pressable>
         <View style={styles.headText}>
           <Text variant="headlineSm" color={colors.textHeading}>
             {data.title}
@@ -25,6 +48,17 @@ export function WeeklyChart({ data }) {
             {data.sub}
           </Text>
         </View>
+        <Pressable
+          onPress={onNext}
+          disabled={!canNext}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Next week"
+          accessibilityState={{ disabled: !canNext }}
+          style={[styles.navBtn, !canNext && styles.navDisabled]}
+        >
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
       </View>
 
       <View style={styles.chart}>
@@ -53,14 +87,9 @@ export function WeeklyChart({ data }) {
                 {bar.label}
               </Text>
               <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      height: bar.value > 0 ? Math.max(6, 90 * bar.value) : 0,
-                      backgroundColor: barColor,
-                    },
-                  ]}
+                <GrowingBar
+                  height={bar.value > 0 ? Math.max(6, 90 * bar.value) : 0}
+                  color={barColor}
                 />
               </View>
               <Text variant="labelSm" color={isSelected ? colors.primary : colors.textMuted}>
@@ -99,10 +128,18 @@ const styles = StyleSheet.create({
   head: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 12,
+    alignItems: 'center',
+    gap: 8,
   },
-  headText: { flex: 1, gap: 2 },
+  headText: { flex: 1, gap: 2, alignItems: 'center' },
+  navBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navDisabled: { opacity: 0.3 },
   chart: {
     flexDirection: 'row',
     alignItems: 'flex-end',
