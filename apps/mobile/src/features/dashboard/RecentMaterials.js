@@ -6,39 +6,35 @@ import { Card } from '../../components/Card';
 import { IconButton } from '../../components/IconButton';
 import { useTheme } from '../../theme/ThemeProvider';
 
-
 export function RecentMaterials({ materials, onOpen }) {
   const theme = useTheme();
-
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.row}
+      style={styles.scroll}
     >
       {materials.map((m) => (
         <Card key={m.id} style={styles.card} padded={false}>
           <View style={styles.body}>
-            <View style={styles.headRow}>
-              <Badge label={m.meta} tone="neutral" />
-              <Badge label={m.badge} tone={m.badgeTone} />
-            </View>
+            <Badge label={m.badge} tone={m.badgeTone} />
             <Text variant="title" color={theme.colors.textHeading} numberOfLines={2}>
               {m.title}
             </Text>
             <Text variant="bodySm" color={theme.colors.textMuted} numberOfLines={1}>
-              {m.tags[0]}
+              {m.meta}
             </Text>
           </View>
           <View style={[styles.foot, { borderTopColor: theme.colors.border }]}>
-            <Text variant="labelSm" color={theme.colors.textMuted}>
-              {m.studided}
+            <Text variant="labelSm" color={theme.colors.textMuted} style={styles.time} numberOfLines={1}>
+              Added {m.studided}
             </Text>
             <IconButton
               name="play"
               variant="primarySoft"
               size={16}
-              label={`Open ${m.title}`}
+              label={`Quiz me on ${m.title}`}
               onPress={() => onOpen?.(m)}
             />
           </View>
@@ -49,18 +45,22 @@ export function RecentMaterials({ materials, onOpen }) {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: 12, paddingRight: 8 },
-  card: { width: 260 },
-  body: { padding: 14, gap: 8 },
-  headRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  // Bleeds to the screen edge so the list reads as scrollable.
+  scroll: { marginHorizontal: -16 },
+  row: { gap: 12, paddingHorizontal: 16, paddingBottom: 4 },
+  card: { width: 240, flex: 1 },
+  body: { padding: 14, gap: 8, flex: 1 },
   foot: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    gap: 8,
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: 6,
     borderTopWidth: 1,
   },
+  time: { flex: 1 },
 });
 
 export default RecentMaterials;

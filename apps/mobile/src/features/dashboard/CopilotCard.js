@@ -17,7 +17,7 @@ export function CopilotCard({ prompt, onTryPress, onAskPress }) {
   return (
     <View style={[styles.base, { backgroundColor: theme.colors.copilotFrom }]}>
       <View style={styles.titleRow}>
-        <Badge label="✦  StudyGenius Copilot" tone="glass" style={styles.badge} />
+        <Badge label="✦ StudyGenius Copilot" tone="glass" style={styles.badge} />
         <View style={styles.liveDot} />
       </View>
       <Text variant="headlineMd" color="#FFFFFF" style={styles.title}>

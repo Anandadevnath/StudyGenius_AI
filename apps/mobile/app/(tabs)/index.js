@@ -175,7 +175,7 @@ export default function HomeScreen() {
         <ScreenHeader title="Home Dashboard" />
 
         <View style={styles.greeting}>
-          <Text variant="headlineMd" color={colors.textHeading}>
+          <Text variant="headlineMd" color={colors.textHeading} numberOfLines={1}>
             {firstName ? `Welcome back, ${firstName}` : 'Welcome back'}
           </Text>
           <Text variant="bodySm" color={colors.textMuted}>
@@ -200,7 +200,7 @@ export default function HomeScreen() {
           onPress={() => router.push('/(tabs)/progress')}
         />
 
-        <SectionHeader title="Quick Workflows" action="INSTANT ACTIONS" />
+        <SectionHeader title="Quick Workflows" style={styles.sectionTight} />
         <QuickActions actions={quickActions} onAction={onQuickAction} />
 
         <Pressable
@@ -210,17 +210,17 @@ export default function HomeScreen() {
           ]}
           onPress={handleTryCopilot}
         >
-          <View style={styles.nextUpIcon}>
-            <Ionicons name="time-outline" size={22} color={colors.primary} />
+          <View style={[styles.nextUpIcon, { backgroundColor: colors.surface }]}>
+            <Ionicons name="sparkles-outline" size={22} color={colors.primary} />
           </View>
           <View style={styles.flex}>
             <Text variant="labelSm" color={colors.primary} style={styles.uppercase}>
-              {latestNote ? 'UP NEXT' : 'GET STARTED'}
+              {latestNote ? 'Up next' : 'Get started'}
             </Text>
-            <Text variant="title" color={colors.textHeading}>
+            <Text variant="title" color={colors.textHeading} numberOfLines={1}>
               {latestNote ? `Quiz yourself on "${latestNote.title}"` : 'Upload your first note'}
             </Text>
-            <Text variant="labelSm" color={colors.textMuted}>
+            <Text variant="labelSm" color={colors.textMuted} numberOfLines={1}>
               {latestNote
                 ? 'Start a quiz from your latest upload'
                 : 'Upload a photo of your notes to begin.'}
@@ -230,6 +230,7 @@ export default function HomeScreen() {
         </Pressable>
 
         <SectionHeader
+          style={styles.sectionTight}
           title="Recent Materials"
           action="View All"
           onPressAction={() => router.push('/(tabs)/library')}
@@ -259,20 +260,20 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingBottom: 24, gap: 16 },
+  content: { paddingHorizontal: 16, paddingBottom: 32, gap: 16 },
   flex: { flex: 1, gap: 2 },
-  greeting: { gap: 2, marginTop: 4 },
+  greeting: { gap: 2 },
+  sectionTight: { marginBottom: -4 },
   nextUp: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   nextUpIcon: {
     width: 42,
     height: 42,
     borderRadius: 12,
-    backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
   },
   uppercase: { letterSpacing: 0.6, textTransform: 'uppercase' },
-  emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 60 },
+  emptyWrap: { alignItems: 'center', gap: 12, paddingVertical: 32 },
   emptyIcon: {
     width: 80,
     height: 80,
