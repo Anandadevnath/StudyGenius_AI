@@ -56,7 +56,7 @@
         {
           "photosPermission": "Allow StudyGenius AI to access your photos so you can upload study notes.",
           "cameraPermission": "Allow StudyGenius AI to use the camera so you can photograph study notes.",
-          "microphonePermission": false
+          "microphonePermission": "Allow StudyGenius AI to record your speech for transcription."
         }
       ]
     ],

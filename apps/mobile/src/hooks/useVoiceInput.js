@@ -64,12 +64,8 @@ export function useVoiceInput({ onTranscript, onError }) {
       const permission = await requestRecordingPermissionsAsync();
       if (!permission.granted) {
         setState('idle');
-        // Android stops showing its pop-up after repeated denials: only Settings can fix it.
-        if (!permission.canAskAgain) {
-          setPermissionBlocked(true);
-          return;
-        }
-        throw new Error('Allow microphone access to record study material.');
+        setPermissionBlocked(true);
+        return;
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();

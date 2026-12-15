@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="760" viewBox="0 0 1240 760" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#444" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1240" height="760" fill="#FFFFFF"/>
+<text x="620.0" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#222">StudyGenius AI: ER Diagram (Firebase Firestore)</text>
+<rect x="500" y="60" width="240" height="169" rx="10" fill="#FFFFFF" stroke="#534AB7" stroke-width="1.8"/>
+<path d="M500 96 V70 Q500 60 510 60 H730 Q740 60 740 70 V96 Z" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.8"/>
+<text x="620.0" y="78" text-anchor="middle" font-size="15" font-weight="700" fill="#3C3489" dominant-baseline="central">USERS</text>
+<rect x="501" y="98" width="238" height="25" fill="#F7F6FE"/>
+<text x="510" y="110" text-anchor="start" font-size="11" font-weight="700" fill="#993C1D" dominant-baseline="central">PK</text>
+<text x="540" y="110" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">uid</text>
+<text x="730" y="110" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="510" y="135" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="540" y="135" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">email</text>
+<text x="730" y="135" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="501" y="148" width="238" height="25" fill="#F7F6FE"/>
+<text x="510" y="160" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="540" y="160" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">displayName</text>
+<text x="730" y="160" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="510" y="185" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="540" y="185" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">theme</text>
+<text x="730" y="185" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="501" y="198" width="238" height="25" fill="#F7F6FE"/>
+<text x="510" y="210" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="540" y="210" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">createdAt</text>
+<text x="730" y="210" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">timestamp</text>
+<rect x="30" y="360" width="260" height="244" rx="10" fill="#FFFFFF" stroke="#534AB7" stroke-width="1.8"/>
+<path d="M30 396 V370 Q30 360 40 360 H280 Q290 360 290 370 V396 Z" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.8"/>
+<text x="160.0" y="378" text-anchor="middle" font-size="15" font-weight="700" fill="#3C3489" dominant-baseline="central">NOTES</text>
+<rect x="31" y="398" width="258" height="25" fill="#F7F6FE"/>
+<text x="40" y="410" text-anchor="start" font-size="11" font-weight="700" fill="#993C1D" dominant-baseline="central">PK</text>
+<text x="70" y="410" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">noteId</text>
+<text x="280" y="410" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="40" y="435" text-anchor="start" font-size="11" font-weight="700" fill="#0F6E56" dominant-baseline="central">FK</text>
+<text x="70" y="435" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">ownerUid</text>
+<text x="280" y="435" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="31" y="448" width="258" height="25" fill="#F7F6FE"/>
+<text x="40" y="460" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="70" y="460" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">title</text>
+<text x="280" y="460" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="40" y="485" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="70" y="485" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">fileType</text>
+<text x="280" y="485" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="31" y="498" width="258" height="25" fill="#F7F6FE"/>
+<text x="40" y="510" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="70" y="510" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">size</text>
+<text x="280" y="510" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">number</text>
+<text x="40" y="535" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="70" y="535" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">downloadUrl</text>
+<text x="280" y="535" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="31" y="548" width="258" height="25" fill="#F7F6FE"/>
+<text x="40" y="560" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="70" y="560" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">status</text>
+<text x="280" y="560" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="40" y="585" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="70" y="585" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">createdAt</text>
+<text x="280" y="585" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">timestamp</text>
+<rect x="330" y="360" width="260" height="169" rx="10" fill="#FFFFFF" stroke="#534AB7" stroke-width="1.8"/>
+<path d="M330 396 V370 Q330 360 340 360 H580 Q590 360 590 370 V396 Z" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.8"/>
+<text x="460.0" y="378" text-anchor="middle" font-size="15" font-weight="700" fill="#3C3489" dominant-baseline="central">SUMMARIES</text>
+<rect x="331" y="398" width="258" height="25" fill="#F7F6FE"/>
+<text x="340" y="410" text-anchor="start" font-size="11" font-weight="700" fill="#993C1D" dominant-baseline="central">PK</text>
+<text x="370" y="410" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">summaryId</text>
+<text x="580" y="410" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="340" y="435" text-anchor="start" font-size="11" font-weight="700" fill="#0F6E56" dominant-baseline="central">FK</text>
+<text x="370" y="435" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">ownerUid</text>
+<text x="580" y="435" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="331" y="448" width="258" height="25" fill="#F7F6FE"/>
+<text x="340" y="460" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="370" y="460" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">title</text>
+<text x="580" y="460" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="340" y="485" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="370" y="485" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">summaryData</text>
+<text x="580" y="485" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">map</text>
+<rect x="331" y="498" width="258" height="25" fill="#F7F6FE"/>
+<text x="340" y="510" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="370" y="510" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">createdAt</text>
+<text x="580" y="510" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">timestamp</text>
+<rect x="640" y="360" width="260" height="244" rx="10" fill="#FFFFFF" stroke="#534AB7" stroke-width="1.8"/>
+<path d="M640 396 V370 Q640 360 650 360 H890 Q900 360 900 370 V396 Z" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.8"/>
+<text x="770.0" y="378" text-anchor="middle" font-size="15" font-weight="700" fill="#3C3489" dominant-baseline="central">QUIZ_ATTEMPTS</text>
+<rect x="641" y="398" width="258" height="25" fill="#F7F6FE"/>
+<text x="650" y="410" text-anchor="start" font-size="11" font-weight="700" fill="#993C1D" dominant-baseline="central">PK</text>
+<text x="680" y="410" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">attemptId</text>
+<text x="890" y="410" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="650" y="435" text-anchor="start" font-size="11" font-weight="700" fill="#0F6E56" dominant-baseline="central">FK</text>
+<text x="680" y="435" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">ownerUid</text>
+<text x="890" y="435" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="641" y="448" width="258" height="25" fill="#F7F6FE"/>
+<text x="650" y="460" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="680" y="460" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">topic</text>
+<text x="890" y="460" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="650" y="485" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="680" y="485" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">difficulty</text>
+<text x="890" y="485" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="641" y="498" width="258" height="25" fill="#F7F6FE"/>
+<text x="650" y="510" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="680" y="510" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">score</text>
+<text x="890" y="510" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">number</text>
+<text x="650" y="535" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="680" y="535" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">total</text>
+<text x="890" y="535" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">number</text>
+<rect x="641" y="548" width="258" height="25" fill="#F7F6FE"/>
+<text x="650" y="560" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="680" y="560" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">answers</text>
+<text x="890" y="560" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">array</text>
+<text x="650" y="585" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="680" y="585" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">completedAt</text>
+<text x="890" y="585" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">timestamp</text>
+<rect x="950" y="360" width="260" height="294" rx="10" fill="#FFFFFF" stroke="#534AB7" stroke-width="1.8"/>
+<path d="M950 396 V370 Q950 360 960 360 H1200 Q1210 360 1210 370 V396 Z" fill="#EEEDFE" stroke="#534AB7" stroke-width="1.8"/>
+<text x="1080.0" y="378" text-anchor="middle" font-size="15" font-weight="700" fill="#3C3489" dominant-baseline="central">PLANNER_SESSIONS</text>
+<rect x="951" y="398" width="258" height="25" fill="#F7F6FE"/>
+<text x="960" y="410" text-anchor="start" font-size="11" font-weight="700" fill="#993C1D" dominant-baseline="central">PK</text>
+<text x="990" y="410" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">sessionId</text>
+<text x="1200" y="410" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="960" y="435" text-anchor="start" font-size="11" font-weight="700" fill="#0F6E56" dominant-baseline="central">FK</text>
+<text x="990" y="435" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">ownerUid</text>
+<text x="1200" y="435" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="951" y="448" width="258" height="25" fill="#F7F6FE"/>
+<text x="960" y="460" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="990" y="460" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">title</text>
+<text x="1200" y="460" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="960" y="485" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="990" y="485" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">subject</text>
+<text x="1200" y="485" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="951" y="498" width="258" height="25" fill="#F7F6FE"/>
+<text x="960" y="510" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="990" y="510" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">date</text>
+<text x="1200" y="510" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="960" y="535" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="990" y="535" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">startTime</text>
+<text x="1200" y="535" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<rect x="951" y="548" width="258" height="25" fill="#F7F6FE"/>
+<text x="960" y="560" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="990" y="560" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">endTime</text>
+<text x="1200" y="560" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">string</text>
+<text x="960" y="585" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="990" y="585" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">done</text>
+<text x="1200" y="585" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">boolean</text>
+<rect x="951" y="598" width="258" height="25" fill="#F7F6FE"/>
+<text x="960" y="610" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="990" y="610" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">remind</text>
+<text x="1200" y="610" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">boolean</text>
+<text x="960" y="635" text-anchor="start" font-size="11" font-weight="700" fill="#888" dominant-baseline="central"></text>
+<text x="990" y="635" text-anchor="start" font-size="13" font-weight="400" fill="#222" dominant-baseline="central">createdAt</text>
+<text x="1200" y="635" text-anchor="end" font-size="12" font-weight="400" fill="#666" dominant-baseline="central">timestamp</text>
+<path d="M620 229 L620 300" fill="none" stroke="#444" stroke-width="1.6"/>
+<path d="M160 300 L1080 300" fill="none" stroke="#444" stroke-width="1.6"/>
+<path d="M606 250 H634 M606 260 H634" stroke="#444" stroke-width="2"/>
+<path d="M160 300 L160 360" fill="none" stroke="#444" stroke-width="1.6"/>
+<path d="M148 335 L160 360 L172 335 M160 335 L160 360" stroke="#444" stroke-width="1.8" fill="none"/>
+<rect x="177.56" y="311" width="36.88" height="18" fill="#FFFFFF" opacity="0.92"/>
+<text x="196" y="320" text-anchor="middle" font-size="12" font-weight="400" fill="#333" dominant-baseline="central">owns</text>
+<path d="M460 300 L460 360" fill="none" stroke="#444" stroke-width="1.6"/>
+<path d="M448 335 L460 360 L472 335 M460 335 L460 360" stroke="#444" stroke-width="1.8" fill="none"/>
+<rect x="477.56" y="311" width="36.88" height="18" fill="#FFFFFF" opacity="0.92"/>
+<text x="496" y="320" text-anchor="middle" font-size="12" font-weight="400" fill="#333" dominant-baseline="central">owns</text>
+<path d="M770 300 L770 360" fill="none" stroke="#444" stroke-width="1.6"/>
+<path d="M758 335 L770 360 L782 335 M770 335 L770 360" stroke="#444" stroke-width="1.8" fill="none"/>
+<rect x="787.56" y="311" width="36.88" height="18" fill="#FFFFFF" opacity="0.92"/>
+<text x="806" y="320" text-anchor="middle" font-size="12" font-weight="400" fill="#333" dominant-baseline="central">owns</text>
+<path d="M1080 300 L1080 360" fill="none" stroke="#444" stroke-width="1.6"/>
+<path d="M1068 335 L1080 360 L1092 335 M1080 335 L1080 360" stroke="#444" stroke-width="1.8" fill="none"/>
+<rect x="1097.56" y="311" width="36.88" height="18" fill="#FFFFFF" opacity="0.92"/>
+<text x="1116" y="320" text-anchor="middle" font-size="12" font-weight="400" fill="#333" dominant-baseline="central">owns</text>
+<text x="630" y="275" text-anchor="start" font-size="13" font-weight="700" fill="#444" dominant-baseline="central">1</text>
+<text x="40" y="720" text-anchor="start" font-size="13" font-weight="400" fill="#333" dominant-baseline="central">1  =  one user</text>
+<text x="200" y="720" text-anchor="start" font-size="13" font-weight="400" fill="#333" dominant-baseline="central">crow&#x27;s foot  =  many documents</text>
+<text x="470" y="720" text-anchor="start" font-size="13" font-weight="400" fill="#333" dominant-baseline="central">PK = document id     FK = ownerUid, matches USERS.uid (checked by the Firestore rules)</text>
+</svg>
