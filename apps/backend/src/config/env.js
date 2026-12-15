@@ -16,9 +16,13 @@ function readEnv(name, opts = {}) {
   return value;
 }
 
+function readInt(name, fallback) {
+  return Number.parseInt(readEnv(name, { fallback }), 10);
+}
+
 function getServerConfig() {
   return {
-    port: Number.parseInt(readEnv('PORT', { fallback: '4000' }), 10),
+    port: readInt('PORT', '4000'),
     nodeEnv: readEnv('NODE_ENV', { fallback: 'development' }),
     allowedOrigins: readEnv('ALLOWED_ORIGINS', { fallback: '' })
       .split(',')
@@ -29,21 +33,16 @@ function getServerConfig() {
 
 function getRateLimitConfig() {
   return {
-    windowMs: Number.parseInt(readEnv('RATE_LIMIT_WINDOW_MS', { fallback: '900000' }), 10),
-    max: Number.parseInt(readEnv('RATE_LIMIT_MAX', { fallback: '100' }), 10),
+    windowMs: readInt('RATE_LIMIT_WINDOW_MS', '900000'),
+    max: readInt('RATE_LIMIT_MAX', '100'),
   };
 }
 
 function getAiRateLimitConfig() {
   return {
-    windowMs: Number.parseInt(readEnv('AI_RATE_LIMIT_WINDOW_MS', { fallback: '600000' }), 10),
-    max: Number.parseInt(readEnv('AI_RATE_LIMIT_MAX', { fallback: '20' }), 10),
+    windowMs: readInt('AI_RATE_LIMIT_WINDOW_MS', '600000'),
+    max: readInt('AI_RATE_LIMIT_MAX', '20'),
   };
 }
 
-module.exports = {
-  readEnv,
-  getServerConfig,
-  getRateLimitConfig,
-  getAiRateLimitConfig,
-};
+module.exports = { readEnv, getServerConfig, getRateLimitConfig, getAiRateLimitConfig };

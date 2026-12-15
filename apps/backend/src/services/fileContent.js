@@ -1,6 +1,7 @@
 'use strict';
 
 const logger = require('../utils/logger');
+const { HttpError } = require('../utils/errors');
 
 const MAX_INLINE_FILE_BYTES = 20 * 1024 * 1024;
 const TEXT_MAX_CHARS = 50000;
@@ -14,15 +15,6 @@ const QUIZ_INLINE_TYPES = new Set([
   'image/png',
   'image/webp',
 ]);
-
-class FileContentError extends Error {
-  constructor(message, status, code) {
-    super(message);
-    this.name = 'FileContentError';
-    this.status = status;
-    this.code = code;
-  }
-}
 
 const ALLOWED_HOSTS = new Set(['firebasestorage.googleapis.com', 'storage.googleapis.com']);
 
@@ -55,14 +47,14 @@ function assertAllowedUrl(url) {
     parsed = null;
   }
   if (!parsed || parsed.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsed.hostname)) {
-    throw new FileContentError('Study files must be stored in Firebase Storage.', 400, 'FILE_INVALID');
+    throw new HttpError('Study files must be stored in Firebase Storage.', 400, 'FILE_INVALID');
   }
 }
 
 async function fetchBytes(url, maxBytes, tooLargeMessage) {
   assertAllowedUrl(url);
   const fetchFailed = () =>
-    new FileContentError('Could not download the selected study file.', 502, 'FILE_FETCH_FAILED');
+    new HttpError('Could not download the selected study file.', 502, 'FILE_FETCH_FAILED');
   let res;
   try {
     res = await fetch(url, { redirect: 'error' });
@@ -77,10 +69,10 @@ async function fetchBytes(url, maxBytes, tooLargeMessage) {
   const declared = Number(res.headers.get('content-length')) || 0;
   const buffer = declared > maxBytes ? null : Buffer.from(await res.arrayBuffer());
   if (!buffer || buffer.length > maxBytes) {
-    throw new FileContentError(tooLargeMessage, 422, 'FILE_TOO_LARGE');
+    throw new HttpError(tooLargeMessage, 422, 'FILE_TOO_LARGE');
   }
   if (buffer.length === 0) {
-    throw new FileContentError('The selected study file was empty.', 422, 'FILE_EMPTY');
+    throw new HttpError('The selected study file was empty.', 422, 'FILE_EMPTY');
   }
   return buffer;
 }
@@ -99,17 +91,21 @@ async function loadQuizFiles(files) {
     const fileType = detectFileType(file);
 
     if (!url) {
-      throw new FileContentError('Each selected file needs a download URL.', 400, 'FILE_INVALID');
+      throw new HttpError('Each selected file needs a download URL.', 400, 'FILE_INVALID');
     }
 
     if (fileType === 'text/plain') {
-      const buffer = await fetchBytes(url, TEXT_MAX_BYTES, 'The selected text file is too large (max 200 KB).');
+      const buffer = await fetchBytes(
+        url,
+        TEXT_MAX_BYTES,
+        'The selected text file is too large (max 200 KB).',
+      );
       parts.push({ text: buffer.toString('utf8').slice(0, TEXT_MAX_CHARS), name });
       continue;
     }
 
     if (!fileType) {
-      throw new FileContentError(
+      throw new HttpError(
         `"${name}" is not supported for quiz generation yet. Use PDF, TXT, JPG, or PNG.`,
         400,
         'FILE_UNSUPPORTED',

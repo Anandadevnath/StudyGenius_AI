@@ -54,7 +54,10 @@ async function requireAuth(req, res, next) {
       });
     }
 
-    logger.error({ code, message: error && error.message }, 'Firebase ID-token verification failed');
+    logger.error(
+      { code, message: error && error.message },
+      'Firebase ID-token verification failed',
+    );
     return res.status(500).json({
       error: { status: 500, message: 'Authentication service unavailable.' },
     });

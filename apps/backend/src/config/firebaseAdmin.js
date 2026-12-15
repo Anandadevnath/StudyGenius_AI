@@ -1,13 +1,7 @@
 'use strict';
 
 const fs = require('fs');
-const {
-  initializeApp,
-  getApp,
-  getApps,
-  cert,
-  applicationDefault,
-} = require('firebase-admin/app');
+const { initializeApp, getApp, getApps, cert, applicationDefault } = require('firebase-admin/app');
 
 const { readEnv } = require('./env');
 

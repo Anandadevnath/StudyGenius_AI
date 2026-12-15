@@ -6,22 +6,16 @@ const { buildQuizPrompt } = require('../prompts/quiz');
 const { buildStudyPlanPrompt } = require('../prompts/studyPlan');
 const { summaryResponseSchema } = require('../validators/summary');
 const { quizResponseSchema } = require('../validators/quiz');
-const { studyPlanResponseSchema } = require('../validators/studyPlan');
+const { studyPlanResponseSchema, assertPlanMatchesRequest } = require('../validators/studyPlan');
 const { loadQuizFiles } = require('./fileContent');
 const logger = require('../utils/logger');
+const { HttpError } = require('../utils/errors');
 
 const MAX_TRANSIENT_RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 300;
 const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
-class AiServiceError extends Error {
-  constructor(message, status, code) {
-    super(message);
-    this.name = 'AiServiceError';
-    this.status = status;
-    this.code = code;
-  }
-}
+const AiServiceError = HttpError;
 
 function getStatus(error) {
   return Number(error && (error.status ?? error.code)) || 0;
@@ -106,7 +100,12 @@ function parseJsonResponse(text, schema, label) {
   return validated.data;
 }
 
-async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048, responseMimeType = 'application/json') {
+async function callGemini(
+  parts,
+  temperature = 0.4,
+  maxOutputTokens = 2048,
+  responseMimeType = 'application/json',
+) {
   const { model } = getGeminiConfig();
   const client = getGeminiClient();
   const models = model === FALLBACK_MODEL ? [model] : [model, FALLBACK_MODEL];
@@ -128,12 +127,18 @@ async function callGemini(parts, temperature = 0.4, maxOutputTokens = 2048, resp
         const status = getStatus(error);
         const isTransient = [500, 502, 503, 504].includes(status);
         if (status === 503 && candidateModel !== models[models.length - 1]) {
-          logger.warn({ model: candidateModel, fallbackModel: FALLBACK_MODEL }, 'Switching to backup Gemini model');
+          logger.warn(
+            { model: candidateModel, fallbackModel: FALLBACK_MODEL },
+            'Switching to backup Gemini model',
+          );
           break;
         }
         if (isTransient && attempt < MAX_TRANSIENT_RETRIES) {
           const delayMs = RETRY_BASE_DELAY_MS * 2 ** attempt;
-          logger.warn({ status, attempt: attempt + 1, delayMs }, 'Retrying temporary Gemini failure');
+          logger.warn(
+            { status, attempt: attempt + 1, delayMs },
+            'Retrying temporary Gemini failure',
+          );
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           continue;
         }
@@ -184,18 +189,21 @@ async function generateTranscription({ audioBase64, mimeType, language }) {
     'Keep the language that was spoken. Add normal punctuation and paragraph breaks.',
     'Do not summarize, answer questions, or add commentary. Return only the transcript.',
     languageHint,
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
   const transcript = await callGemini(
-    [
-      { text: prompt },
-      { inlineData: { mimeType, data: audioBase64 } },
-    ],
+    [{ text: prompt }, { inlineData: { mimeType, data: audioBase64 } }],
     0.1,
     4096,
     'text/plain',
   );
   if (!transcript || !transcript.trim()) {
-    throw new AiServiceError('No speech was detected. Try speaking closer to the microphone.', 422, 'NO_SPEECH');
+    throw new AiServiceError(
+      'No speech was detected. Try speaking closer to the microphone.',
+      422,
+      'NO_SPEECH',
+    );
   }
   return transcript.trim();
 }
@@ -204,37 +212,14 @@ async function generateStudyPlan(input) {
   const prompt = buildStudyPlanPrompt(input);
   const response = await callGemini([{ text: prompt }], 0.4, 4096);
   const plan = parseJsonResponse(response, studyPlanResponseSchema, 'study plan');
-  const topicSet = new Set(input.topics);
-  const dailyTotals = new Map();
-
-  for (const session of plan.sessions) {
-    if (session.date < input.startDate || session.date > input.examDate || !topicSet.has(session.topic)) {
-      throw new AiServiceError(
-        'The AI service returned a study plan outside your requested topics or dates. Please try again.',
-        502,
-        'AI_PLAN_OUT_OF_SCOPE',
-      );
-    }
-    const total = (dailyTotals.get(session.date) ?? 0) + session.durationMinutes;
-    dailyTotals.set(session.date, total);
-    if (total > input.availableMinutesPerDay) {
-      throw new AiServiceError(
-        'The AI service returned a study plan above your daily time limit. Please try again.',
-        502,
-        'AI_PLAN_OVER_DAILY_LIMIT',
-      );
-    }
-  }
-
-  const scheduledTopics = new Set(plan.sessions.map((session) => session.topic));
-  if (input.topics.some((topic) => !scheduledTopics.has(topic))) {
-    throw new AiServiceError(
-      'The AI service did not schedule every topic. Please try again.',
-      502,
-      'AI_PLAN_MISSING_TOPIC',
-    );
-  }
+  assertPlanMatchesRequest(plan, input);
   return plan;
 }
 
-module.exports = { generateSummary, generateQuiz, generateTranscription, generateStudyPlan, AiServiceError };
+module.exports = {
+  generateSummary,
+  generateQuiz,
+  generateTranscription,
+  generateStudyPlan,
+  AiServiceError,
+};

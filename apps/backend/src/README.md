@@ -8,7 +8,7 @@ The Express backend verifies Firebase ID tokens and brokers Gemini requests.
 - `controllers/` — thin request/response handlers.
 - `prompts/` — summary, quiz, and study-plan prompts.
 - `services/` — provider calls, retries, output validation, file handling.
-- `validators/` — Zod request and response schemas.
-- `utils/` — structured logger and helpers.
+- `validators/` — Zod request and response schemas, plus study-plan scope checks.
+- `utils/` — structured logger and shared `HttpError`.
 
 Configure the private variables using [`../.env.example`](../.env.example).
