@@ -112,6 +112,15 @@ export async function disableStudyReminder(notificationId, ownerUid) {
   });
 }
 
+/** Cancels every reminder this account scheduled on the device (used on sign-out). */
+export async function cancelAllReminders(ownerUid) {
+  if (!ownerUid || Platform.OS === 'web') return;
+  await cancelWhere((item) => {
+    const data = item.content?.data;
+    return ['daily-study-reminder', 'planner-session-reminder'].includes(data?.kind) && data.ownerUid === ownerUid;
+  });
+}
+
 function sessionStart(session) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(session.date ?? '') || !/^\d{2}:\d{2}$/.test(session.startTime ?? '')) {
     return null;

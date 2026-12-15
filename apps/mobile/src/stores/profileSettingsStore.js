@@ -82,6 +82,19 @@ export const useProfileSettingsStore = create((set, get) => ({
           studyLevel: typeof saved.studyLevel === 'string' ? saved.studyLevel : '',
           loaded: true,
         });
+        // Sign-out cancels the device reminders; bring the daily one back.
+        if (saved.dailyReminder) {
+          enableStudyReminder(ownerUid, {
+            hour: Number.isInteger(saved.reminderHour) ? saved.reminderHour : 18,
+            minute: Number.isInteger(saved.reminderMinute) ? saved.reminderMinute : 0,
+          })
+            .then(async (id) => {
+              if (id === saved.reminderId || get().ownerUid !== ownerUid) return;
+              set({ reminderId: id });
+              await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(savedSettings({ ...get(), reminderId: id })));
+            })
+            .catch(() => {});
+        }
       } catch (_error) {
         if (get().ownerUid === ownerUid) set({ ownerUid, ...defaults, loaded: true });
       } finally {

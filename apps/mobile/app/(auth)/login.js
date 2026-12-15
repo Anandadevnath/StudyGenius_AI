@@ -35,7 +35,6 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
-  const [remember, setRemember] = useState(true);
   const [touched, setTouched] = useState({});
   const [submitError, setSubmitError] = useState(null);
 
@@ -253,27 +252,7 @@ export default function LoginScreen() {
               .
             </Text>
           </Pressable>
-        ) : (
-          <View style={styles.rememberRow}>
-            <Pressable style={styles.rememberLeft} onPress={() => setRemember((r) => !r)}>
-              <View
-                style={[
-                  styles.checkbox,
-                  {
-                    backgroundColor: remember ? colors.primary : colors.surface,
-                    borderColor: remember ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                {remember ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
-              </View>
-              <Text variant="bodySm" color={colors.textBody}>
-                Remember me for 30 days
-              </Text>
-            </Pressable>
-            <Badge label="● SSL Secured" tone="success" />
-          </View>
-        )}
+        ) : null}
 
         {submitError ? (
           <View style={[styles.errorBox, { backgroundColor: colors.dangerSoft }]}>
@@ -327,8 +306,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   hint: { marginTop: 6 },
-  rememberRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  rememberLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   termsText: { flex: 1, lineHeight: 18 },
   checkbox: {

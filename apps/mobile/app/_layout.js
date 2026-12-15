@@ -13,7 +13,7 @@ import { useNotesStore } from '../src/stores/notesStore';
 import { usePlannerStore } from '../src/stores/plannerStore';
 import { useAiStore } from '../src/stores/aiStore';
 import { useQuizStore } from '../src/stores/quizStore';
-import { initializeNotificationRuntime } from '../src/services/notifications/studyReminder';
+import { cancelAllReminders, initializeNotificationRuntime } from '../src/services/notifications/studyReminder';
 
 /**
  * Loads the design-system fonts before the first paint so headings render in
@@ -86,6 +86,7 @@ function useClearStoresOnSignOut() {
       usePlannerStore.getState().reset();
       useAiStore.getState().reset();
       useQuizStore.getState().reset();
+      cancelAllReminders(signedOutUid).catch(() => {});
     }
   }, [status]);
 }
