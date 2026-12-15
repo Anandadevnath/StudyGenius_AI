@@ -1,6 +1,4 @@
-/**
- * tests/config.test.js — Gemini config fails clearly when unconfigured.
- */
+
 'use strict';
 
 const { getGeminiConfig } = require('../src/config/gemini');

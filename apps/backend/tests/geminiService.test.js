@@ -1,12 +1,7 @@
-/**
- * tests/geminiService.test.js — unit tests for Gemini service.
- *
- * Proposal ref: §5.4, §14.
- */
+
 
 'use strict';
 
-// Mock @google/genai
 const mockGenerateContent = jest.fn();
 jest.mock('@google/genai', () => ({
   GoogleGenAI: jest.fn().mockImplementation(() => ({
@@ -14,7 +9,6 @@ jest.mock('@google/genai', () => ({
   })),
 }));
 
-// Mock config/gemini
 jest.mock('../src/config/gemini', () => ({
   getGeminiConfig: jest.fn().mockReturnValue({ apiKey: 'test-key', model: 'gemini-2.5-flash' }),
   getGeminiClient: jest.fn().mockReturnValue({ models: { generateContent: mockGenerateContent } }),
@@ -82,7 +76,7 @@ describe('geminiService.generateSummary', () => {
   });
 
   it('throws AiServiceError on schema-invalid response', async () => {
-    const invalidResponse = { title: 'Test', executiveSummary: 'summary', keyPoints: [] }; // empty keyPoints fails min(1)
+    const invalidResponse = { title: 'Test', executiveSummary: 'summary', keyPoints: [] };
     mockGenerateContent.mockResolvedValue({ text: JSON.stringify(invalidResponse) });
 
     await expect(generateSummary({ content: 'test' })).rejects.toThrow(AiServiceError);

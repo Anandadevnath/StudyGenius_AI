@@ -7,7 +7,6 @@ const {
   generateStudyPlan,
 } = require('../services/geminiService');
 
-// Express 5 forwards rejected promises to the error handler.
 const respondWith = (generate, key) => async (req, res) => {
   res.status(200).json({ [key]: await generate(req.body) });
 };

@@ -3,9 +3,6 @@
 const { getAdminAuth } = require('../config/firebaseAdmin');
 const logger = require('../utils/logger');
 
-// Codes that indicate a bad/expired CLIENT token (=> 401). Other codes
-// (e.g. auth/invalid-credential from a server missing credentials) are
-// server-side problems and surface as 500.
 const CLIENT_TOKEN_ERROR_CODES = new Set([
   'auth/id-token-expired',
   'auth/id-token-revoked',
@@ -14,7 +11,6 @@ const CLIENT_TOKEN_ERROR_CODES = new Set([
   'auth/user-disabled',
 ]);
 
-/** @returns {string|null} */
 function extractBearerToken(req) {
   const header = req.get('authorization');
   if (!header) {
@@ -28,7 +24,6 @@ function extractBearerToken(req) {
   return trimmed === '' ? null : trimmed;
 }
 
-/** Verifies a Firebase ID token and sets req.user. */
 async function requireAuth(req, res, next) {
   const token = extractBearerToken(req);
 

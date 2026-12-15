@@ -17,7 +17,6 @@ function createApiRateLimiter() {
   return buildLimiter(getRateLimitConfig(), 'Too many requests. Please try again later.');
 }
 
-/** Stricter limiter for AI endpoints. */
 function createAiRateLimiter() {
   return buildLimiter(
     getAiRateLimitConfig(),

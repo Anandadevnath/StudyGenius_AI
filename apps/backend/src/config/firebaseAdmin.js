@@ -10,7 +10,6 @@ function buildCredentialOptions() {
   const serviceAccountPath = readEnv('FIREBASE_SERVICE_ACCOUNT_PATH', { fallback: '' });
   const adcPath = readEnv('GOOGLE_APPLICATION_CREDENTIALS', { fallback: '' });
 
-  // Serverless hosts (Vercel) have no key file: accept the JSON as an env var.
   const serviceAccountJson = readEnv('FIREBASE_SERVICE_ACCOUNT_JSON', { fallback: '' });
   if (serviceAccountJson) {
     return { projectId, credential: cert(JSON.parse(serviceAccountJson)) };
@@ -32,12 +31,9 @@ function buildCredentialOptions() {
     };
   }
 
-  // Verifying Firebase ID tokens only needs Google's public certs + projectId,
-  // so no service account is required (also on serverless hosts like Vercel).
   return { projectId };
 }
 
-/** Initializes the Admin app lazily and exactly once. */
 function getFirebaseAdmin() {
   if (getApps().length > 0) {
     return getApp();
@@ -46,7 +42,6 @@ function getFirebaseAdmin() {
 }
 
 function getAdminAuth() {
-  // Lazy: firebase-admin/auth pulls in ESM-only deps that Jest cannot load at import time.
   const { getAuth } = require('firebase-admin/auth');
   const app = getFirebaseAdmin();
   return getAuth(app);

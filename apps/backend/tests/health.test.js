@@ -1,9 +1,4 @@
-/**
- * tests/health.test.js — Backend smoke test.
- *
- * Verifies the app starts and the health-check endpoint responds. This is
- * environment scaffolding, NOT a StudyGenius AI feature test.
- */
+
 'use strict';
 
 const request = require('supertest');

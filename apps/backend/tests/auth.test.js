@@ -1,6 +1,4 @@
-/**
- * Firebase ID-token verification middleware tests. Admin Auth is mocked.
- */
+
 'use strict';
 
 const request = require('supertest');

@@ -56,7 +56,6 @@ function planError(message, code) {
   return new HttpError(`The AI service ${message} Please try again.`, 502, code);
 }
 
-/** Rejects AI plans outside the requested topics, dates, or daily time limit. */
 function assertPlanMatchesRequest(plan, input) {
   const topics = new Set(input.topics);
   const dailyTotals = new Map();

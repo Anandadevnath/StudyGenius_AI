@@ -1,6 +1,4 @@
-/**
- * eslint.config.js — Flat config for the backend (ESLint 9).
- */
+
 'use strict';
 
 const js = require('@eslint/js');

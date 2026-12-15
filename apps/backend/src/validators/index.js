@@ -1,12 +1,5 @@
 'use strict';
 
-/**
- * Parses and validates the request body against a Zod schema. On success the
- * parsed (trimmed/coerced) value replaces req.body; on failure a 400 error is
- * passed to the central error handler.
- * @param {import('zod').ZodType} schema
- * @returns {import('express').RequestHandler}
- */
 function validateBody(schema) {
   return (req, res, next) => {
     const result = schema.safeParse(req.body);

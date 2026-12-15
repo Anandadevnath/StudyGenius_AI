@@ -1,21 +1,15 @@
-/**
- * tests/summary.test.js — AI summary endpoint tests.
- *
- * Proposal ref: §5.4, §8, §14.
- */
+
 
 'use strict';
 
 const request = require('supertest');
 
-// Mock Firebase Admin before importing app
 jest.mock('../src/config/firebaseAdmin', () => ({
   getAdminAuth: jest.fn(),
 }));
 
 const { getAdminAuth } = require('../src/config/firebaseAdmin');
 
-// Mock geminiService before importing app
 jest.mock('../src/services/geminiService', () => ({
   generateSummary: jest.fn(),
   generateQuiz: jest.fn(),

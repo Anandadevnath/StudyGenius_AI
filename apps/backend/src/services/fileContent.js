@@ -59,7 +59,6 @@ async function fetchBytes(url, maxBytes, tooLargeMessage) {
   try {
     res = await fetch(url, { redirect: 'error' });
   } catch (err) {
-    // The URL carries an access token, so it is never logged.
     logger.error({ message: err && err.message }, 'Quiz file fetch failed');
     throw fetchFailed();
   }
@@ -77,12 +76,6 @@ async function fetchBytes(url, maxBytes, tooLargeMessage) {
   return buffer;
 }
 
-/**
- * Loads study files and prepares Gemini-ready content parts.
- * - text/plain files contribute plain text.
- * - pdf/images contribute Gemini inline data parts (multimodal analysis).
- * @returns {Promise<Array<{text?: string, inline?: {mimeType: string, data: string}}>>}
- */
 async function loadQuizFiles(files) {
   const parts = [];
   for (const file of files) {

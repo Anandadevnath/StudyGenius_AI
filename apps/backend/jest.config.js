@@ -1,6 +1,4 @@
-/**
- * jest.config.js — Backend test runner configuration.
- */
+
 'use strict';
 
 module.exports = {
