@@ -8,7 +8,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { ToastProvider } from '../src/components/Toast';
 import { useAuthStore } from '../src/stores/authStore';
-import { useProfileSettingsStore } from '../src/stores/profileSettingsStore';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { useNotesStore } from '../src/stores/notesStore';
 import { usePlannerStore } from '../src/stores/plannerStore';
@@ -100,7 +99,6 @@ function ThemedStatusBar() {
 export default function RootLayout() {
   const fontsReady = useDesignFonts();
   const router = useRouter();
-  const themeMode = useProfileSettingsStore((state) => state.themeMode);
   useAuthRedirect();
   useClearStoresOnSignOut();
 
@@ -129,7 +127,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider mode={themeMode === 'system' ? undefined : themeMode}>
+      <ThemeProvider>
         <ToastProvider>
           <ThemedStatusBar />
           <Stack screenOptions={{ headerShown: false }}>

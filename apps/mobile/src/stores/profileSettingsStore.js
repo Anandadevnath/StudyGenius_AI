@@ -4,12 +4,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { disableStudyReminder, enableStudyReminder } from '../services/notifications/studyReminder';
 
 const AVATAR_ACCENTS = ['primary', 'violet', 'cyan', 'green'];
-const THEME_MODES = ['system', 'light', 'dark'];
 const defaults = {
   dailyReminder: false,
   reminderHour: 18,
   reminderMinute: 0,
-  themeMode: 'system',
   summaryStyle: 'concise',
   reminderId: null,
   avatarData: null,
@@ -33,7 +31,6 @@ function savedSettings(state) {
     reminderId: state.reminderId,
     reminderHour: state.reminderHour,
     reminderMinute: state.reminderMinute,
-    themeMode: state.themeMode,
     avatarAccent: state.avatarAccent,
     profileName: state.profileName,
     age: state.age,
@@ -74,7 +71,6 @@ export const useProfileSettingsStore = create((set, get) => ({
           dailyReminder: Boolean(saved.dailyReminder),
           reminderHour: Number.isInteger(saved.reminderHour) ? saved.reminderHour : 18,
           reminderMinute: Number.isInteger(saved.reminderMinute) ? saved.reminderMinute : 0,
-          themeMode: THEME_MODES.includes(saved.themeMode) ? saved.themeMode : 'system',
           summaryStyle: saved.summaryStyle === 'comprehensive' ? 'comprehensive' : 'concise',
           reminderId: saved.reminderId ?? null,
           avatarData: avatar,
@@ -239,15 +235,6 @@ export const useProfileSettingsStore = create((set, get) => ({
     } finally {
       set({ saving: false });
     }
-  },
-
-  setThemeMode: async (themeMode) => {
-    const { ownerUid } = get();
-    if (!THEME_MODES.includes(themeMode)) throw new Error('Choose Light, Dark or System.');
-    // Apply right away; saving is best-effort and only possible when signed in.
-    set({ themeMode });
-    if (!ownerUid) return;
-    await AsyncStorage.setItem(keyFor(ownerUid), JSON.stringify(savedSettings(get())));
   },
 
   reset: () => set({ ownerUid: null, ...defaults, loaded: false, saving: false }),

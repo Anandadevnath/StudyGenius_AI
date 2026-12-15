@@ -56,7 +56,6 @@ export default function ProfileScreen() {
     dailyReminder,
     reminderHour,
     reminderMinute,
-    themeMode,
     summaryStyle,
     avatarData,
     avatarAccent,
@@ -70,7 +69,6 @@ export default function ProfileScreen() {
     load: loadPreferences,
     setDailyReminder,
     setReminderTime,
-    setThemeMode,
     setSummaryStyle,
     setAvatarData,
     setAvatarAccent,
@@ -504,31 +502,6 @@ export default function ProfileScreen() {
                 options={[
                   { value: 'concise', label: 'Concise' },
                   { value: 'comprehensive', label: 'Detailed' },
-                ]}
-              />
-            </View>
-
-            <View style={styles.prefBlock}>
-              <View style={styles.prefRow}>
-                <View style={[styles.prefIcon, { backgroundColor: colors.aiAccentSoft }]}>
-                  <Ionicons name="contrast-outline" size={18} color={colors.aiAccent} />
-                </View>
-                <View style={styles.flex}>
-                  <Text variant="title" color={colors.textHeading}>
-                    Appearance
-                  </Text>
-                  <Text variant="labelSm" color={colors.textMuted}>
-                    Match your phone, or pick a theme
-                  </Text>
-                </View>
-              </View>
-              <SegmentedControl
-                value={themeMode}
-                onChange={(value) => run(() => setThemeMode(value), 'Theme not saved')}
-                options={[
-                  { value: 'system', label: 'System' },
-                  { value: 'light', label: 'Light' },
-                  { value: 'dark', label: 'Dark' },
                 ]}
               />
             </View>

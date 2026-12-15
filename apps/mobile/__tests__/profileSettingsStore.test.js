@@ -114,20 +114,17 @@ describe('profileSettingsStore', () => {
     expect(await AsyncStorage.getItem('studygenius-profile-settings/user-1')).not.toContain('base64');
   });
 
-  it('saves the theme mode and reminder time per account', async () => {
+  it('saves the reminder time per account', async () => {
     await useProfileSettingsStore.getState().load('user-1');
-    await useProfileSettingsStore.getState().setThemeMode('dark');
     await useProfileSettingsStore.getState().setReminderTime(7, 30);
 
     useProfileSettingsStore.getState().reset();
     await useProfileSettingsStore.getState().load('user-1');
 
     expect(useProfileSettingsStore.getState()).toMatchObject({
-      themeMode: 'dark',
       reminderHour: 7,
       reminderMinute: 30,
     });
-    await expect(useProfileSettingsStore.getState().setThemeMode('neon')).rejects.toThrow(/Light, Dark/);
     await expect(useProfileSettingsStore.getState().setReminderTime(25, 0)).rejects.toThrow(/valid reminder/);
   });
 });
