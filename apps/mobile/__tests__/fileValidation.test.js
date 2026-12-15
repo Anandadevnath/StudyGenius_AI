@@ -12,7 +12,7 @@ import {
 
 describe('validateNoteFile', () => {
   it('accepts an allowed file within the size limit', () => {
-    expect(validateNoteFile({ mimeType: 'application/pdf', size: 1000 })).toEqual({
+    expect(validateNoteFile({ mimeType: 'image/png', size: 1000 })).toEqual({
       valid: true,
       error: null,
     });
@@ -22,6 +22,11 @@ describe('validateNoteFile', () => {
     expect(validateNoteFile(null).valid).toBe(false);
   });
 
+  it('rejects documents (images only)', () => {
+    expect(validateNoteFile({ mimeType: 'application/pdf', size: 1000 }).valid).toBe(false);
+    expect(validateNoteFile({ mimeType: 'text/plain', size: 1000 }).valid).toBe(false);
+  });
+
   it('rejects an unsupported type', () => {
     const result = validateNoteFile({ mimeType: 'application/zip', size: 1000 });
     expect(result.valid).toBe(false);
@@ -29,34 +34,32 @@ describe('validateNoteFile', () => {
   });
 
   it('rejects an empty file', () => {
-    expect(validateNoteFile({ mimeType: 'text/plain', size: 0 }).valid).toBe(false);
+    expect(validateNoteFile({ mimeType: 'image/png', size: 0 }).valid).toBe(false);
   });
 
   it('rejects a file over the size limit', () => {
-    const result = validateNoteFile({ mimeType: 'text/plain', size: MAX_FILE_SIZE_BYTES + 1 });
+    const result = validateNoteFile({ mimeType: 'image/png', size: MAX_FILE_SIZE_BYTES + 1 });
     expect(result.valid).toBe(false);
     expect(result.error).toMatch(/too large/);
   });
 });
 
 describe('resolveMimeType', () => {
-  it('normalizes PDF MIME aliases and parameters', () => {
-    expect(resolveMimeType({ mimeType: 'application/x-pdf' })).toBe('application/pdf');
-    expect(resolveMimeType({ mimeType: 'application/pdf; charset=binary' })).toBe('application/pdf');
+  it('strips MIME parameters', () => {
+    expect(resolveMimeType({ mimeType: 'image/png; charset=binary' })).toBe('image/png');
   });
 
   it('uses the filename extension when the provider reports a generic MIME type', () => {
-    expect(resolveMimeType({ name: 'lecture.pdf', mimeType: 'application/octet-stream' })).toBe(
-      'application/pdf',
+    expect(resolveMimeType({ name: 'page.jpg', mimeType: 'application/octet-stream' })).toBe(
+      'image/jpeg',
     );
   });
 });
 
-
 describe('extensionForMimeType', () => {
   it('maps known mime types to extensions', () => {
     expect(extensionForMimeType('image/jpeg')).toBe('jpg');
-    expect(extensionForMimeType('application/pdf')).toBe('pdf');
+    expect(extensionForMimeType('image/webp')).toBe('webp');
   });
 
   it('returns null for unknown types', () => {
@@ -66,8 +69,8 @@ describe('extensionForMimeType', () => {
 
 describe('buildNoteStoragePath', () => {
   it('scopes the path under the owner uid', () => {
-    expect(buildNoteStoragePath('uid-1', 'note-9', 'application/pdf')).toBe(
-      'notes/uid-1/note-9.pdf',
+    expect(buildNoteStoragePath('uid-1', 'note-9', 'image/png')).toBe(
+      'notes/uid-1/note-9.png',
     );
   });
 

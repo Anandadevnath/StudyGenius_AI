@@ -1,7 +1,4 @@
 export const ALLOWED_MIME_TYPES = {
-  'application/pdf': 'pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
-  'text/plain': 'txt',
   'image/jpeg': 'jpg',
   'image/jpg': 'jpg',
   'image/png': 'png',
@@ -10,22 +7,13 @@ export const ALLOWED_MIME_TYPES = {
 
 export const ALLOWED_MIME_TYPE_LIST = Object.keys(ALLOWED_MIME_TYPES);
 
-export const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp'];
+export const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
 const MIME_BY_EXTENSION = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  txt: 'text/plain',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
-};
-
-const MIME_ALIASES = {
-  'application/x-pdf': 'application/pdf',
-  'application/acrobat': 'application/pdf',
-  'application/vnd.pdf': 'application/pdf',
 };
 
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -42,7 +30,6 @@ export function resolveMimeType(file) {
     .trim()
     .toLowerCase();
   if (ALLOWED_MIME_TYPES[mime]) return mime;
-  if (MIME_ALIASES[mime]) return MIME_ALIASES[mime];
   return MIME_BY_EXTENSION[extensionOf(file?.name)] || mime;
 }
 
@@ -54,7 +41,7 @@ export function validateNoteFile(file) {
   if (!ALLOWED_MIME_TYPES[file.mimeType]) {
     return {
       valid: false,
-      error: 'Unsupported file type. Use PDF, DOCX, TXT, JPG, or PNG.',
+      error: 'Unsupported file type. Use JPG, PNG, or WEBP.',
     };
   }
 

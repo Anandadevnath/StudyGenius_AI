@@ -161,7 +161,7 @@ export default function LibraryScreen() {
         showToast({
           tone: 'error',
           title: 'Unsupported format',
-          message: 'Supported: PDF, DOCX, TXT, JPG, PNG, WEBP.',
+          message: 'Supported: JPG, PNG, WEBP.',
         });
         return;
       }
