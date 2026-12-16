@@ -12,7 +12,7 @@ export function mapDocs(snapshot) {
   return snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
 }
 
-export function sortByCreatedAtDesc(items) {
+function sortByCreatedAtDesc(items) {
   return [...items].sort(
     (left, right) => toTimestampMillis(right.createdAt) - toTimestampMillis(left.createdAt),
   );

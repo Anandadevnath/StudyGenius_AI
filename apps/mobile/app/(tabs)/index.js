@@ -24,14 +24,15 @@ import { FadeInView } from '../../src/components/FadeInView';
 import { RecentQuizCard } from '../../src/features/dashboard/RecentQuizCard';
 import { quickActions } from '../../src/features/dashboard/quickActionItems';
 import { getDayStreak } from '../../src/features/progress/progressUtils';
-import { todayKey, usePlannerStore } from '../../src/stores/plannerStore';
+import { usePlannerStore } from '../../src/stores/plannerStore';
+import { todayKey } from '../../src/utils/plannerDates';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useDisplayName } from '../../src/hooks/useDisplayName';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { formatBytes, pluralize } from '../../src/utils/format';
 import { relativeTime } from '../../src/utils/datetime';
-import { loadQuizAttempts } from '../../src/services/quizAttempts';
+import { loadQuizAttempts } from '../../src/services/quizHistory';
 
 export default function HomeScreen() {
   const theme = useTheme();

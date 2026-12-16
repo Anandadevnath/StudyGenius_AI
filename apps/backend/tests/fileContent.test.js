@@ -1,5 +1,7 @@
 'use strict';
 
+jest.mock('mammoth', () => ({ extractRawText: jest.fn(async () => ({ value: '  Word notes  ' })) }));
+
 const { loadQuizFiles } = require('../src/services/fileContent');
 
 describe('loadQuizFiles', () => {
@@ -25,5 +27,21 @@ describe('loadQuizFiles', () => {
       { url: 'https://res.cloudinary.com/demo/raw/upload/a.txt', fileType: 'text/plain', name: 'a.txt' },
     ]);
     expect(parts).toEqual([{ text: 'hello notes', name: 'a.txt' }]);
+  });
+
+  it('extracts text from a Word file', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => null },
+      arrayBuffer: async () => Buffer.from('zip bytes'),
+    });
+    const parts = await loadQuizFiles([
+      {
+        url: 'https://res.cloudinary.com/demo/raw/upload/b',
+        fileType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        name: 'b.docx',
+      },
+    ]);
+    expect(parts).toEqual([{ text: 'Word notes', name: 'b.docx' }]);
   });
 });

@@ -70,21 +70,45 @@ export async function uploadNoteFile({ file, ownerUid, noteId, onProgress }) {
     }
     result = JSON.parse(response?.body ?? '');
   } catch (err) {
-    throw new Error(`Upload failed: ${err?.message || 'network error'}`);
+    if (/isn't readable|doesn't have permission/.test(String(err?.message))) {
+      result = await uploadWithFetch({ url: CLOUDINARY_API_URL, file, parameters });
+      return finishUpload(result, onProgress);
+    }
+    const reason = String(err?.message || '').split('Caused by:').pop().trim();
+    throw new Error(`Upload failed: ${reason || 'network error'}`);
   }
 
+  return finishUpload(result, onProgress);
+}
+
+function finishUpload(result, onProgress) {
   if (!result?.public_id || !result?.secure_url) {
     throw new Error(result?.error?.message || 'Upload failed. Please try again.');
   }
-
   if (typeof onProgress === 'function') {
     onProgress(100);
   }
+  return { storagePath: result.public_id, downloadUrl: result.secure_url };
+}
 
-  return {
-    storagePath: result.public_id,
-    downloadUrl: result.secure_url,
-  };
+// XHR (not fetch): React Native's XHR sends {uri,name,type} parts natively, bypassing Expo Go's file permission check.
+function uploadWithFetch({ url, file, parameters }) {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append('file', { uri: file.uri, name: file.name ?? 'upload', type: file.mimeType });
+    for (const [key, value] of Object.entries(parameters)) form.append(key, value);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.onload = () => {
+      try {
+        resolve(JSON.parse(xhr.responseText));
+      } catch {
+        reject(new Error('Upload failed. Please try again.'));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Upload failed: network error'));
+    xhr.send(form);
+  });
 }
 
 async function uploadFromWeb({ url, file, parameters, onProgress }) {
@@ -123,7 +147,8 @@ async function uploadFromWeb({ url, file, parameters, onProgress }) {
     if (controller?.signal.aborted) {
       throw new Error(UPLOAD_TIMEOUT_MESSAGE);
     }
-    throw new Error(`Upload failed: ${err?.message || 'network error'}`);
+    const reason = String(err?.message || '').split('Caused by:').pop().trim();
+    throw new Error(`Upload failed: ${reason || 'network error'}`);
   } finally {
     clearTimeout(timeoutId);
   }

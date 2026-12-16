@@ -57,7 +57,7 @@ export function Button({
       ) : (
         <View style={styles.content}>
           {icon ? <Ionicons name={icon} size={18} color={palette.fg} /> : null}
-          <Text variant="title" color={palette.fg} style={styles.label}>
+          <Text variant="title" color={palette.fg} style={styles.label} numberOfLines={1}>
             {label}
           </Text>
           {iconRight ? <Ionicons name={iconRight} size={18} color={palette.fg} /> : null}

@@ -3,9 +3,9 @@ import { apiRequest } from './client';
 export const SUMMARY_CONTENT_MAX = 50000;
 export const SUMMARY_TITLE_MAX = 200;
 
-export function validateSummaryInput({ content, title, style }) {
+export function validateSummaryInput({ content, title, style, files }) {
   const trimmed = typeof content === 'string' ? content.trim() : '';
-  if (!trimmed) {
+  if (!trimmed && !(Array.isArray(files) && files.length > 0)) {
     return { valid: false, error: 'Please enter study material to summarize.' };
   }
   if (trimmed.length > SUMMARY_CONTENT_MAX) {
@@ -44,8 +44,8 @@ export function validateSummaryResponse(summary) {
   return summary;
 }
 
-export async function generateSummary({ content, title, style }) {
-  const check = validateSummaryInput({ content, title, style });
+export async function generateSummary({ content, files, title, style }) {
+  const check = validateSummaryInput({ content, title, style, files });
   if (!check.valid) {
     throw new Error(check.error);
   }
@@ -54,7 +54,8 @@ export async function generateSummary({ content, title, style }) {
     path: '/api/ai/summary',
     method: 'POST',
     body: {
-      content: content.trim(),
+      content: content?.trim() || undefined,
+      files: files?.length ? files : undefined,
       title: title?.trim() || undefined,
       style: style || 'concise',
     },

@@ -28,7 +28,7 @@ function buildSummaryPrompt({ content, title, style = 'concise' }) {
     '- Output valid JSON only. No markdown fences, no commentary, no trailing text.',
     '',
     `${heading}:`,
-    content.trim(),
+    content && content.trim() ? content.trim() : '(See the attached file.)',
   ].join('\n');
 }
 

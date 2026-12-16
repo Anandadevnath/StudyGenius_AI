@@ -20,6 +20,7 @@ import { QUIZ_MAX_FILES, validateQuizInput } from '../../src/services/api/quiz';
 
 const QUIZ_SUPPORTED_TYPES = new Set([
   'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'text/plain',
   'image/jpeg',
   'image/jpg',
@@ -264,7 +265,7 @@ export default function QuizScreen() {
   }
 
   return (
-    <Screen edges={['top']}>
+    <Screen edges={['top', 'bottom']}>
       {topBar}
       {body}
       <ConfirmDialog

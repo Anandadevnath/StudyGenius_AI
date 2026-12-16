@@ -15,7 +15,7 @@ export function DailyTargetCard({ target, streakDays, onPress }) {
     <Card style={styles.base} onPress={onPress} accessibilityLabel="Open study planner">
       <View style={styles.top}>
         <Text variant="labelSm" color={theme.colors.textMuted} style={styles.heading} numberOfLines={1}>
-          Today's study sessions
+          Today&apos;s study sessions
         </Text>
         <Badge
           label={`${pluralize(streakDays, 'day')} streak`}

@@ -46,7 +46,7 @@ export function UploadNameModal({ visible, file, title, onTitleChange, saving, p
           <View style={styles.actions}>
             <Button label="Cancel" variant="outline" fullWidth={false} style={styles.action} disabled={saving} onPress={onClose} />
             <Button
-              label="Save & Upload"
+              label="Upload"
               fullWidth={false}
               style={styles.action}
               loading={saving}
@@ -62,7 +62,7 @@ export function UploadNameModal({ visible, file, title, onTitleChange, saving, p
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  card: { width: '100%', maxWidth: 340, borderRadius: 22, padding: 22, alignItems: 'center', gap: 14 },
+  card: { width: '100%', maxWidth: 360, borderRadius: 22, padding: 22, alignItems: 'center', gap: 14 },
   title: { textAlign: 'center', marginBottom: 4 },
   info: { textAlign: 'center', marginBottom: 8 },
   input: { width: '100%' },

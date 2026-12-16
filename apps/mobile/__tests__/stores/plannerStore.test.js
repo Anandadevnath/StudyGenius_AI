@@ -11,16 +11,8 @@ import {
   getPlannerDeletions,
   removePlannerDeletion,
 } from '../../src/services/database/cache';
-import {
-  usePlannerStore,
-  selectFocus,
-  selectLoad,
-  selectRecommendation,
-  todayKey,
-  addDaysToKey,
-  getWeekDays,
-  formatTimeRange,
-} from '../../src/stores/plannerStore';
+import { usePlannerStore, selectFocus, selectLoad, selectRecommendation } from '../../src/stores/plannerStore';
+import { todayKey, addDaysToKey, getWeekDays, formatTimeRange } from '../../src/utils/plannerDates';
 
 jest.mock('../../src/services/firebase/planner', () => ({
   createPlannerSession: jest.fn(),

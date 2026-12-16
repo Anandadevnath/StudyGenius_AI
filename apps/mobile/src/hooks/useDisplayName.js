@@ -1,7 +1,7 @@
 import { useAuthStore } from '../stores/authStore';
 import { useProfileSettingsStore } from '../stores/profileSettingsStore';
 
-export function getDisplayName({ profileName, displayName, email }) {
+function getDisplayName({ profileName, displayName, email }) {
   return (
     profileName?.trim() || displayName?.trim() || (email ? email.split('@')[0] : '') || 'Learner'
   );

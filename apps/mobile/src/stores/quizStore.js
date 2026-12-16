@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import * as quizApi from '../services/api/quiz';
-import { saveQuizAttempt as persistQuizAttempt } from '../services/quizAttempts';
+import { saveQuizAttempt as persistQuizAttempt } from '../services/quizHistory';
 import { makeQuizAttemptId } from '../services/firebase/quizAttempts';
 
 let activeRequest = 0;

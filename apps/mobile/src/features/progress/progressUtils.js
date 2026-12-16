@@ -1,10 +1,4 @@
-import {
-  addDaysToKey,
-  formatDateShort,
-  formatDuration,
-  sessionDurationMinutes,
-  todayKey,
-} from '../../stores/plannerStore';
+import { addDaysToKey, formatDateShort, formatDuration, sessionDurationMinutes, todayKey } from '../../utils/plannerDates';
 
 const DAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const WEEK_LENGTH = 7;
@@ -184,7 +178,7 @@ export function buildSubjectProgress(sessions = []) {
     });
 }
 
-export function buildQuizStats(attempts = []) {
+function buildQuizStats(attempts = []) {
   const scored = (Array.isArray(attempts) ? attempts : [])
     .map((attempt) => {
       const total = Number(attempt?.total) || 0;
@@ -206,7 +200,7 @@ export function buildQuizStats(attempts = []) {
 
 export const WEEKLY_GOAL_SESSIONS = 5;
 
-export function buildWeakestTopic(attempts = []) {
+function buildWeakestTopic(attempts = []) {
   const groups = new Map();
   for (const attempt of Array.isArray(attempts) ? attempts : []) {
     const topic = String(attempt?.topic || attempt?.title || '').trim();
@@ -226,7 +220,7 @@ export function buildWeakestTopic(attempts = []) {
     : null;
 }
 
-export function buildAchievements({ completedSessions, bestStreak, quizCount, bestPercent }) {
+function buildAchievements({ completedSessions, bestStreak, quizCount, bestPercent }) {
   return [
     {
       key: 'first-session',

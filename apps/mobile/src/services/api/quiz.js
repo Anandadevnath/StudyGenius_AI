@@ -32,7 +32,7 @@ export function validateQuizInput({ content, topic, difficulty, count, files }) 
   return { valid: true };
 }
 
-export function validateQuizResponse(quiz) {
+function validateQuizResponse(quiz) {
   if (!quiz || typeof quiz !== 'object') {
     throw new Error('The AI service returned an empty quiz.');
   }

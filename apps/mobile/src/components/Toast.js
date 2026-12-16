@@ -114,7 +114,7 @@ function ToastItem({ toast, onDone }) {
             {toast.title}
           </Text>
           {toast.message ? (
-            <Text variant="bodySm" color={colors.textBody} numberOfLines={2}>
+            <Text variant="bodySm" color={colors.textBody} numberOfLines={4}>
               {toast.message}
             </Text>
           ) : null}

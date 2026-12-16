@@ -7,6 +7,7 @@ const MAX_INLINE_FILE_BYTES = 20 * 1024 * 1024;
 const TEXT_MAX_CHARS = 50000;
 const TEXT_MAX_BYTES = 200 * 1024;
 
+const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const QUIZ_TEXT_TYPES = new Set(['text/plain']);
 const QUIZ_INLINE_TYPES = new Set([
   'application/pdf',
@@ -21,6 +22,7 @@ const ALLOWED_HOSTS = new Set(['res.cloudinary.com']);
 const EXT_TYPES = {
   pdf: 'application/pdf',
   txt: 'text/plain',
+  docx: DOCX_TYPE,
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
@@ -32,7 +34,7 @@ function detectFileType(file) {
   if (QUIZ_TEXT_TYPES.has(mime)) {
     return 'text/plain';
   }
-  if (QUIZ_INLINE_TYPES.has(mime)) {
+  if (mime === DOCX_TYPE || QUIZ_INLINE_TYPES.has(mime)) {
     return mime;
   }
   const ext = (file && file.name ? file.name : '').toLowerCase().split('.').pop();
@@ -63,6 +65,7 @@ async function fetchBytes(url, maxBytes, tooLargeMessage) {
     throw fetchFailed();
   }
   if (!res.ok) {
+    logger.error({ status: res.status, host: new URL(url).hostname }, 'Quiz file download rejected');
     throw fetchFailed();
   }
   const declared = Number(res.headers.get('content-length')) || 0;
@@ -97,9 +100,24 @@ async function loadQuizFiles(files) {
       continue;
     }
 
+    if (fileType === DOCX_TYPE) {
+      const buffer = await fetchBytes(url, MAX_INLINE_FILE_BYTES, 'The selected Word file is too large (max 20 MB).');
+      let text = '';
+      try {
+        text = (await require('mammoth').extractRawText({ buffer })).value.trim();
+      } catch {
+        throw new HttpError(`"${name}" could not be read as a Word document.`, 422, 'FILE_UNREADABLE');
+      }
+      if (!text) {
+        throw new HttpError(`"${name}" has no readable text.`, 422, 'FILE_EMPTY');
+      }
+      parts.push({ text: text.slice(0, TEXT_MAX_CHARS), name });
+      continue;
+    }
+
     if (!fileType) {
       throw new HttpError(
-        `"${name}" is not supported for quiz generation yet. Use PDF, TXT, JPG, or PNG.`,
+        `"${name}" is not supported for quiz generation yet. Use PDF, DOCX, TXT, JPG, or PNG.`,
         400,
         'FILE_UNSUPPORTED',
       );

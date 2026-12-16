@@ -19,9 +19,15 @@ describe('validateNoteFile', () => {
     expect(validateNoteFile(null).valid).toBe(false);
   });
 
-  it('rejects documents (images only)', () => {
-    expect(validateNoteFile({ mimeType: 'application/pdf', size: 1000 }).valid).toBe(false);
-    expect(validateNoteFile({ mimeType: 'text/plain', size: 1000 }).valid).toBe(false);
+  it('accepts PDF, DOCX and TXT documents', () => {
+    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    expect(validateNoteFile({ mimeType: 'application/pdf', size: 1000 }).valid).toBe(true);
+    expect(validateNoteFile({ mimeType: 'text/plain', size: 1000 }).valid).toBe(true);
+    expect(validateNoteFile({ mimeType: docx, size: 1000 }).valid).toBe(true);
+  });
+
+  it('rejects other file types', () => {
+    expect(validateNoteFile({ mimeType: 'application/zip', size: 1000 }).valid).toBe(false);
   });
 
   it('rejects an unsupported type', () => {

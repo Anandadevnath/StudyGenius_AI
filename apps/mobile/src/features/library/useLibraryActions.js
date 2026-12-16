@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useRouter } from 'expo-router';
+import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 
@@ -46,7 +47,7 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
       }
       const mime = resolveMimeType(rawFile);
       if (!ALLOWED_MIME_TYPES[mime]) {
-        showToast({ tone: 'error', title: 'Unsupported format', message: 'Supported: JPG, PNG, WEBP.' });
+        showToast({ tone: 'error', title: 'Unsupported format', message: 'Supported: JPG, PNG, WEBP, PDF, DOCX, TXT.' });
         return;
       }
       let size = rawFile.size;
@@ -96,6 +97,19 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
       error('Could not open gallery', err, 'Could not pick an image.');
     }
   }, [handleAsset]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickDocument = useCallback(async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: Object.keys(ALLOWED_MIME_TYPES).filter((mime) => !mime.startsWith('image/')),
+        copyToCacheDirectory: true,
+      });
+      const asset = !result.canceled && result.assets?.[0];
+      if (asset) await handleUpload({ uri: asset.uri, name: asset.name, mimeType: asset.mimeType, size: asset.size });
+    } catch (err) {
+      error('Could not open files', err, 'Could not pick a document.');
+    }
+  }, [handleUpload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const takePhoto = useCallback(async () => {
     try {
@@ -254,6 +268,7 @@ export function useLibraryActions({ ownerUid, storeNotes, onUploaded }) {
       setTitle: setUploadTitle,
       saving: uploadSaving,
       pickFromGallery,
+      pickDocument,
       takePhoto,
       closeName: closeUploadName,
       save: saveUpload,

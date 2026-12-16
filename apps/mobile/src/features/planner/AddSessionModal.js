@@ -18,13 +18,7 @@ import { useToast } from '../../components/Toast';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PickerField } from './PickerField';
 import { pad2 } from '../../utils/format';
-import {
-  formatDateKey,
-  formatDateLong,
-  isValidDateKey,
-  parseTimeInput,
-  validateSessionDraft,
-} from '../../stores/plannerStore';
+import { formatDateKey, formatDateLong, isValidDateKey, parseTimeInput, validateSessionDraft } from '../../utils/plannerDates';
 
 function toTimeFields(date) {
   const hours = date.getHours();

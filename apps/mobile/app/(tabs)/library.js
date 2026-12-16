@@ -184,6 +184,13 @@ export default function LibraryScreen() {
       fg: colors.aiHighlight,
       onPress: upload.pickFromGallery,
     },
+    {
+      key: 'document',
+      label: 'Choose a document',
+      sub: 'PDF, DOCX or TXT from your files',
+      icon: 'document-text-outline',
+      onPress: upload.pickDocument,
+    },
   ];
 
   const renderEmpty = () => {

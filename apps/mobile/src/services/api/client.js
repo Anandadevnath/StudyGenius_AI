@@ -4,7 +4,7 @@ import { getIdToken } from '../firebase/auth';
 
 const DEFAULT_TIMEOUT_MS = 30000;
 
-export function resolveApiBaseUrl() {
+function resolveApiBaseUrl() {
   const configured = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
   if (!configured || Platform.OS === 'web') {
     return configured;

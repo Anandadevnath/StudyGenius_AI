@@ -25,7 +25,7 @@ import { useAuthStore } from '../../src/stores/authStore';
 import { useNotesStore } from '../../src/stores/notesStore';
 import { usePlannerStore } from '../../src/stores/plannerStore';
 import { useDisplayName } from '../../src/hooks/useDisplayName';
-import { loadQuizAttempts } from '../../src/services/quizAttempts';
+import { loadQuizAttempts } from '../../src/services/quizHistory';
 
 const STAT_ROUTES = {
   time: '/(tabs)/planner',

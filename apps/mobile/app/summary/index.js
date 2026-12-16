@@ -23,6 +23,16 @@ import { useToast } from '../../src/components/Toast';
 import { SUMMARY_CONTENT_MAX, validateSummaryInput } from '../../src/services/api/summary';
 
 const isTextNote = (note) => note.fileType === 'text/plain' || note.title?.toLowerCase().endsWith('.txt');
+const FILE_TYPES = new Set([
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+const MAX_FILES = 5;
+const noteKey = (note) => note.id ?? note.noteId;
 
 export default function SummaryScreen() {
   const { colors } = useTheme();
@@ -59,11 +69,12 @@ export default function SummaryScreen() {
   const [title, setTitle] = useState(typeof noteTitle === 'string' ? noteTitle : '');
   const [styleOverride, setStyleOverride] = useState(null);
   const [loadingNoteId, setLoadingNoteId] = useState(null);
+  const [selectedFiles, setSelectedFiles] = useState([]);
   const [discardVisible, setDiscardVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const style = styleOverride ?? (preferencesLoaded && preferencesOwnerUid === user?.uid ? preferredStyle : 'concise');
-  const textNotes = notes.filter(isTextNote);
+  const pickable = notes.filter((n) => n.downloadUrl && (isTextNote(n) || FILE_TYPES.has(n.fileType)));
   const inForm = status === 'idle' && !summary;
 
   useEffect(() => {
@@ -104,8 +115,19 @@ export default function SummaryScreen() {
   };
 
   const handleSelectNote = async (note) => {
+    if (!isTextNote(note)) {
+      const id = noteKey(note);
+      if (selectedFiles.some((f) => f.id === id)) {
+        setSelectedFiles((prev) => prev.filter((f) => f.id !== id));
+      } else if (selectedFiles.length >= MAX_FILES) {
+        showToast({ tone: 'info', title: 'File limit reached', message: `You can use up to ${MAX_FILES} files.` });
+      } else {
+        setSelectedFiles((prev) => [...prev, { id, url: note.downloadUrl, fileType: note.fileType, name: note.title || 'Study file' }]);
+      }
+      return;
+    }
     setTitle(note.title || '');
-    const id = note.id ?? note.noteId;
+    const id = noteKey(note);
     setLoadingNoteId(id);
     try {
       const res = await fetch(note.downloadUrl);
@@ -126,12 +148,12 @@ export default function SummaryScreen() {
 
   const handleGenerate = () => {
     Keyboard.dismiss();
-    const check = validateSummaryInput({ content, title, style });
+    const check = validateSummaryInput({ content, title, style, files: selectedFiles });
     if (!check.valid) {
       showToast({ tone: 'error', title: 'Check your input', message: check.error });
       return;
     }
-    run({ content: content.trim(), title: title.trim() || undefined, style });
+    run({ content: content.trim(), files: selectedFiles, title: title.trim() || undefined, style });
   };
 
   const handleOtherStyle = (next) => {
@@ -152,6 +174,7 @@ export default function SummaryScreen() {
     clear();
     setContent('');
     setTitle('');
+    setSelectedFiles([]);
   };
 
   const confirmDelete = async () => {
@@ -223,8 +246,8 @@ export default function SummaryScreen() {
             onTitleChange={setTitle}
             style={style}
             onStyleChange={setStyleOverride}
-            notes={textNotes}
-            hasOtherNotes={notes.length > 0}
+            notes={pickable}
+            selectedIds={selectedFiles.map((f) => f.id)}
             loadingNoteId={loadingNoteId}
             onSelectNote={handleSelectNote}
             voice={voiceControls}
@@ -243,7 +266,7 @@ export default function SummaryScreen() {
   }
 
   return (
-    <Screen edges={['top']}>
+    <Screen edges={['top', 'bottom']}>
       <View style={styles.topBar}>
         <IconButton name="arrow-back" onPress={goBack} label="Go back" />
         <Text variant="headlineSm" color={colors.textHeading} style={styles.flex}>

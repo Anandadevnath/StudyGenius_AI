@@ -85,7 +85,7 @@ export function SummaryInput({
   style,
   onStyleChange,
   notes,
-  hasOtherNotes,
+  selectedIds,
   loadingNoteId,
   onSelectNote,
   voice,
@@ -102,7 +102,7 @@ export function SummaryInput({
             Study material
           </Text>
           <Text variant="bodySm" color={colors.textMuted}>
-            Paste notes, pick a text note, or speak. AI turns it into a clear summary.
+            Paste notes, pick a file from your library, or speak. AI turns it into a clear summary.
           </Text>
 
           {notes.length > 0 ? (
@@ -110,7 +110,7 @@ export function SummaryInput({
               <View style={styles.label}>
                 <Ionicons name="folder-open-outline" size={15} color={colors.textMuted} />
                 <Text variant="labelSm" color={colors.textBody}>
-                  Text notes from your library
+                  Files from your library
                 </Text>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
@@ -120,17 +120,13 @@ export function SummaryInput({
                     <Chip
                       key={id}
                       label={loadingNoteId === id ? 'Loading…' : note.title || 'Untitled'}
-                      active={title === note.title}
+                      active={selectedIds.includes(id) || (title === note.title && !selectedIds.length)}
                       onPress={() => onSelectNote(note)}
                     />
                   );
                 })}
               </ScrollView>
             </View>
-          ) : hasOtherNotes ? (
-            <Text variant="labelSm" color={colors.textMuted}>
-              Only text (.txt) notes can be loaded here. For PDFs or photos, paste the text below.
-            </Text>
           ) : null}
 
           <View style={styles.voiceRow}>
@@ -201,7 +197,7 @@ export function SummaryInput({
         <Card style={styles.note}>
           <Ionicons name="shield-checkmark-outline" size={18} color={colors.aiAccent} />
           <Text variant="bodySm" color={colors.textBody} style={styles.flex}>
-            Only the text you enter is sent to the StudyGenius AI server. AI can make mistakes, so check
+            Only the text and files you choose are sent to the StudyGenius AI server. AI can make mistakes, so check
             the summary against your notes.
           </Text>
         </Card>

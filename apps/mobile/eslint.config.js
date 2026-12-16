@@ -10,6 +10,16 @@ module.exports = defineConfig([
     ignores: ['dist/*', 'node_modules/*', '.expo/*'],
   },
   {
+    // These React Compiler hints flag the standard Animated.Value-in-useRef pattern.
+    // The app does not use the React Compiler, so they are switched off.
+    rules: {
+      'react-hooks/refs': 'off',
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/preserve-manual-memoization': 'off',
+      'react-hooks/globals': 'off',
+    },
+  },
+  {
     files: ['**/__tests__/**/*.js', '**/*.test.js', 'jest.config.js'],
     languageOptions: {
       globals: {

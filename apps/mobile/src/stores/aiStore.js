@@ -59,17 +59,17 @@ export const useAiStore = create((set, get) => ({
   savedSummaries: [],
   savedStatus: 'idle',
 
-  generateSummary: async ({ content, title, style = 'concise' }) => {
+  generateSummary: async ({ content, files, title, style = 'concise' }) => {
     const requestId = ++activeRequest;
     set({
       status: 'loading',
       error: null,
       style,
-      lastInput: { content, title, style },
+      lastInput: { content, files, title, style },
       savedSummaryId: null,
     });
     try {
-      const summary = await summaryApi.generateSummary({ content, title, style });
+      const summary = await summaryApi.generateSummary({ content, files, title, style });
       if (requestId !== activeRequest) return null;
       set({ summary, status: 'success', error: null });
       return summary;

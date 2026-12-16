@@ -11,7 +11,7 @@ import { Button } from '../src/components/Button';
 import { FadeInView } from '../src/components/FadeInView';
 import { useTheme } from '../src/theme/ThemeProvider';
 import { useAuthStore } from '../src/stores/authStore';
-import { formatTime12 } from '../src/stores/plannerStore';
+import { formatTime12 } from '../src/utils/plannerDates';
 import { useProfileSettingsStore } from '../src/stores/profileSettingsStore';
 import { getScheduledReminders } from '../src/services/notifications/studyReminder';
 import { pad2 } from '../src/utils/format';

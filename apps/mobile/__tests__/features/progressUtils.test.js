@@ -9,7 +9,7 @@ import {
   getSubjectIcon,
 } from '../../src/features/progress/progressUtils';
 
-import { addDaysToKey } from '../../src/stores/plannerStore';
+import { addDaysToKey } from '../../src/utils/plannerDates';
 
 const TODAY = '2026-12-03';
 

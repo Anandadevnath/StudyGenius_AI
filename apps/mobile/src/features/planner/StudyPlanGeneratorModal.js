@@ -10,7 +10,7 @@ import { Text } from '../../components/Text';
 import { useTheme } from '../../theme/ThemeProvider';
 import { generateStudyPlan } from '../../services/api/studyPlan';
 import { pad2 } from '../../utils/format';
-import { formatDateKey, isValidDateKey, todayKey } from '../../stores/plannerStore';
+import { formatDateKey, isValidDateKey, parseDateKey, todayKey } from '../../utils/plannerDates';
 
 const MAX_TOPICS = 12;
 const DEFAULT_DAILY_MINUTES = 90;
@@ -280,11 +280,6 @@ export function StudyPlanGeneratorModal({ visible, onClose, onSave }) {
       </KeyboardAvoidingView>
     </Modal>
   );
-}
-
-function parseDateKey(key) {
-  const [y, m, d] = key.split('-').map(Number);
-  return new Date(y, m - 1, d);
 }
 
 const styles = StyleSheet.create({

@@ -6,7 +6,7 @@ import { Text } from '../../components/Text';
 import { Badge } from '../../components/Badge';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
-import { formatTimeRange, sessionDurationMinutes, formatDuration } from '../../stores/plannerStore';
+import { formatTimeRange, sessionDurationMinutes, formatDuration } from '../../utils/plannerDates';
 
 export function SessionCard({
   session,

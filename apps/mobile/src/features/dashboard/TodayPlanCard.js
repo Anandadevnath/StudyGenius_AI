@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Text';
 import { Card } from '../../components/Card';
 import { useTheme } from '../../theme/ThemeProvider';
-import { formatTimeRange } from '../../stores/plannerStore';
+import { formatTimeRange } from '../../utils/plannerDates';
 
 const MAX_ROWS = 3;
 

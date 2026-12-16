@@ -44,7 +44,7 @@ export function getFirebaseClientConfig() {
   };
 }
 
-export function getFirebaseApp() {
+function getFirebaseApp() {
   if (getApps().length > 0) {
     return getApp();
   }

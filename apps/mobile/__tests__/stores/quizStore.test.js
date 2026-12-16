@@ -2,7 +2,7 @@
 jest.mock('../../src/services/api/quiz', () => ({
   generateQuiz: jest.fn(),
 }));
-jest.mock('../../src/services/quizAttempts', () => ({
+jest.mock('../../src/services/quizHistory', () => ({
   saveQuizAttempt: jest.fn(),
 }));
 jest.mock('../../src/services/firebase/quizAttempts', () => ({
@@ -10,7 +10,7 @@ jest.mock('../../src/services/firebase/quizAttempts', () => ({
 }));
 
 import * as quizApi from '../../src/services/api/quiz';
-import { saveQuizAttempt } from '../../src/services/quizAttempts';
+import { saveQuizAttempt } from '../../src/services/quizHistory';
 import { useQuizStore } from '../../src/stores/quizStore';
 
 const quiz = {

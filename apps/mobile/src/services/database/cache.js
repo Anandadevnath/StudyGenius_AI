@@ -203,7 +203,7 @@ export function _resetCacheDb() {
   dbPromise = null;
 }
 
-export function toIsoString(value, fallback = new Date().toISOString()) {
+function toIsoString(value, fallback = new Date().toISOString()) {
   if (typeof value === 'string') return value;
   return toDate(value)?.toISOString() ?? fallback;
 }

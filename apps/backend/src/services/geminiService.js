@@ -154,9 +154,21 @@ async function callGemini(
   );
 }
 
-async function generateSummary({ content, title, style }) {
-  const prompt = buildSummaryPrompt({ content, title, style });
-  return parseJsonResponse(await callGemini([{ text: prompt }]), summaryResponseSchema, 'summary');
+async function appendFileParts(promptParts, files) {
+  if (!files || !files.length) return;
+  for (const part of await loadQuizFiles(files)) {
+    if (part.text != null) {
+      promptParts.push({ text: `Attached file "${part.name || 'Study file'}":\n${part.text}` });
+    } else if (part.inline) {
+      promptParts.push({ inlineData: { mimeType: part.inline.mimeType, data: part.inline.data } });
+    }
+  }
+}
+
+async function generateSummary({ content, files, title, style }) {
+  const promptParts = [{ text: buildSummaryPrompt({ content, title, style }) }];
+  await appendFileParts(promptParts, files);
+  return parseJsonResponse(await callGemini(promptParts), summaryResponseSchema, 'summary');
 }
 
 async function generateQuiz({ content, files, topic, difficulty = 'medium', count = 5 }) {
@@ -166,18 +178,7 @@ async function generateQuiz({ content, files, topic, difficulty = 'medium', coun
     promptParts.push({ text: `Study material:\n${content.trim()}` });
   }
 
-  if (files && files.length) {
-    const fileParts = await loadQuizFiles(files);
-    for (const part of fileParts) {
-      if (part.text != null) {
-        promptParts.push({ text: `Attached file "${part.name || 'Study file'}":\n${part.text}` });
-      } else if (part.inline) {
-        promptParts.push({
-          inlineData: { mimeType: part.inline.mimeType, data: part.inline.data },
-        });
-      }
-    }
-  }
+  await appendFileParts(promptParts, files);
 
   return parseJsonResponse(await callGemini(promptParts, 0.7, 4096), quizResponseSchema, 'quiz');
 }

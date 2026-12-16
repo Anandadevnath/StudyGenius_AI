@@ -3,6 +3,9 @@ export const ALLOWED_MIME_TYPES = {
   'image/jpg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'text/plain': 'txt',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
 };
 
 const MIME_BY_EXTENSION = {
@@ -10,11 +13,14 @@ const MIME_BY_EXTENSION = {
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
+  pdf: 'application/pdf',
+  txt: 'text/plain',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
 
 export const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
-export function extensionOf(name) {
+function extensionOf(name) {
   const match = /\.([a-z0-9]+)$/i.exec(name ?? '');
   return match ? match[1].toLowerCase() : '';
 }
@@ -36,7 +42,7 @@ export function validateNoteFile(file) {
   if (!ALLOWED_MIME_TYPES[file.mimeType]) {
     return {
       valid: false,
-      error: 'Unsupported file type. Use JPG, PNG, or WEBP.',
+      error: 'Unsupported file type. Use JPG, PNG, WEBP, PDF, DOCX or TXT.',
     };
   }
 

@@ -5,7 +5,7 @@ import { Text } from '../../components/Text';
 import { Badge } from '../../components/Badge';
 import { ProgressBar } from '../../components/ProgressBar';
 import { useTheme } from '../../theme/ThemeProvider';
-import { formatDuration } from '../../stores/plannerStore';
+import { formatDuration } from '../../utils/plannerDates';
 
 const LEVEL = {
   Complete: 'success',

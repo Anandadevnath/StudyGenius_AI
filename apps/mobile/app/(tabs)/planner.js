@@ -29,18 +29,8 @@ import {
   getDayStreak,
 } from '../../src/features/progress/progressUtils';
 import { StudyPlanGeneratorModal } from '../../src/features/planner/StudyPlanGeneratorModal';
-import {
-  usePlannerStore,
-  selectFocus,
-  selectLoad,
-  selectRecommendation,
-  selectDayStats,
-  getWeekDays,
-  todayKey,
-  addDaysToKey,
-  formatDateLong,
-  formatTime12,
-} from '../../src/stores/plannerStore';
+import { usePlannerStore, selectFocus, selectLoad, selectRecommendation, selectDayStats } from '../../src/stores/plannerStore';
+import { getWeekDays, todayKey, addDaysToKey, formatDateLong, formatTime12 } from '../../src/utils/plannerDates';
 import { useAuthStore } from '../../src/stores/authStore';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { useToast } from '../../src/components/Toast';
